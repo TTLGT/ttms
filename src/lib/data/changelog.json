@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "a4e8188454b0bf15cacfe290dcc2b06d24161a3d",
+      "date": "2026-11-30T09:26:45-06:00",
+      "author": "erwindank",
+      "subject": "Put the Missions banner and chapter map back as they were, and give the Recent XP and Rules cards proper headings. The larger text on the dark banner and the chapter map's stop names came out far too big on a wide screen, so both are back to their earlier look. Recent XP, Rules and Your theme now have the same bold heading as the other cards on the Missions tab instead of small grey capitals, and the small capital labels inside Collection and the Tasks tab's game panel are back to their earlier size",
+      "body": ""
+    },
+    {
       "hash": "8c5d4e9f0ea1c7ac51e949d2a244fbe437a92296",
       "date": "2026-11-30T09:13:59-06:00",
       "author": "erwindank",

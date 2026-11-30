@@ -86,7 +86,6 @@ export default function MissionsTab() {
         </div>
 
         <div className="min-w-0 space-y-5 self-start">
-          <Collection game={game} onToggle={(id, on) => saveGameOptions({ cosmetic: { id, on } })} />
           <section className="rounded-xl border border-gray-200 bg-white p-4">
             <RecentXp game={game} card />
           </section>
@@ -95,6 +94,14 @@ export default function MissionsTab() {
             <SoundSwitch />
           </section>
         </div>
+      </div>
+
+      {/* The Collection is the widest thing on the page — eight items and every
+          badge — so it gets the full width under both columns. In the side
+          column it was one long list, ran far past the missions, and left the
+          cards below it scrolling by alone beside an empty half of the page. */}
+      <div className="mt-5">
+        <Collection game={game} onToggle={(id, on) => saveGameOptions({ cosmetic: { id, on } })} />
       </div>
 
       <GameFeedback notices={notices} theme={game.theme} onDismiss={dismissNotice} />
@@ -317,7 +324,7 @@ function Collection({ game, onToggle }: { game: GameState; onToggle: (id: Cosmet
       </div>
 
       <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500"><Bi>For your Today scene</Bi></p>
-      <ol className="mb-4 space-y-1.5">
+      <ol className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {COSMETICS.map((c) => {
           const Icon = COSMETIC_ICON[c.id];
           const have = hasCosmetic(game, c.id);
@@ -356,7 +363,7 @@ function Collection({ game, onToggle }: { game: GameState; onToggle: (id: Cosmet
       </p>
 
       <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500"><Bi>Badges</Bi></p>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8">
         {badges.map((b) => {
           const at = earned.get(b.id);
           return (
