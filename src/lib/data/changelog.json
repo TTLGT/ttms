@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "a1f8342db4f2b89c99ea789b59ad7e00b8ebab87",
+      "date": "2026-11-30T07:59:47-06:00",
+      "author": "erwindank",
+      "subject": "Let the Today tab and the planning pop-up plan the whole day. Today now has a Plan my day button that opens the planning pop-up whenever you want it, Add with details and Add an event buttons that open the full editor dated today, an Also today list of everything else open for today, and a Left open on earlier days list where each old task can be marked Done or Not done on its own day or carried to today with its steps. In the pop-up, tapping past Today's 3 adds more tasks to today with their own times, Add a task with details and Add a meeting or event open the full editor, a pencil opens any task with every option, and tasks from earlier days can be marked Done or Not done right in the list, with Undo. The guides, the Today drawing, the Spanish and CLAUDE.md describe the changes",
+      "body": ""
+    },
+    {
       "hash": "5af436489a99a537a89203d2663676b4c4d6c0e6",
       "date": "2026-11-30T07:46:51-06:00",
       "author": "erwindank",

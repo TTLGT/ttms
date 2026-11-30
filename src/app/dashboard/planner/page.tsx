@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { CalendarDays, HelpCircle, ListTodo, Lock, Sun, Target, Undo2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { PersonalTasksProvider, usePersonalTasks } from '@/lib/personalTasks';
@@ -100,12 +100,22 @@ function Planner() {
 
 function PlannerBody({ canSwitch }: { canSwitch: boolean }) {
   const params = useSearchParams();
-  const router = useRouter();
   const pathname = usePathname();
   const { profile } = useAuth();
   const { tasks, game, saveGameOptions } = usePersonalTasks();
   const playing = !!game?.enabled;
-  const asked: Tab = isTab(params.get('tab')) ? (params.get('tab') as Tab) : 'today';
+  // The open tab is this page's own state, and the address follows it — not
+  // the other way round. Switching through router.replace() made the click a
+  // transition, which React drops and restarts whenever another update lands
+  // first; with clocks ticking elsewhere on the page the tab could stay put
+  // however often it was clicked (reported 2026-11-30). A state change is
+  // drawn at once. The address is still kept, so a reload or a shared link
+  // opens the same tab, and a link to another tab (`?tab=missions` from the
+  // game strip, the 10:00 line) is followed when it arrives.
+  const urlTab = params.get('tab');
+  const [picked, setPicked] = useState<Tab>(isTab(urlTab) ? urlTab : 'today');
+  useEffect(() => { if (isTab(urlTab)) setPicked(urlTab); }, [urlTab]);
+  const asked: Tab = picked;
   // Missions exists only while game mode is on. Until the list is in, the
   // game state is not known yet, so the tab waits rather than flashing Today.
   const listLoaded = tasks !== null;
@@ -140,7 +150,12 @@ function PlannerBody({ canSwitch }: { canSwitch: boolean }) {
     if (planNow) window.dispatchEvent(new Event(DAILY_PLAN_OPEN_EVENT));
   }, [planNow]);
 
-  const choose = (t: Tab) => router.replace(`${pathname}?tab=${t}`, { scroll: false });
+  const choose = (t: Tab) => {
+    setPicked(t);
+    // Keeps Next's own entry in the history state (it merges its internals
+    // in), and Next brings useSearchParams() round to the new address.
+    window.history.replaceState(window.history.state, '', `${pathname}?tab=${t}`);
+  };
   const tabs = TABS.filter((t) => t.id !== 'missions' || playing);
 
   return (

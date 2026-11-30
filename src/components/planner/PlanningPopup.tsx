@@ -118,14 +118,19 @@ export default function PlanningPopup() {
     return clearOpenTimer;
   }, [evaluate, load]);
 
-  // The clock the bar counts down on, and what moves a snooze or a planned
-  // day on to its next step without a reload.
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
   const snoozedUntil = reply?.state.status === 'snoozed' ? reply.state.snoozedUntil : null;
+
+  // The clock the bar counts down on, and what moves a snooze or a planned
+  // day on to its next step without a reload. Every second only while the
+  // countdown is on screen; otherwise twice a minute is plenty for the
+  // close-of-day time. This sits in the layout over every page, and a tick a
+  // second for everybody all day kept interrupting page changes — the
+  // Planner's tabs stopped switching (2026-11-30).
+  const counting = !!snoozedUntil && !mode;
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), counting ? 1000 : 30_000);
+    return () => window.clearInterval(id);
+  }, [counting]);
   // Once per page: the close-of-day time arriving asks the server again (the
   // day may have been closed in another tab) rather than every second after.
   const closeAsked = useRef(false);
