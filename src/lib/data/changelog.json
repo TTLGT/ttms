@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "a7062668ee5611f9ebf2c317bfc35b674a6e29e4",
+      "date": "2026-11-30T08:22:19-06:00",
+      "author": "erwindank",
+      "subject": "Make the Planner's Today, Tasks, Calendar and Missions tabs switch the moment they are clicked. The click used to start a page change that React restarted every time something else on the page updated, and the planning pop-up's clock updated every second on every page, so on a busy tab the switch could never finish and the tab stayed put. The tab is now the page's own state, with the address following it, and the pop-up's clock ticks every second only while its countdown bar is showing, otherwise every 30 seconds",
+      "body": ""
+    },
+    {
       "hash": "a1f8342db4f2b89c99ea789b59ad7e00b8ebab87",
       "date": "2026-11-30T07:59:47-06:00",
       "author": "erwindank",

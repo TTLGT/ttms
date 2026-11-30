@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 /**
@@ -27,6 +27,23 @@ export interface TourStep {
 }
 
 const PAD = 8;
+/** Space kept between the card and the edge of the window. */
+const EDGE = 16;
+/** What the card is assumed to need before it has been measured once. */
+const GUESS_H = 300;
+
+/**
+ * The element that actually scrolls `el` — the dashboard scrolls inside its
+ * main column, not the window, so a wheel over the overlay has to be handed
+ * to that column by hand.
+ */
+function scrollParentOf(el: Element | null): HTMLElement {
+  for (let p = el?.parentElement ?? null; p; p = p.parentElement) {
+    const oy = getComputedStyle(p).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && p.scrollHeight > p.clientHeight) return p;
+  }
+  return (document.scrollingElement as HTMLElement | null) ?? document.documentElement;
+}
 
 export default function PlannerTour({ steps, label, onClose }: {
   steps: TourStep[];
@@ -43,6 +60,12 @@ export default function PlannerTour({ steps, label, onClose }: {
   const [shown, setShown] = useState<TourStep[] | null>(null);
   const [i, setI] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
+  // The card's real height: the Spanish line makes it far taller than a
+  // fixed guess, and a guess too small is what pushed it off the bottom.
+  const cardRef = useRef<HTMLDivElement>(null);
+  const [cardH, setCardH] = useState(GUESS_H);
+  // Last touch position, for handing a finger drag on the overlay to the page.
+  const touchY = useRef<number | null>(null);
 
   // The tab may still be loading its list when the tour is asked for, so look
   // for the elements for a few seconds before deciding there is nothing to show.
@@ -69,7 +92,10 @@ export default function PlannerTour({ steps, label, onClose }: {
   useLayoutEffect(() => {
     if (!step) return;
     const el = document.querySelector(`[data-tour="${step.target}"]`);
-    el?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // A section taller than most of the window cannot be centred — its top
+    // would go off screen — so bring its top into view instead.
+    const tall = el ? el.getBoundingClientRect().height > window.innerHeight * 0.55 : false;
+    el?.scrollIntoView({ block: tall ? 'start' : 'center', behavior: 'smooth' });
     measure();
     // The smooth scroll moves it after the first measure; measure again as it settles.
     const t1 = window.setTimeout(measure, 250);
@@ -101,23 +127,61 @@ export default function PlannerTour({ steps, label, onClose }: {
     if (shown && shown.length === 0) onClose('nothing');
   }, [shown, onClose]);
 
+  // Measure the card after every draw of a step or a move; only a change in
+  // height sets state, so this settles after one extra render.
+  useLayoutEffect(() => {
+    const h = cardRef.current?.offsetHeight;
+    if (h && h !== cardH) setCardH(h);
+  });
+
+  // The overlay covers the page, so a wheel or a finger drag on it would
+  // otherwise scroll nothing. Hand it to whatever scrolls the lit element.
+  const scrollPage = (dy: number) => {
+    const el = step ? document.querySelector(`[data-tour="${step.target}"]`) : null;
+    scrollParentOf(el).scrollBy({ top: dy });
+  };
+
   if (!shown || !step || typeof document === 'undefined') return null;
 
   const last = i === shown.length - 1;
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
-  const cardW = Math.min(360, vw - 32);
-  // Below the element when there is room, else above it, else pinned to the bottom.
-  let top = vh - 260;
-  let left = 16;
+  const cardW = Math.min(360, vw - EDGE * 2);
+  const h = Math.min(cardH, vh - EDGE * 2);
+  // Below the element when there is room, else above it, else beside it,
+  // else over it — and whatever happens, inside the window.
+  let top = vh - h - EDGE;
+  let left = EDGE;
   if (rect) {
-    left = Math.min(Math.max(16, rect.left), vw - cardW - 16);
-    if (rect.bottom + PAD + 230 < vh) top = rect.bottom + PAD + 10;
-    else if (rect.top - PAD - 230 > 0) top = rect.top - PAD - 230;
+    left = Math.min(Math.max(EDGE, rect.left), vw - cardW - EDGE);
+    if (rect.bottom + PAD + 10 + h + EDGE <= vh) top = rect.bottom + PAD + 10;
+    else if (rect.top - PAD - 10 - h >= EDGE) top = rect.top - PAD - 10 - h;
+    else {
+      const visTop = Math.max(rect.top, EDGE);
+      top = visTop;
+      if (rect.right + PAD + 10 + cardW + EDGE <= vw) left = rect.right + PAD + 10;
+      else if (rect.left - PAD - 10 - cardW >= EDGE) left = rect.left - PAD - 10 - cardW;
+    }
   }
+  top = Math.min(Math.max(EDGE, top), vh - h - EDGE);
 
   return createPortal(
-    <div className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label={`${label} tour`}>
+    <div
+      className="fixed inset-0 z-[80]" role="dialog" aria-modal="true" aria-label={`${label} tour`}
+      onWheel={(e) => {
+        // The card scrolls itself when it is taller than the window.
+        if (cardRef.current?.contains(e.target as Node)) return;
+        scrollPage(e.deltaY);
+      }}
+      onTouchStart={(e) => { touchY.current = e.touches[0]?.clientY ?? null; }}
+      onTouchMove={(e) => {
+        if (cardRef.current?.contains(e.target as Node)) return;
+        const y = e.touches[0]?.clientY;
+        if (y == null || touchY.current == null) return;
+        scrollPage(touchY.current - y);
+        touchY.current = y;
+      }}
+    >
       {/* The dimming is the spotlight's own shadow, so the lit element is untouched and still readable. */}
       {rect ? (
         <div
@@ -133,8 +197,9 @@ export default function PlannerTour({ steps, label, onClose }: {
       {/* Clicks outside the card do nothing: a tour that closes on a stray click is lost for good. */}
       <div className="absolute inset-0" />
       <div
-        className="absolute rounded-xl bg-white p-4 shadow-2xl"
-        style={{ top, left, width: cardW }}
+        ref={cardRef}
+        className="absolute overflow-y-auto rounded-xl bg-white p-4 shadow-2xl"
+        style={{ top, left, width: cardW, maxHeight: vh - EDGE * 2 }}
         data-learn-skip
       >
         <p className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
