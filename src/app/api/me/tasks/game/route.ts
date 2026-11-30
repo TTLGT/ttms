@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { AdminAuthError, requireCompanyUser } from '@/lib/firebase-admin';
 import { GameOptionRefused, setGameOptions } from '@/lib/taskGameServer';
-import { isGameRules, isGameTheme } from '@/types/taskGame';
+import { isCosmeticId, isGameRules, isGameTheme } from '@/types/taskGame';
 
 /**
  * Game mode on or off, Gentle or Hard, and which theme its level titles come from — the
@@ -20,6 +20,9 @@ export async function PUT(req: NextRequest) {
       rules: isGameRules(body?.rules) ? body.rules : undefined,
       // A mission id to swap for another of its kind (G2). Only an id; the engine decides what comes back.
       swap: typeof body?.swap === 'string' && /^[a-z0-9_]{1,40}$/.test(body.swap) ? body.swap : undefined,
+      // Show or hide one collection item (G3) — drawing only.
+      cosmetic: isCosmeticId(body?.cosmetic?.id) && typeof body?.cosmetic?.on === 'boolean'
+        ? { id: body.cosmetic.id, on: body.cosmetic.on } : undefined,
     });
     return NextResponse.json({ game });
   } catch (e) {

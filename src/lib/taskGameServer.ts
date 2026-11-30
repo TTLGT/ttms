@@ -5,7 +5,7 @@ import { officeToday } from '@/types/celebration';
 import { normalizeEmail } from './accessControl';
 import { TIME_OFF_COLLECTION } from '@/types/attendance';
 import {
-  GameTurn, addDays, cleanGameState, nextWorkingDay, prevWorkingDay, type GameEvent, type GameRules, type GameState,
+  GameTurn, addDays, cleanGameState, nextWorkingDay, prevWorkingDay, type CosmeticId, type GameEvent, type GameRules, type GameState,
 } from '@/types/taskGame';
 import type { PersonalTask } from '@/types/task';
 import { TAPPED_METRICS, targetsMet, type SalesDay } from '@/types/salesDay';
@@ -142,7 +142,7 @@ export class GameOptionRefused extends Error {}
 export async function setGameOptions(
   uid: string,
   email: string | undefined,
-  options: { enabled?: boolean; theme?: GameState['theme']; rules?: GameRules; swap?: string },
+  options: { enabled?: boolean; theme?: GameState['theme']; rules?: GameRules; swap?: string; cosmetic?: { id: CosmeticId; on: boolean } },
 ): Promise<GameState> {
   const { today, now } = gameClock();
   const owner = taskOwnerDoc(uid);
@@ -190,6 +190,13 @@ export async function setGameOptions(
         throw new GameOptionRefused('That mission can’t be swapped. You get one swap a day, for a mission not done yet, and only when there is another of its kind.');
       }
       Object.assign(state, turn.finish().state);
+    }
+
+    // Showing or hiding one collection item (G3). Drawing only: nothing is
+    // earned or lost, and an item not earned yet can be hidden in advance.
+    if (options.cosmetic) {
+      const { id, on } = options.cosmetic;
+      state.cosmeticsOff = on ? state.cosmeticsOff.filter((c) => c !== id) : [...new Set([...state.cosmeticsOff, id])];
     }
 
     tx.set(owner, { game: state }, { merge: true });

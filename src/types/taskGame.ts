@@ -56,38 +56,47 @@ export interface GameLevel {
   tier: number;
 }
 
-/** DankQuest's thirty steps and marks. The names come from the person's theme. */
+/**
+ * DankQuest's thirty steps and marks. The names come from the person's theme.
+ *
+ * Shortened on 2026-11-29 (G3 of the game mode redesign): at about 300 XP on
+ * a good working day the old curve put level 10 three months away and level
+ * 30 five years away. Now level 5 is about a week, 10 about a month and 30
+ * a little over a year. **Every threshold is at or below the old one**, so
+ * the change can only move somebody up (CURVE_VERSION, below) — keep it that
+ * way in any later retune. Hard still loses levels to penalties.
+ */
 export const GAME_LEVELS: GameLevel[] = [
   { level: 1, xp: 0, icon: '◌', tier: 1 },
-  { level: 2, xp: 300, icon: '○', tier: 1 },
-  { level: 3, xp: 800, icon: '◎', tier: 1 },
-  { level: 4, xp: 1600, icon: '◆', tier: 1 },
-  { level: 5, xp: 2800, icon: '★', tier: 1 },
-  { level: 6, xp: 4500, icon: '✦', tier: 2 },
-  { level: 7, xp: 7000, icon: '✪', tier: 2 },
-  { level: 8, xp: 10500, icon: '✸', tier: 2 },
-  { level: 9, xp: 15000, icon: '♛', tier: 2 },
-  { level: 10, xp: 21000, icon: '♕', tier: 2 },
-  { level: 11, xp: 29000, icon: '♚', tier: 3 },
-  { level: 12, xp: 39000, icon: '♔', tier: 3 },
-  { level: 13, xp: 51000, icon: '❋', tier: 3 },
-  { level: 14, xp: 65000, icon: '✱', tier: 3 },
-  { level: 15, xp: 82000, icon: '✳', tier: 3 },
-  { level: 16, xp: 100000, icon: '✴', tier: 4 },
-  { level: 17, xp: 120000, icon: '✶', tier: 4 },
-  { level: 18, xp: 142000, icon: '✤', tier: 4 },
-  { level: 19, xp: 166000, icon: '✻', tier: 4 },
-  { level: 20, xp: 192000, icon: '✽', tier: 4 },
-  { level: 21, xp: 220000, icon: '∞', tier: 5 },
-  { level: 22, xp: 250000, icon: '⊕', tier: 5 },
-  { level: 23, xp: 282000, icon: 'Δ', tier: 5 },
-  { level: 24, xp: 316000, icon: 'Ω', tier: 5 },
-  { level: 25, xp: 352000, icon: 'Ψ', tier: 5 },
-  { level: 26, xp: 390000, icon: 'Λ', tier: 6 },
-  { level: 27, xp: 430000, icon: 'Φ', tier: 6 },
-  { level: 28, xp: 472000, icon: 'Σ', tier: 6 },
-  { level: 29, xp: 516000, icon: '∇', tier: 6 },
-  { level: 30, xp: 562000, icon: '◈', tier: 6 },
+  { level: 2, xp: 200, icon: '○', tier: 1 },
+  { level: 3, xp: 500, icon: '◎', tier: 1 },
+  { level: 4, xp: 900, icon: '◆', tier: 1 },
+  { level: 5, xp: 1500, icon: '★', tier: 1 },
+  { level: 6, xp: 2200, icon: '✦', tier: 2 },
+  { level: 7, xp: 3000, icon: '✪', tier: 2 },
+  { level: 8, xp: 4000, icon: '✸', tier: 2 },
+  { level: 9, xp: 5200, icon: '♛', tier: 2 },
+  { level: 10, xp: 6600, icon: '♕', tier: 2 },
+  { level: 11, xp: 8200, icon: '♚', tier: 3 },
+  { level: 12, xp: 10000, icon: '♔', tier: 3 },
+  { level: 13, xp: 12000, icon: '❋', tier: 3 },
+  { level: 14, xp: 14300, icon: '✱', tier: 3 },
+  { level: 15, xp: 16800, icon: '✳', tier: 3 },
+  { level: 16, xp: 19500, icon: '✴', tier: 4 },
+  { level: 17, xp: 22500, icon: '✶', tier: 4 },
+  { level: 18, xp: 25800, icon: '✤', tier: 4 },
+  { level: 19, xp: 29400, icon: '✻', tier: 4 },
+  { level: 20, xp: 33300, icon: '✽', tier: 4 },
+  { level: 21, xp: 37500, icon: '∞', tier: 5 },
+  { level: 22, xp: 42000, icon: '⊕', tier: 5 },
+  { level: 23, xp: 47000, icon: 'Δ', tier: 5 },
+  { level: 24, xp: 52500, icon: 'Ω', tier: 5 },
+  { level: 25, xp: 58500, icon: 'Ψ', tier: 5 },
+  { level: 26, xp: 65000, icon: 'Λ', tier: 6 },
+  { level: 27, xp: 72000, icon: 'Φ', tier: 6 },
+  { level: 28, xp: 79500, icon: 'Σ', tier: 6 },
+  { level: 29, xp: 87500, icon: '∇', tier: 6 },
+  { level: 30, xp: 96000, icon: '◈', tier: 6 },
 ];
 
 /**
@@ -207,9 +216,65 @@ export function levelProgress(xp: number): number {
  */
 export const UNLOCK_LEVEL = 5;
 
-export function hasUnlock(state: Pick<GameState, 'xp' | 'levelHistory'>): boolean {
-  return levelFor(state.xp).level >= UNLOCK_LEVEL || state.levelHistory.some((h) => h.level >= UNLOCK_LEVEL);
+/** The highest level ever reached: today's, or one kept in `levelHistory` through a level-down. */
+export function reachedLevel(state: Pick<GameState, 'xp' | 'levelHistory'>): number {
+  return Math.max(levelFor(state.xp).level, ...state.levelHistory.map((h) => h.level));
 }
+
+export function hasUnlock(state: Pick<GameState, 'xp' | 'levelHistory'>): boolean {
+  return reachedLevel(state) >= UNLOCK_LEVEL;
+}
+
+/*
+ * The collection (G3, 2026-11-29): eight things for the Today scene, one
+ * every few levels, the same kinds in every theme and named by it
+ * (SCENE_THEMES.cosmetics in gameSceneArt.ts). `unlock` is the vehicle extra
+ * that existed before, kept at UNLOCK_LEVEL. They are drawing only — none
+ * pays XP or changes a rule — and like the unlock they are worked out from
+ * the highest level reached, so nothing earned is ever taken away. Somebody
+ * may switch any of them off again (`cosmeticsOff`). Ids are stored there:
+ * never rename one.
+ */
+export type CosmeticId = 'flag' | 'unlock' | 'trail' | 'burst' | 'sky' | 'companion' | 'lights' | 'aura';
+
+export const COSMETICS: { id: CosmeticId; level: number }[] = [
+  { id: 'flag', level: 3 },
+  { id: 'unlock', level: UNLOCK_LEVEL },
+  { id: 'trail', level: 8 },
+  { id: 'burst', level: 11 },
+  { id: 'sky', level: 14 },
+  { id: 'companion', level: 18 },
+  { id: 'lights', level: 22 },
+  { id: 'aura', level: 26 },
+];
+
+export function isCosmeticId(v: unknown): v is CosmeticId {
+  return typeof v === 'string' && COSMETICS.some((c) => c.id === v);
+}
+
+/** Earned (never taken away). */
+export function hasCosmetic(state: Pick<GameState, 'xp' | 'levelHistory'>, id: CosmeticId): boolean {
+  const c = COSMETICS.find((x) => x.id === id);
+  return !!c && reachedLevel(state) >= c.level;
+}
+
+/** Earned and not switched off: what the scene draws. */
+export function cosmeticsShown(state: Pick<GameState, 'xp' | 'levelHistory' | 'cosmeticsOff'>): CosmeticId[] {
+  return COSMETICS.filter((c) => hasCosmetic(state, c.id) && !state.cosmeticsOff.includes(c.id)).map((c) => c.id);
+}
+
+/** Cosmetics that arrive at exactly this level — for the level-up card. */
+export function cosmeticsAt(level: number): CosmeticId[] {
+  return COSMETICS.filter((c) => c.level === level).map((c) => c.id);
+}
+
+/**
+ * Which level curve a state was last worked out on. A state from before the
+ * 2026-11-29 curve has none: its first turn after that fills in the levels
+ * the new curve puts it past and says so once (`catchUpCurve()`), so nobody
+ * finds themselves three levels up with no idea why.
+ */
+export const CURVE_VERSION = 2;
 
 /* --------------------------------------------------------------------- XP */
 
@@ -439,9 +504,30 @@ export const DAY_BADGES: { id: string; kind: 'planned' | 'closed' | 'targets'; c
   { id: 'targets-10', kind: 'targets', count: 10, label: '10 days with every target met' },
 ];
 
+/**
+ * Milestones (G3, 2026-11-29), counted from totals the state already kept —
+ * tasks finished, missions done, the longest streak — so anybody who has been
+ * playing earns the ones they are past on their next turn, with no backfill.
+ * Either set of rules. Ids are stored: never rename one.
+ */
+export const MILESTONE_BADGES: { id: string; kind: 'tasks' | 'missions' | 'streak'; count: number; label: string }[] = [
+  { id: 'tasks-10', kind: 'tasks', count: 10, label: '10 tasks finished' },
+  { id: 'tasks-100', kind: 'tasks', count: 100, label: '100 tasks finished' },
+  { id: 'tasks-500', kind: 'tasks', count: 500, label: '500 tasks finished' },
+  { id: 'missions-10', kind: 'missions', count: 10, label: '10 missions done' },
+  { id: 'missions-50', kind: 'missions', count: 50, label: '50 missions done' },
+  { id: 'missions-200', kind: 'missions', count: 200, label: '200 missions done' },
+  { id: 'streak-5', kind: 'streak', count: 5, label: 'A 5-day streak' },
+  { id: 'streak-20', kind: 'streak', count: 20, label: 'A 20-day streak' },
+  { id: 'streak-60', kind: 'streak', count: 60, label: 'A 60-day streak' },
+];
+
 /** What any badge id is called, Hard or day. Unknown ids are shown as they are. */
 export function badgeLabel(id: string): string {
-  return HARD_BADGES.find((b) => b.id === id)?.label ?? DAY_BADGES.find((b) => b.id === id)?.label ?? id;
+  return HARD_BADGES.find((b) => b.id === id)?.label
+    ?? DAY_BADGES.find((b) => b.id === id)?.label
+    ?? MILESTONE_BADGES.find((b) => b.id === id)?.label
+    ?? id;
 }
 
 /** A change into or out of Hard, waiting for its day. */
@@ -618,6 +704,10 @@ export interface GameState {
   daysPlanned: number;
   daysClosed: number;
   targetDays: number;
+  /** Collection items switched off by their owner. Absent means every earned one is shown. */
+  cosmeticsOff: CosmeticId[];
+  /** The level curve this state was last worked out on (CURVE_VERSION). 1 when absent. */
+  curve: number;
 }
 
 export interface GameDay {
@@ -723,6 +813,8 @@ export function cleanGameState(raw: unknown): GameState {
     daysPlanned: num(r.daysPlanned),
     daysClosed: num(r.daysClosed),
     targetDays: num(r.targetDays),
+    cosmeticsOff: Array.isArray(r.cosmeticsOff) ? (r.cosmeticsOff as unknown[]).filter(isCosmeticId) : [],
+    curve: num(r.curve, 1),
   };
 }
 
@@ -1184,7 +1276,40 @@ export class GameTurn {
     this.settleAll();
   }
 
+  /**
+   * A state last worked out on the old, longer curve: record the levels the
+   * new one puts it past — so the collection and level history are right —
+   * and say so once. Never a level-up event: nothing was earned just now.
+   */
+  private catchUpCurve() {
+    const s = this.state;
+    if (s.curve >= CURVE_VERSION) return;
+    s.curve = CURVE_VERSION;
+    const reached = reachedLevel(s);
+    const had = Math.max(1, ...s.levelHistory.map((h) => h.level));
+    for (let lv = 2; lv <= reached; lv++) {
+      if (!s.levelHistory.some((h) => h.level === lv)) s.levelHistory.push({ level: lv, at: this.now });
+    }
+    if (s.enabled && reached > had) {
+      this.events.push({ kind: 'note', text: `Levels are quicker to reach now. You are level ${reached}, and nothing you had is gone.` });
+    }
+  }
+
+  /** Milestone badges, each once. */
+  private checkMilestones() {
+    const s = this.state;
+    const counts = { tasks: s.tasksDone, missions: s.missionsDone, streak: s.longestStreak };
+    for (const b of MILESTONE_BADGES) {
+      if (counts[b.kind] >= b.count && !s.badges.some((x) => x.id === b.id)) {
+        s.badges = [...s.badges, { id: b.id, at: this.now }];
+        if (s.enabled) this.events.push({ kind: 'note', text: `Badge earned: ${b.label}` });
+      }
+    }
+  }
+
   finish(): { state: GameState; events: GameEvent[] } {
+    this.catchUpCurve();
+    this.checkMilestones();
     const after = levelFor(this.state.xp).level;
     if (after > this.levelBefore) {
       for (let lv = this.levelBefore + 1; lv <= after; lv++) {

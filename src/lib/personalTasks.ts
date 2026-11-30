@@ -19,7 +19,7 @@ import {
   type SeriesScope,
   type TaskReminderSettings,
 } from '@/types/task';
-import type { GameEvent, GameRules, GameState, GameTheme } from '@/types/taskGame';
+import type { CosmeticId, GameEvent, GameRules, GameState, GameTheme } from '@/types/taskGame';
 import { DAY_PLAN_SHARED_EVENT } from '@/types/dayPlan';
 import { EMPTY_TASK_STREAK, type TaskStreak } from '@/types/taskStreak';
 import type { TodayPicks } from '@/types/planner';
@@ -116,7 +116,7 @@ export async function saveMyColorLabels(
   return { colorLabels: data.colorLabels, removed: data.removed ?? [] };
 }
 
-export async function saveMyGameOptions(options: { enabled?: boolean; theme?: GameTheme; rules?: GameRules; swap?: string }): Promise<GameState> {
+export async function saveMyGameOptions(options: { enabled?: boolean; theme?: GameTheme; rules?: GameRules; swap?: string; cosmetic?: { id: CosmeticId; on: boolean } }): Promise<GameState> {
   const data = await authedFetch<{ game: GameState }>('/api/me/tasks/game', {
     method: 'PUT',
     body: JSON.stringify(options),
@@ -573,7 +573,7 @@ function usePersonalTasksStore(enabled: boolean) {
     }
   }, [fail]);
 
-  const saveGameOptions = useCallback(async (options: { enabled?: boolean; theme?: GameTheme; rules?: GameRules; swap?: string }) => {
+  const saveGameOptions = useCallback(async (options: { enabled?: boolean; theme?: GameTheme; rules?: GameRules; swap?: string; cosmetic?: { id: CosmeticId; on: boolean } }) => {
     setError('');
     if (options.theme) setGame((g) => (g ? { ...g, theme: options.theme! } : g));
     try {

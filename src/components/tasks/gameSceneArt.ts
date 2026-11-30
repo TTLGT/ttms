@@ -1,4 +1,4 @@
-import type { GameTheme } from '@/types/taskGame';
+import type { CosmeticId, GameTheme } from '@/types/taskGame';
 
 /**
  * Game mode's animated scenes (step 7 of the Planner redesign, 2026-11-25):
@@ -16,8 +16,16 @@ import type { GameTheme } from '@/types/taskGame';
  * theme, like the banner.
  *
  * Nothing here is data. What the scene shows (how many stops are reached,
- * whether the unlock is on) is handed in by GameScene.tsx, which reads it
- * from the game state the server sent.
+ * which collection items are on) is handed in by GameScene.tsx, which reads
+ * it from the game state the server sent.
+ *
+ * The collection (G3, 2026-11-29) adds seven extras beside the vehicle's own
+ * unlock — a flag, a trail, a burst at each stop, shooting stars, a companion,
+ * lights at the stops and a glow. They are the same kinds in every theme and
+ * drawn by shared code in createScene(); only their names and colours are
+ * the theme's (`extras`, `look`). Each vehicle's position is repeated in
+ * `anchor()`, bob included, so a flag stays on its vehicle — change a
+ * vehicle's height or bob and change its anchor the same day.
  */
 
 export interface SceneTheme {
@@ -32,16 +40,26 @@ export interface SceneTheme {
   complete: string;
   /** What reaching level UNLOCK_LEVEL adds to the vehicle. */
   unlock: string;
+  /** What each of the other collection items is called in this theme. */
+  extras: Record<Exclude<CosmeticId, 'unlock'>, string>;
+  /** Colours and shape for the extras. */
+  look: { flag: string; trail: string; companion: 'bird' | 'bug' | 'bot'; companionColor: string };
 }
 
 export const SCENE_THEMES: Record<GameTheme, SceneTheme> = {
-  freight: { accent: '#f59e0b', ground: 'linear-gradient(180deg,#040a1a,#1c3a7a)', stops: ['Dock', 'Dallas', 'Memphis', 'Atlanta'], idle: 'Pick today’s 3 to start the route', start: 'On the road', complete: 'Route complete', unlock: 'A reefer trailer for your truck' },
-  wizarding: { accent: '#c4b5fd', ground: 'linear-gradient(180deg,#07031a,#36215f)', stops: ['Tower', 'Library', 'Observatory', 'Great Hall'], idle: 'Pick today’s 3 to begin the quest', start: 'Broom aloft', complete: 'Quest complete', unlock: 'A golden broom' },
-  empire: { accent: '#e0b84f', ground: 'linear-gradient(180deg,#12030a,#8a2f17)', stops: ['Keep', 'Village', 'Fortress', 'Capital'], idle: 'Pick today’s 3 to start the campaign', start: 'On the march', complete: 'Campaign won', unlock: 'A royal purple carriage' },
-  fairy: { accent: '#f9a8d4', ground: 'linear-gradient(180deg,#030d0a,#1b5141)', stops: ['Glade', 'Mushroom Ring', 'Moon Pond', 'Crystal Tree'], idle: 'Pick today’s 3 to wake the garden', start: 'Wings up', complete: 'Garden in bloom', unlock: 'Golden wings' },
-  space: { accent: '#67e8f9', ground: 'linear-gradient(180deg,#02030b,#141040)', stops: ['Base', 'Moon', 'Mars', 'Saturn'], idle: 'Pick today’s 3 to set the course', start: 'Launched', complete: 'Orbit reached', unlock: 'A gold hull for your rocket' },
-  pirate: { accent: '#e7c88a', ground: 'linear-gradient(180deg,#020c0e,#174a50)', stops: ['Port', 'Skull Isle', 'Coral Bay', 'Gold Cove'], idle: 'Pick today’s 3 to chart the voyage', start: 'Anchors up', complete: 'Voyage complete', unlock: 'Black sails for your ship' },
+  freight: { accent: '#f59e0b', ground: 'linear-gradient(180deg,#040a1a,#1c3a7a)', stops: ['Dock', 'Dallas', 'Memphis', 'Atlanta'], idle: 'Pick today’s 3 to start the route', start: 'On the road', complete: 'Route complete', unlock: 'A reefer trailer for your truck', extras: { flag: 'Company pennant', trail: 'Exhaust sparks', burst: 'Delivery fireworks', sky: 'Shooting stars over the highway', companion: 'An escort drone', lights: 'Truck-stop lights at every stop', aura: 'Headlight glow' }, look: { flag: '#f59e0b', trail: '#fbbf24', companion: 'bot', companionColor: '#94a3b8' } },
+  wizarding: { accent: '#c4b5fd', ground: 'linear-gradient(180deg,#07031a,#36215f)', stops: ['Tower', 'Library', 'Observatory', 'Great Hall'], idle: 'Pick today’s 3 to begin the quest', start: 'Broom aloft', complete: 'Quest complete', unlock: 'A golden broom', extras: { flag: 'House banner', trail: 'A trail of sparks', burst: 'A spell burst at every stop', sky: 'Comets', companion: 'A familiar owl', lights: 'Floating candles at every stop', aura: 'An arcane aura' }, look: { flag: '#7c3aed', trail: '#c4b5fd', companion: 'bird', companionColor: '#a16207' } },
+  empire: { accent: '#e0b84f', ground: 'linear-gradient(180deg,#12030a,#8a2f17)', stops: ['Keep', 'Village', 'Fortress', 'Capital'], idle: 'Pick today’s 3 to start the campaign', start: 'On the march', complete: 'Campaign won', unlock: 'A royal purple carriage', extras: { flag: 'A royal standard', trail: 'Golden dust', burst: 'Victory fireworks', sky: 'Shooting stars', companion: 'A falcon', lights: 'Torches at every stop', aura: 'A royal glow' }, look: { flag: '#e0b84f', trail: '#fcd34d', companion: 'bird', companionColor: '#78350f' } },
+  fairy: { accent: '#f9a8d4', ground: 'linear-gradient(180deg,#030d0a,#1b5141)', stops: ['Glade', 'Mushroom Ring', 'Moon Pond', 'Crystal Tree'], idle: 'Pick today’s 3 to wake the garden', start: 'Wings up', complete: 'Garden in bloom', unlock: 'Golden wings', extras: { flag: 'A petal pennant', trail: 'Pixie dust', burst: 'A blossom burst at every stop', sky: 'Falling stars', companion: 'A firefly friend', lights: 'Glowing mushrooms at every stop', aura: 'Moonlight shimmer' }, look: { flag: '#f9a8d4', trail: '#fde68a', companion: 'bug', companionColor: '#fde047' } },
+  space: { accent: '#67e8f9', ground: 'linear-gradient(180deg,#02030b,#141040)', stops: ['Base', 'Moon', 'Mars', 'Saturn'], idle: 'Pick today’s 3 to set the course', start: 'Launched', complete: 'Orbit reached', unlock: 'A gold hull for your rocket', extras: { flag: 'A mission patch flag', trail: 'An ion trail', burst: 'Landing flares', sky: 'A meteor shower', companion: 'A little probe', lights: 'Beacons at every stop', aura: 'A shield glow' }, look: { flag: '#67e8f9', trail: '#67e8f9', companion: 'bot', companionColor: '#cbd5e1' } },
+  pirate: { accent: '#e7c88a', ground: 'linear-gradient(180deg,#020c0e,#174a50)', stops: ['Port', 'Skull Isle', 'Coral Bay', 'Gold Cove'], idle: 'Pick today’s 3 to chart the voyage', start: 'Anchors up', complete: 'Voyage complete', unlock: 'Black sails for your ship', extras: { flag: 'The Jolly Roger', trail: 'Sea spray', burst: 'A cannon salute', sky: 'Shooting stars', companion: 'A parrot', lights: 'Lanterns at every stop', aura: 'A ghostly glow' }, look: { flag: '#111827', trail: '#e7f5f2', companion: 'bird', companionColor: '#dc2626' } },
 };
+
+/** A collection item's name in a theme. */
+export function cosmeticName(theme: GameTheme, id: CosmeticId): string {
+  const t = SCENE_THEMES[theme];
+  return id === 'unlock' ? t.unlock : t.extras[id];
+}
 
 /** Where the four stops sit, as a share of the scene's width. */
 export const STOP_X = [0.11, 0.38, 0.65, 0.89] as const;
@@ -51,6 +69,8 @@ export interface SceneState {
   /** 0–3: how many of Today's 3 are done, which is the stop the vehicle heads for. */
   reached: number;
   unlocked: boolean;
+  /** Collection items to draw, besides the unlock. */
+  extras: CosmeticId[];
 }
 
 export interface SceneController {
@@ -73,7 +93,12 @@ export function createScene(box: HTMLElement, cv: HTMLCanvasElement): SceneContr
   let vx: number | null = null;
   let running = false, visible = true, dead = false;
   const P: Particle[] = [];
-  let S: SceneState = { theme: 'freight', reached: 0, unlocked: false };
+  let S: SceneState = { theme: 'freight', reached: 0, unlocked: false, extras: [] };
+  const on = (id: CosmeticId) => S.extras.includes(id);
+  /** A stop reached on this visit, waiting for the vehicle to arrive before it bursts. */
+  let burstAt: number | null = null;
+  let meteors: { x: number; y: number; life: number }[] = [];
+  let nextMeteor = 1.5;
   const acc = () => SCENE_THEMES[S.theme].accent;
 
   if (!X) return { set() {}, destroy() {} };
@@ -477,6 +502,115 @@ export function createScene(box: HTMLElement, cv: HTMLCanvasElement): SceneContr
     pirate: { bg: bgPirate, fg: fgPirate, veh: vShip },
   };
 
+  /* ------------------------------------------------------- collection */
+
+  /**
+   * Where the vehicle is, for the extras: its back, its middle, and the foot
+   * of the flag's pole — each vehicle's own bob repeated so the flag rides it.
+   */
+  interface Anchor { x: number; back: number; mid: number; flagX: number; flagY: number }
+  function anchor(x: number, mov: boolean): Anchor {
+    switch (S.theme) {
+      case 'freight': { const b = mov ? Math.sin(T * 34) * 0.8 : 0; return { x, back: x - 82, mid: G + 10, flagX: x - 70, flagY: G - 16 + b }; }
+      case 'wizarding': { const y = G - 10 + Math.sin(T * 1.9) * 6; return { x, back: x - 92, mid: y, flagX: x - 47, flagY: y }; }
+      case 'empire': { const b = mov ? Math.sin(T * 20) * 0.8 : 0; return { x, back: x - 102, mid: G - 5, flagX: x - 98, flagY: G - 26 + b }; }
+      case 'fairy': { const y = G - 14 + Math.sin(T * 2.4) * 7; return { x, back: x - 80, mid: y, flagX: x - 74, flagY: y - 2 }; }
+      case 'space': { const y = G + 2 + Math.sin(T * 2) * 5; return { x, back: x - 66, mid: y, flagX: x - 62, flagY: y - 34 }; }
+      case 'pirate': { const y = G + 10 + Math.sin(T * 1.6) * 3; return { x, back: x - 70, mid: y - 20, flagX: x - 62, flagY: y - 26 }; }
+    }
+  }
+  const look = () => SCENE_THEMES[S.theme].look;
+
+  /** A pennant on a short pole, waving. The Jolly Roger gets its skull. */
+  function flag(a: Anchor) {
+    const c = look().flag, top = a.flagY - 26;
+    X!.strokeStyle = '#e5e7eb'; X!.lineWidth = 1.6; X!.beginPath(); X!.moveTo(a.flagX, a.flagY); X!.lineTo(a.flagX, top); X!.stroke();
+    X!.fillStyle = c; X!.beginPath(); X!.moveTo(a.flagX, top);
+    for (let k = 0; k <= 8; k++) X!.lineTo(a.flagX - k * 2.4, top + k * 0.5 + Math.sin(T * 7 + k * 0.8) * 1.4);
+    for (let k = 8; k >= 0; k--) X!.lineTo(a.flagX - k * 2.4, top + 11 - k * 0.6 + Math.sin(T * 7 + k * 0.8) * 1.4);
+    X!.fill();
+    if (S.theme === 'pirate') circ(a.flagX - 9, top + 5.5 + Math.sin(T * 7 + 3) * 1.4, 2.2, '#f8fafc');
+    circ(a.flagX, top - 1, 1.6, '#fde68a');
+  }
+
+  function trail(a: Anchor, mov: boolean, dt: number) {
+    if (Math.random() < dt * (mov ? 40 : 8)) {
+      puff({ x: a.back, y: a.mid + (Math.random() - 0.5) * 16, vx: -40 - Math.random() * 50, vy: (Math.random() - 0.5) * 24,
+        r: 1.5, grow: -0.5, life: 0, max: 1.2, a: 1, c: look().trail, glow: true, world: true });
+    }
+  }
+
+  function burst(a: Anchor) {
+    const c = acc();
+    for (let k = 0; k < 36; k++) {
+      const ang = (k / 36) * Math.PI * 2, v = 60 + Math.random() * 90;
+      puff({ x: a.x, y: a.mid - 30, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v - 20, r: 1.8, grow: -0.6, life: 0, max: 1.4,
+        a: 1, c: k % 3 ? c : '#ffffff', glow: true });
+    }
+  }
+
+  /** Now and then a shooting star across the top of the sky. */
+  function sky(dt: number) {
+    nextMeteor -= dt;
+    if (nextMeteor <= 0) { meteors.push({ x: W * (0.3 + Math.random() * 0.7), y: 10 + Math.random() * H * 0.3, life: 0 }); nextMeteor = 2 + Math.random() * 4; }
+    meteors = meteors.filter((m) => m.life < 1);
+    for (const m of meteors) {
+      m.life += dt * 1.1;
+      const hx = m.x - m.life * 220, hy = m.y + m.life * 90, fade = Math.sin(Math.PI * Math.min(1, m.life));
+      const g = X!.createLinearGradient(hx, hy, hx + 60, hy - 25);
+      g.addColorStop(0, rgba('#ffffff', 0.9 * fade)); g.addColorStop(1, rgba('#ffffff', 0));
+      X!.strokeStyle = g; X!.lineWidth = 1.8; X!.beginPath(); X!.moveTo(hx, hy); X!.lineTo(hx + 60, hy - 25); X!.stroke();
+      circ(hx, hy, 1.6, rgba('#ffffff', fade));
+    }
+  }
+
+  /** A small light over each stop, brighter once the vehicle has been there. */
+  function stopLights() {
+    const c = acc();
+    STOP_X.forEach((sx, i) => {
+      const x = sx * W, y = H - 40, lit = i <= S.reached, flick = 0.85 + Math.sin(T * 6 + i * 2) * 0.15;
+      X!.strokeStyle = 'rgba(203,213,225,.55)'; X!.lineWidth = 1.5; X!.beginPath(); X!.moveTo(x, y + 3); X!.lineTo(x, H - 26); X!.stroke();
+      glow(x, y, lit ? 22 : 10, c, (lit ? 0.6 : 0.25) * flick);
+      circ(x, y, 3, lit ? '#fff7d6' : rgba(c, 0.6));
+    });
+  }
+
+  function aura(a: Anchor) {
+    glow(a.x - 10, a.mid - 10, 120, acc(), 0.14 + Math.sin(T * 2.2) * 0.05);
+  }
+
+  /** The companion: a bird, a glowing bug or a little drone, behind and above the vehicle. */
+  function companion(a: Anchor) {
+    const L = look(), x = a.back - 22 + Math.sin(T * 1.3) * 12, y = a.mid - 42 + Math.sin(T * 2.1) * 7;
+    if (L.companion === 'bot') {
+      rr(x - 7, y - 4, 14, 8, 2, L.companionColor);
+      X!.strokeStyle = '#e2e8f0'; X!.lineWidth = 1.2; const sp = Math.abs(Math.sin(T * 40)) * 7;
+      X!.beginPath(); X!.moveTo(x - 6 - sp, y - 6); X!.lineTo(x - 6 + sp, y - 6); X!.moveTo(x + 6 - sp, y - 6); X!.lineTo(x + 6 + sp, y - 6); X!.stroke();
+      const blink = Math.sin(T * 5) > 0.3;
+      circ(x + 4, y, 1.6, blink ? '#ef4444' : '#7f1d1d'); if (blink) glow(x + 4, y, 7, '#ef4444', 0.5);
+      return;
+    }
+    if (L.companion === 'bug') {
+      glow(x, y, 16, L.companionColor, 0.55 + Math.sin(T * 4) * 0.2);
+      const f = Math.abs(Math.sin(T * 30));
+      X!.fillStyle = 'rgba(236,253,245,.5)';
+      X!.beginPath(); X!.ellipse(x - 2, y - 3, 4, 1 + f * 2.5, -0.5, 0, Math.PI * 2); X!.fill();
+      X!.beginPath(); X!.ellipse(x + 2, y - 3, 4, 1 + f * 2.5, 0.5, 0, Math.PI * 2); X!.fill();
+      circ(x, y, 2.4, '#fef9c3');
+      return;
+    }
+    // A bird, wings beating.
+    const w = Math.sin(T * 9) * 7;
+    X!.fillStyle = L.companionColor;
+    X!.beginPath(); X!.ellipse(x, y, 7, 4, 0, 0, Math.PI * 2); X!.fill();
+    circ(x + 6, y - 2, 3.2, L.companionColor);
+    X!.fillStyle = '#fbbf24'; X!.beginPath(); X!.moveTo(x + 9, y - 2.5); X!.lineTo(x + 12.5, y - 1.5); X!.lineTo(x + 9, y - 0.5); X!.fill();
+    circ(x + 7, y - 3, 0.9, '#0f172a');
+    X!.fillStyle = shade(L.companionColor, -0.25);
+    X!.beginPath(); X!.moveTo(x - 3, y - 1); X!.quadraticCurveTo(x - 1, y - 6 - w, x + 3, y - 1); X!.fill();
+    X!.beginPath(); X!.moveTo(x - 7, y); X!.lineTo(x - 12, y - 2); X!.lineTo(x - 11, y + 2); X!.fill();
+  }
+
   /* --------------------------------------------------------------- loop */
   const size = () => {
     const r = box.getBoundingClientRect();
@@ -491,7 +625,19 @@ export function createScene(box: HTMLElement, cv: HTMLCanvasElement): SceneContr
     if (!W || vx === null) return;
     X.clearRect(0, 0, W, H);
     const d = DRAW[S.theme];
-    d.bg(); particles(dt); d.veh(vx, mov, dt); d.fg?.();
+    d.bg();
+    if (on('sky')) sky(dt);
+    if (on('lights')) stopLights();
+    particles(dt);
+    const a = anchor(vx, mov);
+    if (on('aura')) aura(a);
+    if (on('trail')) trail(a, mov, dt);
+    d.veh(vx, mov, dt);
+    if (on('flag')) flag(a);
+    if (on('companion')) companion(a);
+    // Once the vehicle has pulled up at the stop just reached.
+    if (on('burst') && burstAt !== null && !mov) { burst(a); burstAt = null; }
+    d.fg?.();
   };
   const frame = (now: number) => {
     if (dead || !visible || reduced) { running = false; return; }
@@ -526,6 +672,8 @@ export function createScene(box: HTMLElement, cv: HTMLCanvasElement): SceneContr
   return {
     set(next) {
       const themeChanged = next.theme !== S.theme;
+      // A stop reached while the page is open bursts when the vehicle gets there.
+      if (!themeChanged && next.reached > S.reached && vx !== null) burstAt = next.reached;
       S = next;
       if (themeChanged) P.length = 0;
       if (vx === null && W) vx = target();

@@ -325,4 +325,10 @@ export const ES_PLANNER: Record<string, string> = {
   'Hide broker ideas': 'Ocultar ideas para brokers',
   'Every mission for today is done.': 'Todas las misiones de hoy están hechas.',
   'Trivial tasks count toward missions up to 3 a day. Past that they still earn their own XP.': 'Las tareas triviales cuentan para las misiones hasta 3 al día. Después de eso siguen dando su propio XP.',
+  // The collection (G3, 2026-11-29).
+  'For your Today scene': 'Para tu escena de Hoy',
+  'Badges': 'Insignias',
+  'Hide': 'Ocultar',
+  'Show': 'Mostrar',
+  'Each theme has its own version of every item. What you have earned stays yours, even if your level drops in Hard mode.': 'Cada tema tiene su propia versión de cada objeto. Lo que ganaste sigue siendo tuyo, aunque tu nivel baje en modo Difícil.',
 };

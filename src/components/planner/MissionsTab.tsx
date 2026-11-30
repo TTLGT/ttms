@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Award, Flame, Lock, Plus, Shield, Sparkles, X } from 'lucide-react';
+import { Eye, EyeOff, Flame, Lock, Plus, Shield, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { usePersonalTasks } from '@/lib/personalTasks';
 import { getPlanSuggestions } from '@/lib/dailyPlan';
@@ -12,15 +12,16 @@ import { GameFeedback, GameOptions, RecentXp, Suggestions } from '@/components/t
 import { LevelArt } from '@/components/tasks/LevelArt';
 import { ROOM_CLASS, roomCss, skinFor, type TaskSkin } from '@/components/tasks/taskSkins';
 import { artUrl } from '@/components/tasks/taskSkinArt';
-import { SCENE_THEMES } from '@/components/tasks/gameSceneArt';
+import { cosmeticName } from '@/components/tasks/gameSceneArt';
+import { BadgeMedal, COSMETIC_ICON } from '@/components/tasks/BadgeArt';
 import { THEME_FONT_VARS } from '@/components/tasks/themeFonts';
 import { Bi } from '@/components/spanish/Es';
 import { MissionTile } from './GameStrip';
 import { calendarToday, type PersonalTaskInput } from '@/types/task';
 import {
-  DAY_BADGES, GAME_THEMES, HARD_BADGES, MAX_SHIELDS, SUGGESTION_BONUS_XP, TASK_XP, TRIVIAL_MISSION_CAP, UNLOCK_LEVEL,
-  dayOf, hasUnlock, levelFor, levelProgress, levelTitle, nextLevelAfter,
-  type GameState, type GameTheme, type MissionSet,
+  COSMETICS, DAY_BADGES, GAME_LEVELS, GAME_THEMES, HARD_BADGES, MAX_SHIELDS, MILESTONE_BADGES, SUGGESTION_BONUS_XP, TASK_XP,
+  TRIVIAL_MISSION_CAP, dayOf, hasCosmetic, levelFor, levelProgress, levelTitle, nextLevelAfter, reachedLevel,
+  type CosmeticId, type GameState, type GameTheme, type MissionSet,
 } from '@/types/taskGame';
 
 /**
@@ -79,7 +80,7 @@ export default function MissionsTab() {
         </div>
 
         <div className="min-w-0 space-y-5 self-start">
-          <Collection game={game} />
+          <Collection game={game} onToggle={(id, on) => saveGameOptions({ cosmetic: { id, on } })} />
           <section className="rounded-xl border border-gray-200 bg-white p-4">
             <RecentXp game={game} />
           </section>
@@ -271,46 +272,90 @@ function SideMissions({ onAdd }: { onAdd: (input: PersonalTaskInput) => void }) 
 }
 
 /**
- * What has been earned and what is still ahead: the theme's unlock and every
- * badge, the ones not yet earned drawn greyed with what they take. G3 widens
- * this into a track of unlocks per theme; for now it is the one unlock there is.
+ * What has been earned and what is still ahead (G3, 2026-11-29). Two parts:
+ *
+ *  - The track: the eight things for the Today scene, in level order and
+ *    named by the theme. Earned ones have a Show/Hide switch — drawing only,
+ *    nothing is lost by hiding one. The next one says how far away it is.
+ *  - Badges, as medals whose metal is their rank in the family; unearned
+ *    ones greyed, with how far along when there is a count to show.
  */
-function Collection({ game }: { game: GameState }) {
+function Collection({ game, onToggle }: { game: GameState; onToggle: (id: CosmeticId, on: boolean) => void }) {
   const { formatDate } = useDateFormatters();
   const earned = new Map(game.badges.map((b) => [b.id, b.at]));
-  const unlocked = hasUnlock(game);
-  const unlock = SCENE_THEMES[game.theme].unlock;
-  const counts = { planned: game.daysPlanned, closed: game.daysClosed, targets: game.targetDays };
+  const reached = reachedLevel(game);
+  const nextItem = COSMETICS.find((c) => c.level > reached);
+  const nextXp = nextItem ? GAME_LEVELS.find((l) => l.level === nextItem.level)?.xp ?? 0 : 0;
+  const counts: Record<string, number> = {
+    planned: game.daysPlanned, closed: game.daysClosed, targets: game.targetDays,
+    tasks: game.tasksDone, missions: game.missionsDone, streak: game.longestStreak,
+  };
 
-  const all: { id: string; label: string; toGo: string | null }[] = [
+  const badges: { id: string; label: string; toGo: string | null }[] = [
+    ...MILESTONE_BADGES.map((b) => ({ id: b.id, label: b.label, toGo: `${Math.min(counts[b.kind], b.count)} of ${b.count}` })),
     ...DAY_BADGES.map((b) => ({ id: b.id, label: b.label, toGo: `${Math.min(counts[b.kind], b.count)} of ${b.count}` })),
     // A Hard run's length is not kept as a count, so an unearned Hard badge says only what it takes.
     ...HARD_BADGES.map((b) => ({ id: b.id, label: b.label, toGo: null })),
   ];
+  const got = badges.filter((b) => earned.has(b.id)).length;
+  const items = COSMETICS.filter((c) => hasCosmetic(game, c.id)).length;
 
   return (
     <section data-tour="missions-collection" className="rounded-xl border border-gray-200 bg-white p-4">
-      <h3 className="mb-3 text-base font-semibold text-gray-900"><Bi>Collection</Bi></h3>
-      <div className={`mb-3 flex items-center gap-3 rounded-lg border px-3 py-2.5 ${unlocked ? 'border-amber-200 bg-amber-50' : 'border-dashed border-gray-300'}`}>
-        {unlocked ? <Sparkles size={18} className="flex-shrink-0 text-amber-600" /> : <Lock size={16} className="flex-shrink-0 text-gray-400" />}
-        <div className="min-w-0 text-sm">
-          <p className={`font-medium ${unlocked ? 'text-gray-900' : 'text-gray-500'}`}>{unlock}</p>
-          <p className="text-xs text-gray-500">
-            {unlocked ? 'Unlocked. It rides on your Today scene, and it is yours for good.' : `Unlocks at level ${UNLOCK_LEVEL}, on your Today scene.`}
-          </p>
-        </div>
+      <div className="mb-3 flex items-baseline gap-2">
+        <h3 className="flex-1 text-base font-semibold text-gray-900"><Bi>Collection</Bi></h3>
+        <span className="text-xs text-gray-500">{items} of {COSMETICS.length} · {got} of {badges.length} badges</span>
       </div>
-      <ul className="grid grid-cols-2 gap-2">
-        {all.map((b) => {
+
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400"><Bi>For your Today scene</Bi></p>
+      <ol className="mb-4 space-y-1.5">
+        {COSMETICS.map((c) => {
+          const Icon = COSMETIC_ICON[c.id];
+          const have = hasCosmetic(game, c.id);
+          const shown = have && !game.cosmeticsOff.includes(c.id);
+          const isNext = nextItem?.id === c.id;
+          return (
+            <li key={c.id} className={`flex items-center gap-2.5 rounded-lg border px-2.5 py-2 ${
+              have ? 'border-amber-200 bg-amber-50' : isNext ? 'border-dashed border-amber-300' : 'border-dashed border-gray-200'
+            }`}>
+              <span className={`inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full ${have ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-400'}`}>
+                {have ? <Icon size={15} /> : <Lock size={13} />}
+              </span>
+              <div className="min-w-0 flex-1 text-sm">
+                <p className={`truncate font-medium ${have ? 'text-gray-900' : 'text-gray-500'}`}>{cosmeticName(game.theme, c.id)}</p>
+                <p className="text-[11px] text-gray-500">
+                  {have
+                    ? (shown ? 'On your Today scene' : 'Hidden')
+                    : isNext
+                      ? `Level ${c.level} · ${fmt(Math.max(0, nextXp - game.xp))} XP to go`
+                      : `Level ${c.level}`}
+                </p>
+              </div>
+              {have && (
+                <button type="button" onClick={() => onToggle(c.id, !shown)} aria-pressed={shown}
+                  title={shown ? 'Hide it from your Today scene. You keep it.' : 'Show it on your Today scene'}
+                  className="inline-flex flex-shrink-0 items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50">
+                  {shown ? <><EyeOff size={12} /> <span data-es>Hide</span></> : <><Eye size={12} /> <span data-es>Show</span></>}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <p className="mb-4 text-[11px] text-gray-500">
+        <Bi>Each theme has its own version of every item. What you have earned stays yours, even if your level drops in Hard mode.</Bi>
+      </p>
+
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400"><Bi>Badges</Bi></p>
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
+        {badges.map((b) => {
           const at = earned.get(b.id);
           return (
             <li key={b.id} title={at ? `Earned ${formatDate(at)}` : b.toGo ? `${b.toGo} so far` : 'Not earned yet'}
-              className={`flex items-start gap-2 rounded-lg px-2.5 py-2 text-xs ${at ? 'bg-amber-50 text-amber-900' : 'bg-gray-50 text-gray-400'}`}>
-              <Award size={14} className={`mt-px flex-shrink-0 ${at ? 'text-amber-600' : 'text-gray-300'}`} />
-              <span className="min-w-0">
-                <span className="block font-medium">{b.label}</span>
-                <span className="block text-[11px] opacity-80">{at ? formatDate(at) : b.toGo ?? (b.id.startsWith('hard') ? 'Hard rules only' : '')}</span>
-              </span>
+              className={`flex flex-col items-center gap-1 rounded-lg px-2 py-2.5 text-center text-xs ${at ? 'bg-amber-50 text-amber-900' : 'bg-gray-50 text-gray-400'}`}>
+              <BadgeMedal id={b.id} earned={!!at} size={38} />
+              <span className="font-medium leading-tight">{b.label}</span>
+              <span className="text-[11px] opacity-80">{at ? formatDate(at) : b.toGo ?? (b.id.startsWith('hard') ? 'Hard rules only' : '')}</span>
             </li>
           );
         })}

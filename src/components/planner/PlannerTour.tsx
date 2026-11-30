@@ -382,8 +382,8 @@ export const GAME_TOUR: TourStep[] = [
   {
     target: 'missions-collection',
     title: 'Your collection',
-    text: 'Every badge there is, and your theme’s unlock. The ones you have not earned yet are greyed, with how far along you are.',
-    es: { title: 'Tu colección', text: 'Todas las insignias que hay, y el desbloqueo de tu tema. Las que todavía no ganas están en gris, con cuánto llevas.' },
+    text: 'Eight things for your Today scene, one every few levels, and every badge there is. What you have earned can be hidden and shown again; what is still ahead says how far away it is.',
+    es: { title: 'Tu colección', text: 'Ocho cosas para tu escena de Hoy, una cada pocos niveles, y todas las insignias que hay. Lo que ganaste se puede ocultar y volver a mostrar; lo que falta dice cuánto te queda.' },
   },
   {
     target: 'missions-rules',

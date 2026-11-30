@@ -6,7 +6,7 @@ import { LevelArt } from './LevelArt';
 import type { TaskSkin } from './taskSkins';
 import { SCENE_THEMES, STOP_X, createScene, type SceneController } from './gameSceneArt';
 import {
-  GAME_THEMES, MAX_SHIELDS, dayOf, hasUnlock, levelFor, levelProgress, levelTitle, nextLevelAfter, type GameState,
+  GAME_THEMES, MAX_SHIELDS, cosmeticsShown, dayOf, levelFor, levelProgress, levelTitle, nextLevelAfter, type CosmeticId, type GameState,
 } from '@/types/taskGame';
 
 /**
@@ -49,7 +49,10 @@ export function GameScene({ game, skin, today, planned, reached }: {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const scene = useRef<SceneController | null>(null);
   const look = SCENE_THEMES[game.theme];
-  const unlocked = hasUnlock(game);
+  // The collection: everything earned and not switched off (G3).
+  const shown = cosmeticsShown(game);
+  const unlocked = shown.includes('unlock');
+  const extrasKey = shown.filter((id) => id !== 'unlock').join(',');
   const level = levelFor(game.xp);
   const next = nextLevelAfter(game.xp);
   const progress = levelProgress(game.xp);
@@ -61,7 +64,9 @@ export function GameScene({ game, skin, today, planned, reached }: {
     scene.current = createScene(boxRef.current, canvasRef.current);
     return () => { scene.current?.destroy(); scene.current = null; };
   }, []);
-  useEffect(() => { scene.current?.set({ theme: game.theme, reached: stop, unlocked }); }, [game.theme, stop, unlocked]);
+  useEffect(() => {
+    scene.current?.set({ theme: game.theme, reached: stop, unlocked, extras: extrasKey ? (extrasKey.split(',') as CosmeticId[]) : [] });
+  }, [game.theme, stop, unlocked, extrasKey]);
 
   // A stop reached on this visit gets its moment; loading a day already
   // under way just shows where the vehicle is.

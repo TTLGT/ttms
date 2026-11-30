@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "621ffca3974d31b7d1556220f91fa6f469f0d0d4",
+      "date": "2026-11-29T23:53:12-06:00",
+      "author": "erwindank",
+      "subject": "Deal game mode missions by kind, the second step of the game mode redesign. Each day now has three missions: one for planning (plan your day, then close it), one for getting work done, and one for work suggested for your role, made from the planning pop-up's own suggestions so every role gets missions that fit its work. Each week has a big bounty and two weekly missions. A finished mission is replaced by another of the same kind. Once a day a mission can be swapped for another of its kind. Past three trivial tasks a day, trivial tasks still earn XP and keep the streak but count toward no mission, and missions for adding tasks are retired. Tasks made from a suggestion in the pop-up or on the Missions tab earn the suggestion bonus. The Missions tab lists side missions from your own suggestions with an Add button, and the game tour and My tasks guide explain the new missions. The Tasks tab keeps its game banner, and the slim game strip shows only on the Calendar tab",
+      "body": ""
+    },
+    {
       "hash": "d7df1e4a7469a7aac1d593c426afa2f34fa8976f",
       "date": "2026-11-29T22:20:51-06:00",
       "author": "erwindank",

@@ -1608,7 +1608,7 @@ role — with role missions from the pop-up's suggestion engine replacing
 G3 collection (about eight cosmetic unlocks per theme, badge art, a shorter
 level curve), G4 monthly chapter route maps, G5 feel (setup on switching on,
 level-up reveal, flying XP, weekly recap, sounds off by default, per
-computer). **G1 and G2 are built.**
+computer). **G1, G2 and G3 are built.**
 
 - **The Game mode button is in the Planner's tab bar** (`GameModeSwitch.tsx`),
   and turning it on opens Missions.
@@ -1647,9 +1647,25 @@ computer). **G1 and G2 are built.**
 - Side missions read `GET /api/me/planner/suggestions` once when the tab
   opens, never on a timer. Brokers and Sales Managers still get the
   hand-written `BROKER_SUGGESTIONS` under "More ideas for brokers".
-- **Decided for later steps:** the level-curve retune must never move anybody
-  down on the day it ships, and **Hard mode keeps level-downs** from
-  penalties, "like real life"; Gentle keeps its floor. Chapters are monthly.
+- **The level curve is shorter (G3)** — level 5 in about a week, 30 in a
+  little over a year. **Every threshold is at or below the old one**, so the
+  retune only ever moved people up; keep that true of any later one. A state
+  from before carries no `curve`; its first turn fills in `levelHistory` and
+  says so once (`catchUpCurve()`, `CURVE_VERSION`). **Hard keeps level-downs**
+  from penalties, "like real life"; Gentle keeps its floor.
+- **The collection (G3)** is eight things for the Today scene, one every few
+  levels (`COSMETICS`): a flag, the vehicle's own unlock at level 5, a trail,
+  a burst at each stop, shooting stars, a companion, stop lights and a glow.
+  Same kinds in every theme, named and coloured by it (`extras` / `look` in
+  `SCENE_THEMES`). Worked out from `reachedLevel()` — never stored, never
+  taken away by a level-down. `cosmeticsOff` hides one; that option moves no
+  XP. The extras sit on each vehicle through `anchor()` in
+  `gameSceneArt.ts`: change a vehicle's position and change its anchor.
+- **Milestone badges** (`MILESTONE_BADGES`: tasks, missions, longest streak)
+  count totals the state already kept, so they arrived for existing players
+  on their next turn. Medals are `BadgeMedal` in `BadgeArt.tsx`; the metal is
+  the badge's rank in its family. Badge ids are stored — never rename one.
+- **Chapters are monthly** (G4, not built yet).
 
 ### Shipper and consignee addresses — never an address on its own (2026-11-06)
 

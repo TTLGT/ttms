@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PLAIN_SKIN, skinFor, type TaskSkin } from './taskSkins';
 import { artUrl } from './taskSkinArt';
-import { SCENE_THEMES } from './gameSceneArt';
+import { cosmeticName } from './gameSceneArt';
 import { LevelArt } from './LevelArt';
 import { Award, ChevronDown, ChevronUp, Plus, Shield, Target, Trophy, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -22,9 +22,10 @@ import {
   PLAN_XP,
   TAP_XP,
   TAP_XP_CAP,
-  UNLOCK_LEVEL,
+  COSMETICS,
   badgeLabel,
-  hasUnlock,
+  cosmeticsAt,
+  hasCosmetic,
   STEP_XP,
   SUGGESTION_BONUS_XP,
   TASK_XP,
@@ -379,9 +380,13 @@ export function GameOptions({
         {levelTitle(GAME_LEVELS.length, game.theme)}. Changing it keeps your XP and level.
       </p>
       <p className="mt-1 text-[11px] text-gray-500">
-        {hasUnlock(game)
-          ? `Unlocked: ${SCENE_THEMES[game.theme].unlock}, on your Today scene. Every theme's unlock is yours.`
-          : `Level ${UNLOCK_LEVEL} unlocks ${SCENE_THEMES[game.theme].unlock.replace(/^A /, 'a ')} on your Today scene.`}
+        {(() => {
+          // The collection (G3): one line saying how much of it is earned and what comes next.
+          const have = COSMETICS.filter((c) => hasCosmetic(game, c.id)).length;
+          const next = COSMETICS.find((c) => !hasCosmetic(game, c.id));
+          return `Collection: ${have} of ${COSMETICS.length} items for your Today scene${
+            next ? `. Next at level ${next.level}: ${cosmeticName(game.theme, next.id)}.` : ', all of them.'} Each theme has its own version of every item.`;
+        })()}
       </p>
       <details className="mt-3 text-xs text-gray-500">
         <summary data-es className="cursor-pointer">How XP works</summary>
@@ -575,12 +580,12 @@ function LevelMoment({
             {up ? 'You are now' : 'You dropped to'} level {level.level}
           </p>
           <p className="mt-1 text-lg font-semibold text-gray-900">{levelTitle(level.level, theme)}</p>
-          {/* The theme's unlock, the one time it is reached. */}
-          {up && level.level === UNLOCK_LEVEL && (
-            <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
-              Unlocked: {SCENE_THEMES[theme].unlock}, on your Today scene
+          {/* A collection item that arrives at this level, the one time it is reached. */}
+          {up && cosmeticsAt(level.level).map((id) => (
+            <p key={id} className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
+              Unlocked: {cosmeticName(theme, id)}, on your Today scene
             </p>
-          )}
+          ))}
           {up && GAME_LEVELS[level.level] && (
             <p className="mt-2 text-xs text-gray-500">
               Next: {levelTitle(level.level + 1, theme)} at {fmt(GAME_LEVELS[level.level].xp)} XP
