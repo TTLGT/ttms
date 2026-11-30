@@ -141,8 +141,8 @@ export const ES_PLANNER: Record<string, string> = {
     'Acomodadas en el tiempo libre entre tus reuniones. Cambia la que quieras.',
   'No set time': 'Sin hora',
   'Also today, between blocks': 'También hoy, entre bloques',
-  'Each of your 3 gets half an hour in the free time between your meetings. Drag them on the Calendar later if the day changes':
-    'Cada una de tus 3 recibe media hora en el tiempo libre entre tus reuniones. Muévelas en el Calendario si el día cambia.',
+  'Each one gets half an hour in the free time between your meetings, Today’s 3 first. Drag them on the Calendar later if the day changes':
+    'Cada una recibe media hora en el tiempo libre entre tus reuniones, primero tus 3 de hoy. Muévelas en el Calendario si el día cambia.',
   'No working hours are set for today, so pick times yourself or leave them without one':
     'No hay horario de trabajo para hoy, así que elige tú las horas o déjalas sin hora.',
   'Looks good': 'Se ve bien',
@@ -170,7 +170,7 @@ export const ES_PLANNER: Record<string, string> = {
   'Already on today': 'Ya en hoy',
   'Late or due': 'Atrasadas o por vencer',
   'One for each day': 'Una para cada día',
-  'From later on your list': 'De más adelante en tu lista',
+  'Brought in from your list': 'Traídas de tu lista',
   'Coming up': 'Próximas',
   'You already have this one': 'Ya tienes esta',
   'Use that one': 'Usar esa',
@@ -183,6 +183,20 @@ export const ES_PLANNER: Record<string, string> = {
   'still open': 'sigue abierta',
   'None for today': 'Ninguna para hoy',
   'Add one for today': 'Agregar una para hoy',
+  // Planning more than the 3, and from Today (2026-11-30)
+  'Tap up to 3 for Today’s 3. Anything more you tap goes on today too, with its own time. Already done something from an earlier day? Mark it Done':
+    'Toca hasta 3 para tus 3 de hoy. Lo que toques de más también va a hoy, con su propia hora. ¿Ya hiciste algo de un día anterior? Márcalo como Hecho.',
+  'Also today': 'También hoy',
+  'Already settled?': '¿Ya está resuelta?',
+  'Add a task with details': 'Agregar una tarea con detalles',
+  'Add a meeting or event': 'Agregar una reunión o evento',
+  'Add an event': 'Agregar un evento',
+  'Left open on earlier days': 'Quedó abierto en días anteriores',
+  'Close each one on its own day — Done or Not done — or carry it to today. Carried over, it keeps its steps and how far they got':
+    'Cierra cada una en su propio día — Hecha o No hecha — o pásala a hoy. Al pasarla, conserva sus pasos y lo que avanzaste.',
+  'To today': 'A hoy',
+  'Nothing else open for today. Add one above, or bring one in from the inbox':
+    'Nada más abierto para hoy. Agrega una arriba, o trae una de la bandeja.',
   'Close the day': 'Cerrar el día',
   'How did today go?': '¿Cómo te fue hoy?',
   'Say what got done and what did not, and move the rest, so tomorrow starts clean': 'Di qué quedó hecho y qué no, y mueve lo demás, para empezar mañana limpio.',

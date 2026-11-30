@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  AlertCircle, ArrowLeft, Building2, CalendarClock, CalendarDays, Check, ChevronDown, Clock, Coffee, Copy,
-  GraduationCap, Inbox, ListChecks, Plus, Sparkles, Sun, Truck, X,
+  AlertCircle, ArrowLeft, Building2, CalendarClock, CalendarDays, CalendarPlus, Check, ChevronDown, Clock, Coffee, Copy,
+  GraduationCap, Inbox, ListChecks, Pencil, Plus, Sparkles, Sun, Truck, X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { createMyTask, listMyTasks, rescheduleMyTask, saveMyTodayPicks, updateMyTask } from '@/lib/personalTasks';
@@ -13,12 +13,19 @@ import { getMyPlanningDay, scheduleMyPlanning } from '@/lib/planning';
 import { answerDayPlan, answerDayPlanWithGame, cachedDayPlan, getDayPlan, getPlanSuggestions, shareDayPlan, type DayPlanReply } from '@/lib/dailyPlan';
 import { recordTour, tourSeen } from '@/lib/planner';
 import { useDateFormatters } from '@/lib/useDateFormatters';
+import { useReminderEmails } from '@/lib/appSettings';
+import { useTaskDirectory } from '@/lib/taskContacts';
+import TaskEditor from '@/components/tasks/TaskEditor';
+import { TaskDirectoryProvider } from '@/components/tasks/TaskContacts';
 import PlannerTour, { POPUP_TOUR } from './PlannerTour';
 import { SalesTargetsCard, TargetSteppers } from './SalesTargets';
 import { setTodayTargets, useMySalesDay } from '@/lib/salesDay';
 import type { SalesTargets } from '@/types/salesDay';
 import { Bi } from '@/components/spanish/Es';
-import { MAX_TASK_TITLE, formatTime, isOverdue, occursOn, outcomeOf, timeRange, type PersonalTask, type TaskOutcome } from '@/types/task';
+import {
+  DEFAULT_BOARD_COLUMNS, DEFAULT_TASK_REMINDER_SETTINGS, MAX_TASK_TITLE, formatTime, isOverdue, occursOn, outcomeOf, timeRange,
+  type BoardColumn, type ColorLabels, type PersonalTask, type PersonalTaskInput, type TaskOutcome, type TaskReminderSettings,
+} from '@/types/task';
 import { MAX_TODAY_PICKS, canPickForToday, picksIn, tasksForToday } from '@/types/planner';
 import {
   MORNING_ASK_UNTIL, PLANNING_CHANGED_EVENT, PLANNING_COPY, PLANNING_DEFAULT_DURATION, PLANNING_DEFAULT_TIME,
@@ -135,7 +142,9 @@ export default function PlanningPopup() {
     clearOpenTimer();
     let r = reply;
     if (!r) { try { r = await getDayPlan(); setReply(r); } catch { return; } }
-    if (!r.shift) return;
+    // Asked for on purpose (Today's "Plan my day", the bar, the 10:00 link):
+    // opened even on a day with no shift on record. The shift only decides
+    // when it opens by itself; saving a plan never needed one.
     setOnDemand(true);
     setMode('plan');
   }, [reply]);
@@ -323,6 +332,12 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
   const [suggestions, setSuggestions] = useState<PlanSuggestion[] | null>(null);
   const [day, setDay] = useState<PlanningDay | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
+  /**
+   * Picked once Today's 3 is full: planned for today and given a time like
+   * the 3, but not one of them. Today's 3 stays three — the point of it is
+   * choosing — and the rest of the day still gets planned here.
+   */
+  const [also, setAlso] = useState<string[]>([]);
   const [own, setOwn] = useState<Choice[]>([]);
   const [extras, setExtras] = useState<string[]>([]);
   const [full, setFull] = useState(false);
@@ -339,12 +354,27 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
   const [targets, setTargets] = useState<SalesTargets | null>(null);
   useEffect(() => { if (salesDay && !targets) setTargets(salesDay.targets); }, [salesDay, targets]);
 
+  // What the full editor needs to draw the person's own choices.
+  const [meta, setMeta] = useState<{ columns: BoardColumn[]; colorLabels: ColorLabels; settings: TaskReminderSettings; playing: boolean }>({
+    columns: DEFAULT_BOARD_COLUMNS, colorLabels: {}, settings: DEFAULT_TASK_REMINDER_SETTINGS, playing: false,
+  });
+  /** The full editor over the pop-up: a new task or event, or one on the list. */
+  const [editing, setEditing] = useState<{ task: PersonalTask | null; initial?: PersonalTaskInput } | null>(null);
+  const emailsAllowed = useReminderEmails();
+  const { people } = useTaskDirectory(!!editing);
+  /** Saved something straight away (a close, an edit, a new item): the page underneath reads its list again on the way out. */
+  const changed = useRef(false);
+  /** Closed from the pick step on this visit, so they can be undone before they drop out of sight. */
+  const [closedHere, setClosedHere] = useState<{ task: PersonalTask; outcome: 'done' | 'notdone' }[]>([]);
+  const [note, setNote] = useState('');
+
   // Everything it needs, read once when it opens.
   useEffect(() => {
     let live = true;
     listMyTasks().then((d) => {
       if (!live) return;
       setTasks(d.tasks);
+      setMeta({ columns: d.columns, colorLabels: d.colorLabels, settings: d.settings, playing: !!d.game?.enabled });
       // Anything already in Today's 3 starts picked.
       setPicked(picksIn(d.tasks, d.todayPicks, today).filter((t) => t.status !== 'done').map((t) => `t:${t.id}`));
     }).catch(() => { if (live) setTasks([]); });
@@ -417,10 +447,10 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     // name, still has to be drawn.
     for (const t of tasks ?? []) {
       const key = `t:${t.id}`;
-      if ((picked.includes(key) || pulled.includes(t.id)) && !map.has(key)) map.set(key, choiceFromTask(t, today, formatCalendarDate));
+      if ((picked.includes(key) || also.includes(key) || pulled.includes(t.id)) && !map.has(key)) map.set(key, choiceFromTask(t, today, formatCalendarDate));
     }
     return map;
-  }, [mine, later, found, own, tasks, picked, pulled, today, formatCalendarDate]);
+  }, [mine, later, found, own, tasks, picked, also, pulled, today, formatCalendarDate]);
   const pulledChoices = pulled.map((id) => all.get(`t:${id}`)).filter((c): c is Choice => !!c && !mine.includes(c) && !later.includes(c));
 
   // A planning slot ("Review my plan for today") is how the day is planned,
@@ -430,7 +460,22 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     [mine, found],
   );
 
-  const toggle = (key: string) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : p.length < MAX_TODAY_PICKS ? [...p, key] : p));
+  /** Everything going on today's schedule: Today's 3 first, then the rest. */
+  const planned = [...picked, ...also];
+
+  /** A tap picks it for Today's 3 while there is room, and for the rest of the day after that; a second tap takes it out. */
+  const toggle = (key: string) => {
+    if (picked.includes(key)) { setPicked((p) => p.filter((k) => k !== key)); return; }
+    if (also.includes(key)) { setAlso((a) => a.filter((k) => k !== key)); return; }
+    if (picked.length < MAX_TODAY_PICKS) setPicked((p) => [...p, key]);
+    else setAlso((a) => [...a, key]);
+  };
+  /** Into the plan, wherever there is room: Today's 3, else the rest of the day. */
+  const plan = (key: string) => {
+    if (picked.includes(key) || also.includes(key)) return;
+    if (picked.length < MAX_TODAY_PICKS) setPicked((p) => [...p, key]);
+    else setAlso((a) => [...a, key]);
+  };
 
   /** What planning this pick does to its task: the person's choice, or the first offered. */
   const howOf = (key: string): PlanHandling => {
@@ -451,10 +496,58 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     setGroupBusy(t.id); setError('');
     try {
       const r = await updateMyTask(t.id, { status: 'done', outcome });
+      changed.current = true;
       replaceTask(r.task, r.next);
       setPicked((p) => p.filter((k) => k !== `t:${t.id}`));
+      setAlso((a) => a.filter((k) => k !== `t:${t.id}`));
+      if (!inGroups.has(t.id)) setClosedHere((c) => [...c.filter((x) => x.task.id !== t.id), { task: t, outcome }]);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not save that.'); }
     finally { setGroupBusy(null); }
+  };
+
+  /** Undo a close made here: open again, on its own day, as it was. */
+  const reopen = async (t: PersonalTask) => {
+    setGroupBusy(t.id); setError('');
+    try {
+      const r = await updateMyTask(t.id, { status: 'todo' });
+      changed.current = true;
+      replaceTask(r.task);
+      setClosedHere((c) => c.filter((x) => x.task.id !== t.id));
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not open it again.'); }
+    finally { setGroupBusy(null); }
+  };
+
+  /**
+   * The full editor's save. A new item is saved at once, like anywhere else;
+   * a task for today (or with no day) then joins the plan, and an event is
+   * added to the day so the times step plans around it. Something dated
+   * another day is simply on the list for that day.
+   */
+  const saveEdited = async (input: PersonalTaskInput) => {
+    if (!editing) return;
+    setError(''); setNote('');
+    if (editing.task) {
+      const r = await updateMyTask(editing.task.id, input);
+      changed.current = true;
+      replaceTask(r.task, r.next);
+      setEditing(null);
+      return;
+    }
+    const { task: made } = await createMyTask(input);
+    changed.current = true;
+    setTasks((list) => [...(list ?? []), made]);
+    setEditing(null);
+    if (made.kind === 'event') {
+      getMyPlanningDay(today).then(setDay).catch(() => { /* the times step plans without it */ });
+      setNote(made.date && made.date !== today
+        ? `${made.title} is on your calendar for ${formatCalendarDate(made.date)}.`
+        : `${made.title} is on your day. The times in your plan go around it.`);
+    } else if (!made.date || made.date <= today) {
+      setPulled((p) => [...p, made.id]);
+      plan(`t:${made.id}`);
+    } else {
+      setNote(`${made.title} is planned for ${formatCalendarDate(made.date)}.`);
+    }
   };
 
   /**
@@ -501,7 +594,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
   const bringIn = (t: PersonalTask) => {
     setMatch(null);
     setPulled((p) => (p.includes(t.id) ? p : [...p, t.id]));
-    setPicked((p) => (p.includes(`t:${t.id}`) || p.length >= MAX_TODAY_PICKS ? p : [...p, `t:${t.id}`]));
+    plan(`t:${t.id}`);
   };
 
   const addOwn = (title: string, anyway = false) => {
@@ -514,7 +607,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     setMatch(null);
     const key = `o:${own.length + 1}:${t}`;
     setOwn((o) => [...o, { key, title: t, why: 'Added by you', task: null, suggestion: null, score: 9 }]);
-    setPicked((p) => (p.length < MAX_TODAY_PICKS ? [...p, key] : p));
+    plan(key);
   };
 
   /** Times for the picks: one already timed today keeps it; the rest go in the next free half hours. */
@@ -532,7 +625,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     setTimes(next);
   };
 
-  const goTimes = (keys = picked) => { placeTimes(keys); setStep('times'); };
+  const goTimes = (keys = planned) => { placeTimes(keys); setStep('times'); };
 
   /** Save the plan: tasks made or moved to today with their times, Today's 3, then the day's answer. */
   const save = async (share: boolean) => {
@@ -540,7 +633,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     setError('');
     try {
       const ids: string[] = [];
-      for (const key of picked) {
+      for (const key of planned) {
         const c = all.get(key);
         if (!c) continue;
         // Saved on an earlier try that then failed further on: a second
@@ -581,6 +674,8 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
         }
         savedKeys.current[key] = ids[ids.length - 1];
       }
+      // Today's 3 is the picked ones only; the rest are on today without being among them.
+      const pickIds = picked.map((key) => savedKeys.current[key]).filter((id): id is string => !!id);
       for (const title of extras) {
         if (savedKeys.current[`x:${title}`]) continue;
         savedKeys.current[`x:${title}`] = (await createMyTask({ kind: 'task', title, date: today })).task.id;
@@ -588,7 +683,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
       if (full && salesDay && targets && JSON.stringify(targets) !== JSON.stringify(salesDay.targets)) {
         await setTodayTargets(targets);
       }
-      await saveMyTodayPicks({ date: today, ids });
+      await saveMyTodayPicks({ date: today, ids: pickIds });
       if (share) await shareDayPlan(today);
       const answer = await answerDayPlanWithGame(one ? 'one' : 'planned', { full });
       const s = answer.state;
@@ -597,7 +692,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
       setShared(share);
       setStep('done');
       // Told once "Back to work" is pressed, so the page underneath does not reload behind the card.
-      doneState.current = { state: s, picks: ids.length };
+      doneState.current = { state: s, picks: pickIds.length };
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save your plan.');
     } finally {
@@ -608,6 +703,10 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
   /** Each pick's saved task id, by key, so a retry after a failure saves nothing twice. */
   const savedKeys = useRef<Record<string, string>>({});
   const [planGame, setPlanGame] = useState<GameState | null>(null);
+
+  /** Out without planning: anything already saved here still reaches the page underneath. */
+  const told = () => { if (changed.current) window.dispatchEvent(new Event(DAILY_PLAN_CHANGED_EVENT)); };
+  const leave = () => { told(); onClose(); };
 
   const snoozeLeft = nextSnoozeMinutes(reply.state.snoozes);
   const name = profile?.firstName || profile?.displayName?.split(' ')[0] || '';
@@ -631,7 +730,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
           {formatCalendarDate(today)} · <span data-es>Plan your day</span>
         </p>
         {onDemand && step !== 'done' && (
-          <button type="button" onClick={onClose} aria-label="Close" className="-mr-1 -mt-1 rounded p-1 text-white/70 hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={leave} aria-label="Close" className="-mr-1 -mt-1 rounded p-1 text-white/70 hover:bg-white/10 hover:text-white">
             <X size={18} />
           </button>
         )}
@@ -649,9 +748,11 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
   let body: React.ReactNode;
   let foot: React.ReactNode = null;
   const groupProps = {
-    picked, onToggle: toggle, howOf, today, day: formatCalendarDate,
+    picked, also, onToggle: toggle, howOf, today, day: formatCalendarDate, busy: groupBusy,
     onHandle: (key: string, h: PlanHandling) => setHandling((x) => ({ ...x, [key]: h })),
+    onEdit: (t: PersonalTask) => setEditing({ task: t }),
   };
+  const closeProps = { onCloseTask: (t: PersonalTask, outcome: 'done' | 'notdone') => void closeCopy(t, outcome) };
 
   if (step === 'pick') {
     const groups = SUGGESTION_GROUPS
@@ -663,7 +764,11 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
           <div data-tour="popup-suggested" className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-bold uppercase tracking-wider text-amber-800"><Sparkles size={12} className="mr-1 inline" />Suggested {suggested.length}</p>
-              <button type="button" onClick={() => { const keys = suggested.map((c) => c.key); setPicked(keys); setFull(false); goTimes(keys); }}
+              <button type="button" onClick={() => {
+                const keys = suggested.map((c) => c.key);
+                const rest = also.filter((k) => !keys.includes(k));
+                setPicked(keys); setAlso(rest); setFull(false); goTimes([...keys, ...rest]);
+              }}
                 className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-brand-700">
                 Use these {suggested.length}
               </button>
@@ -673,8 +778,28 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
             </ol>
           </div>
         )}
-        {onToday.length > 0 && <Group label="Already on today" Icon={ListChecks} {...groupProps} items={onToday} />}
-        {lateOrDue.length > 0 && <Group label="Late or due" Icon={AlertCircle} {...groupProps} items={lateOrDue} />}
+        <p className="mt-3 text-xs text-gray-500">
+          <Bi>Tap up to 3 for Today’s 3. Anything more you tap goes on today too, with its own time. Already done something from an earlier day? Mark it Done.</Bi>
+        </p>
+        {onToday.length > 0 && <Group label="Already on today" Icon={ListChecks} {...groupProps} {...closeProps} items={onToday} />}
+        {lateOrDue.length > 0 && <Group label="Late or due" Icon={AlertCircle} {...groupProps} {...closeProps} items={lateOrDue} />}
+        {closedHere.length > 0 && (
+          <ul className="mt-1.5 space-y-1">
+            {closedHere.map(({ task: t, outcome }) => (
+              <li key={t.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 px-3 py-1.5 text-xs text-gray-600">
+                <Check size={12} className={outcome === 'done' ? 'text-green-600' : 'text-gray-400'} />
+                <span className="min-w-0 flex-1 truncate">
+                  <span className="line-through">{t.title}</span>
+                  {' · '}{outcome === 'done' ? 'Done' : 'Not done'}{t.date ? `, on ${formatCalendarDate(t.date)}` : ''}
+                </span>
+                <button type="button" disabled={groupBusy === t.id} onClick={() => void reopen(t)} data-es
+                  className="font-semibold text-brand-700 hover:underline disabled:opacity-50">
+                  Undo
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
         {groupCards.length > 0 && (
           <>
             <p className="mb-1.5 mt-4 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-gray-400" data-es>
@@ -692,7 +817,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
         {groups.map(({ g, items }) => (
           <Group key={g} label={SUGGESTION_GROUP_LABEL[g]} Icon={GROUP_ICON[g]} {...groupProps} items={items} />
         ))}
-        {pulledChoices.length > 0 && <Group label="From later on your list" Icon={CalendarClock} {...groupProps} items={pulledChoices} />}
+        {pulledChoices.length > 0 && <Group label="Brought in from your list" Icon={CalendarClock} {...groupProps} items={pulledChoices} />}
         {own.length > 0 && <Group label="Your own" Icon={Plus} {...groupProps} items={own} />}
         {later.length > 0 && (
           <>
@@ -710,7 +835,20 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
           </p>
         )}
         <p className="mb-1.5 mt-4 text-[11px] font-bold uppercase tracking-wider text-gray-400" data-es>Something else?</p>
-        <AddBox placeholder="Type it and press Add" onAdd={(t) => { setError(''); addOwn(t); }} disabled={picked.length >= MAX_TODAY_PICKS} />
+        <AddBox placeholder="Type it and press Add" onAdd={(t) => { setError(''); setNote(''); addOwn(t); }} />
+        {/* The whole editor — steps, deadline, reminders, repeat, loads,
+            people — for anybody who wants to set it up properly now. */}
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button type="button" onClick={() => setEditing({ task: null, initial: { kind: 'task', date: today } })} data-es
+            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:border-brand-500 hover:text-brand-700">
+            <Plus size={13} /> Add a task with details
+          </button>
+          <button type="button" onClick={() => setEditing({ task: null, initial: { kind: 'event', date: today } })} data-es
+            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 hover:border-brand-500 hover:text-brand-700">
+            <CalendarPlus size={13} /> Add a meeting or event
+          </button>
+        </div>
+        {note && <p className="mt-2 rounded-lg bg-green-50 px-3 py-1.5 text-xs font-medium text-green-800">{note}</p>}
         {match && (
           <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm">
             <p className="text-gray-800">
@@ -736,7 +874,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
       <>
         <div data-tour="popup-snooze" className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {!onDemand && snoozeLeft !== null && (
-            <button type="button" onClick={onSnooze} className="text-sm font-medium text-gray-600 underline hover:text-gray-900">
+            <button type="button" onClick={() => { told(); onSnooze(); }} className="text-sm font-medium text-gray-600 underline hover:text-gray-900">
               Remind me in {snoozeLeft} min
             </button>
           )}
@@ -747,7 +885,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
                 onClick={() => {
                   const key = picked[0] ?? suggested[0]?.key;
                   if (!key) { setError('Type one thing you will do today, then press Add.'); return; }
-                  setPicked([key]); setOne(true); setFull(false);
+                  setPicked([key]); setAlso([]); setOne(true); setFull(false);
                   placeTimes([key]); setStep('share');
                 }}
                 className="rounded-lg bg-amber-500 px-3 py-1.5 text-sm font-bold text-[#3b2400] hover:bg-amber-400 disabled:opacity-50">
@@ -769,7 +907,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
         </button>
         <button type="button" disabled={!picked.length} onClick={() => { setFull(false); setOne(false); goTimes(); }}
           className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-40">
-          {picked.length ? `Plan these ${picked.length}` : 'Pick at least one'}
+          {picked.length ? `Plan these ${planned.length}` : 'Pick at least one'}
         </button>
       </>
     );
@@ -777,7 +915,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     body = (
       <>
         {questions.map((q) => {
-          const offered = found.filter((c) => c.suggestion && q.kinds.includes(c.suggestion.kind) && !picked.includes(c.key)).slice(0, 3);
+          const offered = found.filter((c) => c.suggestion && q.kinds.includes(c.suggestion.kind) && !planned.includes(c.key)).slice(0, 3);
           return (
             <div key={q.id} className="mb-4">
               <p className="text-sm font-semibold text-gray-900">{q.ask}</p>
@@ -854,15 +992,18 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
               <span className="truncate">{e.title}</span>
             </li>
           ))}
-          {picked.map((key) => {
+          {planned.map((key) => {
             const c = all.get(key);
             const time = times[key] ?? null;
+            const extra = also.includes(key);
             const how = howOf(key);
             // Already booked today: that is its slot. Shown, not offered again —
             // it is moved on the Calendar, where its length can change too.
             const booked = how === 'keep' && c?.task?.date === today && c.task.time ? c.task : null;
             return (
-              <li key={key} className="grid grid-cols-[7.5rem_1fr] items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
+              <li key={key} className={`grid grid-cols-[7.5rem_1fr] items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${
+                extra ? 'border border-amber-200 bg-white text-gray-800' : 'bg-amber-50 text-amber-900'
+              }`}>
                 {booked ? (
                   <span className="text-xs font-medium tabular-nums text-gray-800">
                     {timeRange(booked)}
@@ -877,7 +1018,10 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
                   </select>
                 )}
                 <span className="min-w-0">
-                  <span className="block truncate">{c?.title}</span>
+                  <span className="block truncate">
+                    {!extra && <Sun size={12} className="mr-1 inline text-amber-500" />}{c?.title}
+                  </span>
+                  {extra && <span className="block text-[10px] font-bold uppercase tracking-wider text-gray-400" data-es>Also today</span>}
                   {c?.task && how !== 'keep' && (
                     <span className="block text-xs font-normal text-amber-800" data-es>{PLAN_HANDLING_LABEL[how]}</span>
                   )}
@@ -892,7 +1036,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
             <ul className="list-disc space-y-0.5 pl-5 text-sm text-gray-700">{extras.map((x) => <li key={x}>{x}</li>)}</ul>
           </>
         )}
-        <p className="mt-3 text-xs text-gray-500"><Bi>Each of your 3 gets half an hour in the free time between your meetings. Drag them on the Calendar later if the day changes.</Bi></p>
+        <p className="mt-3 text-xs text-gray-500"><Bi>Each one gets half an hour in the free time between your meetings, Today’s 3 first. Drag them on the Calendar later if the day changes.</Bi></p>
       </>
     );
     foot = (
@@ -908,10 +1052,10 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     // Exactly what publishDayPlan() copies: everything dated today and every
     // event that falls on it — not only the 3 — so the preview says so.
     const preview = [
-      ...picked.map((key) => ({ id: key, title: all.get(key)?.title ?? '', time: times[key] ?? null })),
+      ...planned.map((key) => ({ id: key, title: all.get(key)?.title ?? '', time: times[key] ?? null })),
       ...extras.map((x) => ({ id: `x:${x}`, title: x, time: null as string | null })),
       ...(tasks ?? [])
-        .filter((t) => !t.archived && !picked.includes(`t:${t.id}`) && t.inviteResponse !== 'declined'
+        .filter((t) => !t.archived && !planned.includes(`t:${t.id}`) && t.inviteResponse !== 'declined'
           && (t.kind === 'event' ? occursOn(t, today) : t.date === today))
         .map((t) => ({ id: t.id, title: t.title, time: t.time })),
     ].sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99'));
@@ -965,7 +1109,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
           {shared ? <Bi>Your manager can see it now.</Bi> : <Bi>Kept to yourself. You can share it later from the Calendar.</Bi>}
         </p>
         <p className="mt-1 text-sm text-gray-600">
-          Your {one ? 'one thing is' : `${picked.length} are`} on <Link href="/dashboard/planner" className="font-medium text-brand-700 hover:underline">Today</Link>.
+          Your {one ? 'one thing is' : `${picked.length} are`}{also.length ? ` and ${also.length} more ${also.length === 1 ? 'is' : 'are'}` : ''} on <Link href="/dashboard/planner" className="font-medium text-brand-700 hover:underline">Today</Link>.
         </p>
         {planGame && (
           <p className="mx-auto mt-3 inline-flex rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-800">
@@ -996,7 +1140,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     );
     foot = (
       <>
-        <button type="button" onClick={onOff} className="text-sm font-medium text-gray-600 underline hover:text-gray-900">Close for today</button>
+        <button type="button" onClick={() => { told(); onOff(); }} className="text-sm font-medium text-gray-600 underline hover:text-gray-900">Close for today</button>
         <span className="flex-1" />
         <button type="button" onClick={() => setStep('pick')} className="rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-bold text-white hover:bg-brand-700">
           Plan now
@@ -1022,6 +1166,23 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{body}</div>
         {foot && <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-gray-200 bg-gray-50 px-5 py-3">{foot}</div>}
       </div>
+      {editing && (
+        <TaskDirectoryProvider people={people}>
+          <TaskEditor
+            layout="panel"
+            key={editing.task?.id ?? `new-${editing.initial?.kind ?? 'task'}`}
+            task={editing.task}
+            initial={editing.initial}
+            columns={meta.columns}
+            colorLabels={meta.colorLabels}
+            noChannel={!(meta.settings.email && emailsAllowed !== false) && !meta.settings.chat}
+            playing={meta.playing}
+            items={tasks ?? []}
+            onSave={saveEdited}
+            onClose={() => setEditing(null)}
+          />
+        </TaskDirectoryProvider>
+      )}
       {touring && (
         <PlannerTour steps={POPUP_TOUR} label="Planning" onClose={(how) => {
           setTouring(false);
@@ -1033,10 +1194,17 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
   );
 }
 
-function Group({ label, Icon, items, picked, onToggle, howOf, onHandle, today, day }: {
-  label?: string; Icon: typeof Truck; items: Choice[]; picked: string[]; onToggle: (key: string) => void;
+function Group({ label, Icon, items, picked, also, onToggle, howOf, onHandle, today, day, busy, onEdit, onCloseTask }: {
+  label?: string; Icon: typeof Truck; items: Choice[]; picked: string[]; also: string[]; onToggle: (key: string) => void;
   howOf: (key: string) => PlanHandling; onHandle: (key: string, h: PlanHandling) => void;
-  today: string; day: (d: string) => string;
+  today: string; day: (d: string) => string; busy: string | null;
+  /** Open a task from the list in the full editor. */
+  onEdit: (t: PersonalTask) => void;
+  /**
+   * Close a task left open on an earlier day, on that day, without planning
+   * it — it was done, or it is not happening. Absent: rows offer no close.
+   */
+  onCloseTask?: (t: PersonalTask, outcome: 'done' | 'notdone') => void;
 }) {
   return (
     <>
@@ -1048,25 +1216,49 @@ function Group({ label, Icon, items, picked, onToggle, howOf, onHandle, today, d
       <ul className={`space-y-1.5 ${label ? '' : 'mt-1.5'}`}>
         {items.map((c) => {
           const n = picked.indexOf(c.key) + 1;
-          const on = n > 0;
+          const extra = also.includes(c.key);
+          const on = n > 0 || extra;
           // A task from another day, once picked, says what planning it for
           // today will do to it — and offers the other ways.
           const offered = on && c.task ? handlingsFor(planSituation(c.task, today), c.task.steps.length > 0) : [];
           const how = on ? howOf(c.key) : 'keep';
           return (
             <li key={c.key}>
-              <button type="button" onClick={() => onToggle(c.key)} disabled={!on && picked.length >= MAX_TODAY_PICKS}
-                className={`flex w-full items-start gap-2.5 rounded-lg border px-3 py-2 text-left disabled:opacity-40 ${
-                  on ? 'border-brand-600 bg-brand-50' : 'border-gray-200 bg-white hover:border-brand-400'
-                }`}>
-                <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 text-[11px] font-bold ${
-                  on ? 'border-brand-600 bg-brand-600 text-white' : 'border-gray-400'
-                }`}>{on ? n : ''}</span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-gray-900">{c.title}</span>
-                  <span className="block text-xs text-gray-500">{c.why}</span>
-                </span>
-              </button>
+              <div className={`flex items-stretch rounded-lg border ${
+                n > 0 ? 'border-brand-600 bg-brand-50' : extra ? 'border-amber-400 bg-amber-50' : 'border-gray-200 bg-white hover:border-brand-400'
+              }`}>
+                <button type="button" onClick={() => onToggle(c.key)} aria-pressed={on}
+                  title={on ? 'Take it out of the plan' : picked.length < MAX_TODAY_PICKS ? 'Pick it for Today’s 3' : 'Add it to today'}
+                  className="flex min-w-0 flex-1 items-start gap-2.5 px-3 py-2 text-left">
+                  <span className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 text-[11px] font-bold ${
+                    n > 0 ? 'border-brand-600 bg-brand-600 text-white' : extra ? 'border-amber-500 bg-amber-500 text-white' : 'border-gray-400'
+                  }`}>{n > 0 ? n : extra ? <Plus size={12} strokeWidth={3} /> : ''}</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-gray-900">{c.title}</span>
+                    <span className="block text-xs text-gray-500">{extra ? <><span className="font-semibold text-amber-800" data-es>Also today</span> · </> : null}{c.why}</span>
+                  </span>
+                </button>
+                {c.task && (
+                  <button type="button" onClick={() => onEdit(c.task!)} aria-label={`Edit ${c.title}`} title="Open it with every detail"
+                    className="shrink-0 px-2 text-gray-400 hover:text-brand-700">
+                    <Pencil size={14} />
+                  </button>
+                )}
+              </div>
+              {/* From a day gone by and not planned: closed there, as it ended. */}
+              {c.task && onCloseTask && !on && c.task.date && c.task.date < today && (
+                <div className="ml-7 mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="text-gray-500" data-es>Already settled?</span>
+                  <button type="button" disabled={busy === c.task.id} onClick={() => onCloseTask(c.task!, 'done')} data-es
+                    className="inline-flex items-center gap-1 rounded-full border border-green-600 px-2.5 py-0.5 font-semibold text-green-700 hover:bg-green-50 disabled:opacity-50">
+                    <Check size={11} /> Done
+                  </button>
+                  <button type="button" disabled={busy === c.task.id} onClick={() => onCloseTask(c.task!, 'notdone')} data-es
+                    className="inline-flex items-center gap-1 rounded-full border border-gray-300 px-2.5 py-0.5 font-semibold text-gray-600 hover:border-red-400 hover:text-red-700 disabled:opacity-50">
+                    <X size={11} /> Not done
+                  </button>
+                </div>
+              )}
               {c.task && offered.length > 0 && how !== 'keep' && (
                 <div className="ml-7 mt-1 border-l-2 border-brand-200 pl-3">
                   {offered.length > 1 && (

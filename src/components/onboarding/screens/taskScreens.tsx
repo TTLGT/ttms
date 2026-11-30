@@ -334,6 +334,10 @@ export function PlannerTodayScreen() {
         {[['1 of 3', "Today's 3"], ['2', 'For today'], ['0', 'Late'], ['2', 'Meetings']].map(([v, l]) => (
           <div key={l} className="text-right"><div className="font-bold text-brand-700">{v}</div><div className="text-[8px] text-gray-500">{l}</div></div>
         ))}
+        <span className="relative self-center rounded bg-brand-600 px-1.5 py-0.5 text-[9px] font-semibold text-white">
+          Plan my day
+          <Spot n={6} at="tr" />
+        </span>
         <Spot n={1} at="tl" />
       </div>
       <div className="grid grid-cols-5 gap-2">
@@ -342,6 +346,7 @@ export function PlannerTodayScreen() {
             <Plus size={10} /> Call Rio Grande tomorrow 3pm !urgent
             <Spot n={3} at="tr" />
           </div>
+          <div className="-mt-1 flex gap-1"><Btn>Add with details</Btn><Btn>Add an event</Btn></div>
           <div className="relative rounded-lg border border-gray-200 p-2">
             <div className="mb-1 font-semibold text-gray-900">Today&rsquo;s 3</div>
             {[['Send rate con to Patel Farms', true], ['Quote Blue Mesa, Laredo → Denver', false], ['Call 5 new prospects', false]].map(([t, done], i) => (
@@ -352,6 +357,11 @@ export function PlannerTodayScreen() {
               </div>
             ))}
             <Spot n={2} at="tl" />
+          </div>
+          <div className="relative rounded-lg border border-amber-200 p-2">
+            <div className="mb-1 font-semibold text-gray-900">Left open on earlier days</div>
+            <div className="flex items-center gap-1 text-gray-700">Follow up with Sunbelt Steel <span className="ml-auto flex gap-1"><Btn>Done</Btn><Btn>Not done</Btn><Btn>To today</Btn></span></div>
+            <Spot n={7} at="tl" />
           </div>
           <div className="relative rounded-lg border border-gray-200 p-2">
             <div className="mb-1 font-semibold text-gray-900">Inbox</div>

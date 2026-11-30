@@ -1390,6 +1390,23 @@ on `personalTasks/{uid}.dailyPlan` through `/api/me/planner/day`.
   Rescheduled, tomorrow's keeps its steps and progress). Same-task-each-day
   rows get no Tomorrow. The rows are fixed when the card opens, so a closed
   one stays on it showing how it ended.
+- **More than the 3** (2026-11-30): once Today's 3 is full, a tap puts a
+  task in `also` — planned for today and timed like the 3, but not saved
+  into `todayPicks`. **Today's 3 stays three**; do not raise
+  `MAX_TODAY_PICKS` to plan a fuller day. The full editor (`TaskEditor
+  layout="panel"`) opens over the pop-up for a new task or event and from
+  the pencil on any task row; what it saves is saved at once, like anywhere
+  else, and a task for today or with no day joins the plan. Rows from an
+  earlier day offer Done / Not done in place (closed on that day, with an
+  Undo). Anything saved straight away fires `DAILY_PLAN_CHANGED_EVENT` on
+  the way out, even if no plan is saved.
+- **Today plans too**: "Plan my day" on the Today tab fires
+  `DAILY_PLAN_OPEN_EVENT`, and an on-demand open no longer needs a shift on
+  record (only the automatic open does). Today also has "Add with details" /
+  "Add an event" (the editor dated today), **Also today** (the rest of
+  today's open tasks), and **Left open on earlier days** — Done, Not done, or
+  To today through the reschedule route; same-task-each-day rows get no To
+  today.
 - **Snoozing is the server's count**: 15 minutes, then 5, then only "Just one
   thing" (`SNOOZE_MINUTES`). The length comes from `snoozes`, never the
   request. An orange bar counts down across every page while snoozed; after

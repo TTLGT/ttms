@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  CheckCircle2, Circle, Clock, Flag, Hash, Inbox, Plus, Search, Sun, X,
+  CalendarCheck, CalendarClock, CalendarPlus, Check, CheckCircle2, Circle, Clock, Flag, Hash, History, Inbox, ListTodo, Plus, Search, Sun, X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { usePersonalTasks } from '@/lib/personalTasks';
@@ -30,6 +30,7 @@ import {
   MAX_TODAY_PICKS, canPickForToday, inboxTasks, picksIn, tasksForToday,
 } from '@/types/planner';
 import type { PlanningDay } from '@/types/planning';
+import { DAILY_PLAN_OPEN_EVENT, dayBoundGroups } from '@/types/dailyPlan';
 
 /**
  * The Planner's Today tab: the day on one screen.
@@ -42,7 +43,15 @@ import type { PlanningDay } from '@/types/planning';
  *  - **The timeline** — working hours (the same shift the planning card
  *    uses) with every timed item on them and a line for now. Worked out from
  *    the list already on screen, so it moves the moment a task does.
+ *  - **The rest of today** — open tasks for today beyond the 3, each one
+ *    tick from done and one tap from joining the 3.
+ *  - **Left open** — tasks from days gone by that nobody closed: Done or Not
+ *    done on their own day, or rescheduled to today (the reschedule route,
+ *    so the old day keeps its record and the copy keeps its steps).
  *  - **The inbox** — open tasks with no day, each one tap from having one.
+ *  - **Plan my day** opens the planning pop-up on demand, and "Add with
+ *    details" / "Add an event" open the full editor dated today, so the day
+ *    can be planned from here as well as from the pop-up.
  *
  * Everything is the person's own list through /api/me/tasks; nothing here
  * reads anybody else's. The `data-tour` attributes are what PlannerTour lights.
@@ -82,6 +91,10 @@ export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => vo
   const picks = useMemo(() => (today ? picksIn(list, todayPicks, today) : []), [list, todayPicks, today]);
   const inbox = useMemo(() => inboxTasks(list), [list]);
   const dueNow = useMemo(() => (today ? tasksForToday(list, today) : []), [list, today]);
+  // The same task on different days ("Plan for tomorrow"): an old copy is
+  // closed on its own day, never rescheduled onto today beside today's own —
+  // the planning pop-up's rule (dayBoundGroups()).
+  const dayBound = useMemo(() => new Set(today ? dayBoundGroups(list, today).flatMap((g) => g.ids) : []), [list, today]);
   const lateCount = dueNow.filter((t) => isOverdue(t, today)).length;
   const meetings = useMemo(
     () => (today ? list.filter((t) => t.kind === 'event' && !t.archived && t.inviteResponse !== 'declined' && occursOn(t, today)) : []),
@@ -89,6 +102,18 @@ export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => vo
   );
 
   const pickIds = picks.map((t) => t.id);
+  // Everything else open for today, and what was left open on earlier days.
+  const restOfToday = dueNow.filter((t) => !pickIds.includes(t.id) && !(t.date && t.date < today));
+  const leftOpen = dueNow.filter((t) => !pickIds.includes(t.id) && !!t.date && t.date < today)
+    .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const settle = async (t: PersonalTask, how: 'done' | 'notdone' | 'today') => {
+    setBusyId(t.id);
+    try {
+      if (how === 'today') await reschedule(t.id, { date: today, time: null });
+      else await update(t.id, { status: 'done', outcome: how });
+    } finally { setBusyId(null); }
+  };
   const playing = !!game?.enabled;
   const skin = skinFor(playing ? game?.theme : null);
   const doneOfPicks = picks.filter((t) => t.status === 'done').length;
@@ -179,11 +204,30 @@ export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => vo
           <Glance label="For today" value={String(dueNow.length - lateCount)} tone="brand" />
           <Glance label="Late" value={String(lateCount)} tone={lateCount ? 'red' : 'gray'} />
           <Glance label="Meetings" value={String(meetings.length)} tone="gray" />
+          {/* The planning pop-up, on demand: the same plan, from here. */}
+          <button type="button" data-tour="plan-day" onClick={() => window.dispatchEvent(new Event(DAILY_PLAN_OPEN_EVENT))}
+            className="inline-flex items-center gap-1.5 self-center rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+            <CalendarCheck size={15} /> <span data-es>Plan my day</span>
+          </button>
         </div>
 
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
           <div className="min-w-0 space-y-5">
-            <QuickAdd today={today} people={people} onWantPeople={() => setMentionsWanted(true)} onAdd={create} />
+            <div className="space-y-2">
+              <QuickAdd today={today} people={people} onWantPeople={() => setMentionsWanted(true)} onAdd={create} />
+              {/* The whole editor, dated today: steps, deadline, reminders,
+                  repeats, loads and people for anybody who wants them now. */}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => setEditing({ task: null, initial: { kind: 'task', date: today } })}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:border-brand-500 hover:text-brand-700">
+                  <Plus size={14} /> <span data-es>Add with details</span>
+                </button>
+                <button type="button" onClick={() => setEditing({ task: null, initial: { kind: 'event', date: today } })}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:border-brand-500 hover:text-brand-700">
+                  <CalendarPlus size={14} /> <span data-es>Add an event</span>
+                </button>
+              </div>
+            </div>
 
             {/* Today's 3 */}
             <section data-tour="today3" className="rounded-xl border border-gray-200 bg-white p-4">
@@ -233,6 +277,88 @@ export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => vo
                 </p>
               )}
             </section>
+
+            {/* The rest of today */}
+            <section data-tour="rest-of-today" className="rounded-xl border border-gray-200 bg-white p-4">
+              <div className="mb-1 flex items-center gap-2">
+                <ListTodo size={16} className="text-brand-600" />
+                <h3 className="flex-1 text-base font-semibold text-gray-900"><Bi>Also today</Bi></h3>
+                <span className="text-sm text-gray-400">{restOfToday.length}</span>
+              </div>
+              {restOfToday.length === 0 ? (
+                <p className="rounded-lg bg-gray-50 px-3 py-3 text-sm text-gray-500"><Bi>Nothing else open for today. Add one above, or bring one in from the inbox.</Bi></p>
+              ) : (
+                <ul className="mt-2 space-y-1.5">
+                  {restOfToday.map((t) => {
+                    const when = whenOf(t, today, formatCalendarDate);
+                    return (
+                      <li key={t.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 px-3 py-2">
+                        <button type="button" disabled={busyId === t.id} onClick={() => void settle(t, 'done')} aria-label="Mark done"
+                          className="shrink-0 text-gray-400 hover:text-green-600 disabled:opacity-50"><Circle size={20} /></button>
+                        <button type="button" onClick={() => setEditing({ task: t })} className="min-w-0 flex-1 text-left">
+                          <span className="block truncate text-sm font-medium text-gray-800 hover:underline">{t.title}</span>
+                          {(when || t.priority === 'high') && (
+                            <span className="flex flex-wrap gap-2 text-xs text-gray-500">
+                              {t.priority === 'high' && <span className="inline-flex items-center gap-0.5 text-red-600"><Flag size={11} /> Urgent</span>}
+                              {when && <span className={when.late ? 'font-semibold text-red-600' : ''}>{when.text}</span>}
+                            </span>
+                          )}
+                        </button>
+                        {pickIds.length < MAX_TODAY_PICKS && !t.planning && (
+                          <InboxButton onClick={() => addPick(t.id)}>Today&rsquo;s 3</InboxButton>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+
+            {/* Left open on earlier days */}
+            {leftOpen.length > 0 && (
+              <section data-tour="left-open" className="rounded-xl border border-amber-200 bg-white p-4">
+                <div className="mb-1 flex items-center gap-2">
+                  <History size={16} className="text-amber-600" />
+                  <h3 className="flex-1 text-base font-semibold text-gray-900"><Bi>Left open on earlier days</Bi></h3>
+                  <span className="text-sm text-gray-400">{leftOpen.length}</span>
+                </div>
+                <p className="mb-3 text-sm text-gray-500">
+                  <Bi>Close each one on its own day — Done or Not done — or carry it to today. Carried over, it keeps its steps and how far they got.</Bi>
+                </p>
+                <ul className="space-y-1.5">
+                  {leftOpen.slice(0, 30).map((t) => (
+                    <li key={t.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 px-3 py-2">
+                      <button type="button" onClick={() => setEditing({ task: t })} className="min-w-0 flex-1 text-left">
+                        <span className="block truncate text-sm font-medium text-gray-800 hover:underline">{t.title}</span>
+                        <span className="block text-xs text-gray-500">{formatCalendarDate(t.date!)}{t.time ? ` · ${formatTime(t.time)}` : ''}</span>
+                      </button>
+                      <div className="flex flex-wrap gap-1">
+                        <button type="button" disabled={busyId === t.id} onClick={() => void settle(t, 'done')} data-es
+                          className="inline-flex items-center gap-1 rounded-full border border-green-600 px-2.5 py-0.5 text-xs font-semibold text-green-700 hover:bg-green-50 disabled:opacity-50">
+                          <Check size={11} /> Done
+                        </button>
+                        <button type="button" disabled={busyId === t.id} onClick={() => void settle(t, 'notdone')} data-es
+                          className="inline-flex items-center gap-1 rounded-full border border-gray-300 px-2.5 py-0.5 text-xs font-semibold text-gray-600 hover:border-red-400 hover:text-red-700 disabled:opacity-50">
+                          <X size={11} /> Not done
+                        </button>
+                        {!dayBound.has(t.id) && (
+                          <button type="button" disabled={busyId === t.id} onClick={() => void settle(t, 'today')} data-es
+                            title="Stays on its day marked Rescheduled; today's copy keeps its steps and how far they got"
+                            className="inline-flex items-center gap-1 rounded-full border border-gray-300 px-2.5 py-0.5 text-xs font-medium text-gray-600 hover:border-brand-500 hover:text-brand-700 disabled:opacity-50">
+                            <CalendarClock size={11} /> To today
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                  {leftOpen.length > 30 && (
+                    <li className="px-1 pt-1 text-sm text-gray-500">
+                      And {leftOpen.length - 30} more on the <Link href="/dashboard/planner?tab=tasks" className="text-brand-700 hover:underline">Tasks tab</Link>.
+                    </li>
+                  )}
+                </ul>
+              </section>
+            )}
 
             {/* Inbox */}
             <section data-tour="inbox" className="rounded-xl border border-gray-200 bg-white p-4">

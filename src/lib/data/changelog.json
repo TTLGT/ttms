@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "5af436489a99a537a89203d2663676b4c4d6c0e6",
+      "date": "2026-11-30T07:46:51-06:00",
+      "author": "erwindank",
+      "subject": "Make the planning pop-up and closing the day know where each task already is. A task booked today keeps its time instead of being given a new half hour. A task left open on an earlier day can be rescheduled to today, keeping its steps and how far they got, or copied with or without its steps. A task planned for later can be moved to today or copied, from a folded Coming up list or by typing its name, which now offers the task you already have before adding a second one. Tasks that belong to one day, like Review my plan for today and Plan for tomorrow, get their own card: old open copies are marked Done or Not done on their own day instead of being moved onto today, and Add one for today puts a planning slot on the calendar when today has none. Planning tasks are no longer suggested as one of today's 3. Closing the day now offers Done, Not done or Tomorrow for each task, and Tomorrow is a reschedule that keeps steps and progress; closed tasks stay on the card showing how they ended, and the receipt counts Not done. The planning times are back in the Calendar tab's side column instead of behind Settings. The guide, the Spanish and CLAUDE.md describe the changes",
+      "body": ""
+    },
+    {
       "hash": "b19d1c929d9b8c717c27499cd75be443f013ec65",
       "date": "2026-11-30T02:20:43-06:00",
       "author": "erwindank",
