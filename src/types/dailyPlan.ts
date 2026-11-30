@@ -676,6 +676,18 @@ export function dayBoundGroups(tasks: PersonalTask[], today: string): DayBoundGr
 }
 
 /**
+ * The one exception to "a day-bound copy is never moved": the monthly
+ * planning slot. It plans a whole month, not a day, so missing its Friday is
+ * not missing it — it can be done any day that is still in the month it sits
+ * in. Past that month the next month's slot is the one that matters, so a move
+ * there is refused (here for the buttons, and in the reschedule route).
+ * Daily and weekly slots keep the rule: each day or week has its own copy.
+ */
+export function mayMoveDayBound(t: Pick<PersonalTask, 'planning' | 'date'>, to: string): boolean {
+  return t.planning === 'monthly' && !!t.date && to.slice(0, 7) === t.date.slice(0, 7);
+}
+
+/**
  * Whether a group's card offers "Add one for today". Only the two daily
  * planning slots and same-title tasks are "one a day"; a week's or a month's
  * plan covers a period, so a missing one today is nothing missing. The

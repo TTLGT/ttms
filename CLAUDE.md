@@ -1388,7 +1388,9 @@ on `personalTasks/{uid}.dailyPlan` through `/api/me/planner/day`.
 - **Closing the day uses the same treatment**: each row is Done, Not done or
   Tomorrow, and Tomorrow is the reschedule route (today's copy stays marked
   Rescheduled, tomorrow's keeps its steps and progress). Same-task-each-day
-  rows get no Tomorrow. The rows are fixed when the card opens, so a closed
+  rows get no Tomorrow — **except the monthly planning slot, which may move to
+  any day still in its own month** (`mayMoveDayBound()`, also refused past the
+  month by the reschedule route; 2026-11-30). The rows are fixed when the card opens, so a closed
   one stays on it showing how it ended.
 - **More than the 3** (2026-11-30): once Today's 3 is full, a tap puts a
   task in `also` — planned for today and timed like the 3, but not saved

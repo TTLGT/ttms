@@ -35,7 +35,7 @@ import { nextWorkingDay } from '@/types/dayPlan';
 import { dayOf, levelFor, levelTitle, type GameState } from '@/types/taskGame';
 import {
   COMING_UP_DAYS, DAILY_PLAN_CHANGED_EVENT, DAILY_PLAN_OPEN_EVENT, MAX_COMING_UP, PLAN_HANDLING_LABEL, PLAN_ITEM_MINUTES, PLAN_NOW_PARAM,
-  SUGGESTION_GROUPS, SUGGESTION_GROUP_LABEL, closeDayAt, copyForToday, dayBoundGroups, handlingsFor, minusMinutes,
+  SUGGESTION_GROUPS, SUGGESTION_GROUP_LABEL, closeDayAt, copyForToday, dayBoundGroups, handlingsFor, mayMoveDayBound, minusMinutes,
   nextSnoozeMinutes, offersAddToday, planSituation, popupMode, questionsFor, roleSuggestionId, sameTitleTask, stepsLine,
   type DayBoundGroup, type PlanHandling, type PlanSuggestion, type PopupMode, type SuggestionGroup,
 } from '@/types/dailyPlan';
@@ -510,6 +510,22 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     finally { setGroupBusy(null); }
   };
 
+  /**
+   * The monthly planning slot left open on an earlier day of this month
+   * (`mayMoveDayBound()`): carried to today through the reschedule route, so
+   * its own day keeps it marked Rescheduled and the planning card follows the
+   * copy. No time — today's free slots are the pop-up's to hand out.
+   */
+  const copyToToday = async (t: PersonalTask) => {
+    setGroupBusy(t.id); setError('');
+    try {
+      const r = await rescheduleMyTask(t.id, { date: today, time: null });
+      changed.current = true;
+      replaceTask(r.task, r.copy);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not move that.'); }
+    finally { setGroupBusy(null); }
+  };
+
   /** Undo a close made here: open again, on its own day, as it was. */
   const reopen = async (t: PersonalTask) => {
     setGroupBusy(t.id); setError('');
@@ -823,7 +839,8 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
               {groupCards.map((g) => (
                 <DayBoundCard key={g.key} group={g} day={formatCalendarDate} busy={groupBusy}
                   canAdd={offersAddToday(g, nowTime, MORNING_ASK_UNTIL)}
-                  onClose={(t, outcome) => void closeCopy(t, outcome)} onAdd={() => void addTodayCopy(g)} />
+                  onClose={(t, outcome) => void closeCopy(t, outcome)} onAdd={() => void addTodayCopy(g)}
+                  today={today} onToToday={(t) => void copyToToday(t)} />
               ))}
             </ul>
           </>
@@ -1303,12 +1320,14 @@ function Group({ label, Icon, items, picked, also, onToggle, howOf, onHandle, to
  * One task that belongs to a day — the morning review, tomorrow's plan, the
  * same title on several dates. Its open copies from days gone by are closed
  * here, each on its own day, as Done or Not done; it is never moved onto
- * today, where it would sit beside today's own copy. When today has none it
- * offers one.
+ * today, where it would sit beside today's own copy — except the monthly
+ * planning slot, which may move within its own month (`mayMoveDayBound()`).
+ * When today has none it offers one.
  */
-function DayBoundCard({ group, day, busy, canAdd, onClose, onAdd }: {
+function DayBoundCard({ group, day, busy, canAdd, onClose, onAdd, today, onToToday }: {
   group: DayBoundGroup; day: (d: string) => string; busy: string | null; canAdd: boolean;
   onClose: (t: PersonalTask, outcome: 'done' | 'notdone') => void; onAdd: () => void;
+  today: string; onToToday: (t: PersonalTask) => void;
 }) {
   const todays = group.todays[0] ?? null;
   return (
@@ -1334,6 +1353,13 @@ function DayBoundCard({ group, day, busy, canAdd, onClose, onAdd }: {
             className="inline-flex items-center gap-1 rounded-full border border-gray-300 px-2.5 py-0.5 font-semibold text-gray-600 hover:border-red-400 hover:text-red-700 disabled:opacity-50">
             <X size={11} /> Not done
           </button>
+          {mayMoveDayBound(t, today) && (
+            <button type="button" disabled={busy === t.id} onClick={() => onToToday(t)} data-es
+              title="Stays on its day marked Rescheduled; today's copy keeps its steps and how far they got"
+              className="inline-flex items-center gap-1 rounded-full border border-gray-300 px-2.5 py-0.5 font-medium text-gray-600 hover:border-brand-500 hover:text-brand-700 disabled:opacity-50">
+              <CalendarClock size={11} /> To today
+            </button>
+          )}
         </div>
       ))}
       {canAdd && (
@@ -1554,7 +1580,7 @@ function CloseDay({ today, onDone }: { today: string; onDone: (state: DayPlanRep
                             }`}>
                             <X size={11} /> Not done
                           </button>
-                          {!how && !dayBound.has(t.id) && (
+                          {!how && (!dayBound.has(t.id) || mayMoveDayBound(t, tomorrow)) && (
                             <button type="button" disabled={busy === t.id} onClick={() => void moveOn(t)}
                               title="Stays on today marked Rescheduled; tomorrow’s copy keeps its steps and how far they got"
                               className="inline-flex items-center gap-1 rounded-full border border-gray-300 px-2.5 py-0.5 text-xs font-medium text-gray-600 hover:border-brand-500 hover:text-brand-700 disabled:opacity-50">

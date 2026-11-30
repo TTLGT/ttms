@@ -53,6 +53,11 @@ export async function POST(
         if (task.kind !== 'task') throw new Refused('Only a task can be rescheduled. Move an event by its date.', 400);
         if (task.status === 'done') throw new Refused('That task is already closed.', 409);
         if (task.date === to.date && !('time' in to)) throw new Refused('It is already on that day.', 400);
+        // A month's planning slot is for its own month; next month has its
+        // own slot (mayMoveDayBound() in src/types/dailyPlan.ts, the buttons' rule).
+        if (task.planning === 'monthly' && task.date && (to.date ?? '').slice(0, 7) !== task.date.slice(0, 7)) {
+          throw new Refused('Planning for next month can only move to another day in the same month.', 400);
+        }
         // Its work blocks, read before any write. Those still to come follow
         // the copy, which is where the work now is; past ones stay here.
         const blocks = (await tx.get(blocksQuery(uid, taskId))).docs;

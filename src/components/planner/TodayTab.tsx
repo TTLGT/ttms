@@ -30,7 +30,7 @@ import {
   MAX_TODAY_PICKS, canPickForToday, inboxTasks, picksIn, tasksForToday,
 } from '@/types/planner';
 import type { PlanningDay } from '@/types/planning';
-import { DAILY_PLAN_OPEN_EVENT, dayBoundGroups } from '@/types/dailyPlan';
+import { DAILY_PLAN_OPEN_EVENT, dayBoundGroups, mayMoveDayBound } from '@/types/dailyPlan';
 
 /**
  * The Planner's Today tab: the day on one screen.
@@ -341,7 +341,7 @@ export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => vo
                           className="inline-flex items-center gap-1 rounded-full border border-gray-300 px-2.5 py-0.5 text-xs font-semibold text-gray-600 hover:border-red-400 hover:text-red-700 disabled:opacity-50">
                           <X size={11} /> Not done
                         </button>
-                        {!dayBound.has(t.id) && (
+                        {(!dayBound.has(t.id) || mayMoveDayBound(t, today)) && (
                           <button type="button" disabled={busyId === t.id} onClick={() => void settle(t, 'today')} data-es
                             title="Stays on its day marked Rescheduled; today's copy keeps its steps and how far they got"
                             className="inline-flex items-center gap-1 rounded-full border border-gray-300 px-2.5 py-0.5 text-xs font-medium text-gray-600 hover:border-brand-500 hover:text-brand-700 disabled:opacity-50">
