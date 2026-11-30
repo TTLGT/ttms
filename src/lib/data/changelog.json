@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "ea05ea8f2a4257c1a61bb11cb98e87fde4399812",
+      "date": "2026-11-30T01:04:09-06:00",
+      "author": "erwindank",
+      "subject": "Add the collection to game mode and make levels quicker to reach, the third step of the game mode redesign. Levels now need less XP: level 5 takes about a week instead of two, level 10 about a month instead of three, and level 30 a little over a year. Every level needs the same XP or less than before, so nobody moves down, and anybody who moves up is told once. Hard mode still loses levels to penalties. Every few levels unlocks something new for the Today scene, eight in all and named by the theme: a flag, the vehicle's own extra at level 5, a trail, a burst at each stop, shooting stars, a companion, lights at the stops and a glow. They are never taken away, and any of them can be hidden and shown again from Missions, Collection. Badges are drawn as bronze, silver, gold and platinum medals, with nine new ones for tasks finished, missions done and the longest streak, earned by anybody already past them on their next save. The game tour and the My tasks guide describe the collection",
+      "body": ""
+    },
+    {
       "hash": "621ffca3974d31b7d1556220f91fa6f469f0d0d4",
       "date": "2026-11-29T23:53:12-06:00",
       "author": "erwindank",

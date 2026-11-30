@@ -43,6 +43,9 @@
 
 import { holidaysInYear } from './holidays';
 import { deadlineDay, type PersonalTask, type TaskDifficulty } from './task';
+import {
+  CHAPTER_BONUS_XP, CHAPTER_STOPS, chapterStops, chapterTitle, cleanChapter, freshChapter, monthOf, stopsFor, type GameChapter,
+} from './gameChapters';
 
 /* ------------------------------------------------------------------ levels */
 
@@ -708,6 +711,10 @@ export interface GameState {
   cosmeticsOff: CosmeticId[];
   /** The level curve this state was last worked out on (CURVE_VERSION). 1 when absent. */
   curve: number;
+  /** This month's chapter (G4, src/types/gameChapters.ts). Null until XP is first gained in a month. */
+  chapter: GameChapter | null;
+  /** Months whose chapter was finished, 'YYYY-MM', oldest first. */
+  chaptersDone: string[];
 }
 
 export interface GameDay {
@@ -815,6 +822,10 @@ export function cleanGameState(raw: unknown): GameState {
     targetDays: num(r.targetDays),
     cosmeticsOff: Array.isArray(r.cosmeticsOff) ? (r.cosmeticsOff as unknown[]).filter(isCosmeticId) : [],
     curve: num(r.curve, 1),
+    chapter: cleanChapter(r.chapter),
+    chaptersDone: Array.isArray(r.chaptersDone)
+      ? (r.chaptersDone as unknown[]).filter((v): v is string => typeof v === 'string' && /^\d{4}-\d{2}$/.test(v)).slice(-120)
+      : [],
   };
 }
 
@@ -880,8 +891,11 @@ export class GameTurn {
     this.levelBefore = levelFor(state.xp).level;
   }
 
-  /** `announce` false when another event already says it — a mission's own toast carries its XP. */
-  private award(amount: number, label: string, announce = true) {
+  /**
+   * `announce` false when another event already says it — a mission's own toast carries its XP.
+   * `walks` false for the chapter's own bonus, which must not move the chapter it pays for.
+   */
+  private award(amount: number, label: string, announce = true, walks = true) {
     if (amount === 0) return;
     const before = this.state.xp;
     // Gentle never takes anybody below the start of the level they are on.
@@ -892,6 +906,33 @@ export class GameTurn {
     const day = this.ensureDay();
     day.xp += real;
     if (announce && real !== 0) this.events.push({ kind: 'xp', amount: real, label });
+    if (walks && real > 0) this.walkChapter(real);
+  }
+
+  /**
+   * XP gained this month walks the month's route (G4). Each stop is announced
+   * once; the last pays CHAPTER_BONUS_XP and records the month. Gains only —
+   * a penalty never walks anybody back.
+   */
+  private walkChapter(gained: number) {
+    const s = this.state;
+    const month = monthOf(this.today);
+    if (s.chapter?.month !== month) s.chapter = freshChapter(month);
+    const ch = s.chapter;
+    if (ch.done) { ch.xp += gained; return; }
+    ch.xp += gained;
+    const reached = stopsFor(ch.xp);
+    if (reached <= ch.stops) return;
+    const names = chapterStops(s.theme, month);
+    ch.stops = reached;
+    if (reached >= CHAPTER_STOPS) {
+      ch.done = true;
+      if (!s.chaptersDone.includes(month)) s.chaptersDone = [...s.chaptersDone, month].slice(-120);
+      // The bonus's own toast says it; a separate note would say it twice.
+      this.award(CHAPTER_BONUS_XP, `Chapter complete: ${chapterTitle(s.theme, month)}`, true, false);
+    } else {
+      this.events.push({ kind: 'note', text: `Chapter stop ${reached} of ${CHAPTER_STOPS}: ${names[reached - 1]}` });
+    }
   }
 
   /** Today's record, started fresh on the first change of a day. */

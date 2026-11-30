@@ -368,6 +368,12 @@ export const GAME_TOUR: TourStep[] = [
     es: { title: 'Tu nivel y tu XP', text: 'Terminar tareas y pasos da XP, y también planear tu día en la ventana, cerrarlo y, si tienes metas diarias, tus llamadas, correos y referidos. Tu racha crece cada día laboral en que terminas algo. En la pestaña Hoy, tu vehículo avanza una parada por cada una de tus 3 de hoy que terminas. Solo tú ves esto.' },
   },
   {
+    target: 'missions-chapter',
+    title: 'This month’s chapter',
+    text: 'Every month is a chapter with its own route. The XP you earn this month moves you from stop to stop, and reaching the last one pays a bonus. A new chapter starts on the first of each month.',
+    es: { title: 'El capítulo de este mes', text: 'Cada mes es un capítulo con su propia ruta. El XP que ganas este mes te lleva de parada en parada, y llegar a la última da un bono. Un capítulo nuevo empieza el primero de cada mes.' },
+  },
+  {
     target: 'missions-today',
     title: 'Today’s missions',
     text: 'Three a day: one for planning your day, one for your work, one for your role. Each pays extra XP and fills in by themselves as you work. Can’t do one today? Swap it — once a day. Below, the week’s bounty is the big one.',

@@ -1608,7 +1608,7 @@ role — with role missions from the pop-up's suggestion engine replacing
 G3 collection (about eight cosmetic unlocks per theme, badge art, a shorter
 level curve), G4 monthly chapter route maps, G5 feel (setup on switching on,
 level-up reveal, flying XP, weekly recap, sounds off by default, per
-computer). **G1, G2 and G3 are built.**
+computer). **G1–G4 are built.**
 
 - **The Game mode button is in the Planner's tab bar** (`GameModeSwitch.tsx`),
   and turning it on opens Missions.
@@ -1665,7 +1665,14 @@ computer). **G1, G2 and G3 are built.**
   count totals the state already kept, so they arrived for existing players
   on their next turn. Medals are `BadgeMedal` in `BadgeArt.tsx`; the metal is
   the badge's rank in its family. Badge ids are stored — never rename one.
-- **Chapters are monthly** (G4, not built yet).
+- **Chapters are monthly (G4)** — `src/types/gameChapters.ts`, drawn by
+  `ChapterMap.tsx` at the top of Missions. Each office month is a route of
+  `CHAPTER_STOPS` stops named by the theme; XP **gained** that month walks it
+  (`walkChapter()`, called from `award()`), and the last stop pays
+  `CHAPTER_BONUS_XP` once and records the month in `chaptersDone`. A penalty
+  never walks anybody back. The bonus is awarded with `walks = false` so it
+  cannot move the chapter it pays for. Like all XP it moves only as a side
+  effect of a save — no route sets the chapter.
 
 ### Shipper and consignee addresses — never an address on its own (2026-11-06)
 

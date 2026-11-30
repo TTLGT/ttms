@@ -17,6 +17,7 @@ import { BadgeMedal, COSMETIC_ICON } from '@/components/tasks/BadgeArt';
 import { THEME_FONT_VARS } from '@/components/tasks/themeFonts';
 import { Bi } from '@/components/spanish/Es';
 import { MissionTile } from './GameStrip';
+import ChapterMap from './ChapterMap';
 import { calendarToday, type PersonalTaskInput } from '@/types/task';
 import {
   COSMETICS, DAY_BADGES, GAME_LEVELS, GAME_THEMES, HARD_BADGES, MAX_SHIELDS, MILESTONE_BADGES, SUGGESTION_BONUS_XP, TASK_XP,
@@ -63,6 +64,8 @@ export default function MissionsTab() {
       )}
 
       <MissionsHeader game={game} skin={skin} onTheme={(theme) => saveGameOptions({ theme })} />
+      {/* This month's chapter (G4), right under the level: the month's progress at a glance. */}
+      <ChapterMap game={game} skin={skin} />
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">

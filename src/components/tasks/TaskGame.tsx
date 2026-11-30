@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { PLAIN_SKIN, skinFor, type TaskSkin } from './taskSkins';
 import { artUrl } from './taskSkinArt';
 import { cosmeticName } from './gameSceneArt';
+import { CHAPTER_BONUS_XP, CHAPTER_STOPS, CHAPTER_XP_GOAL } from '@/types/gameChapters';
 import { LevelArt } from './LevelArt';
 import { Award, ChevronDown, ChevronUp, Plus, Shield, Target, Trophy, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -398,6 +399,7 @@ export function GameOptions({
           <li>Planning your day in the planning pop-up, once a day: just one thing +{PLAN_XP.one}, your 3 +{PLAN_XP.planned}, the whole day +{PLAN_XP.full}. Closing the day: +{CLOSE_DAY_XP}.</li>
           <li>If you have daily targets: +{TAP_XP} XP for each call, email or referral you tap, up to {TAP_XP_CAP} XP a day, and +{ALL_TARGETS_XP} XP the first time in a day every target is met.</li>
           <li>Missions: every day one for planning your day, one for your work and one for your role, and every week a bounty and two more. One swap a day, on the Planner&rsquo;s Missions tab. Trivial tasks count toward missions up to {TRIVIAL_MISSION_CAP} a day.</li>
+          <li>Each month is a chapter: the XP you earn that month walks a route of {CHAPTER_STOPS} stops, and reaching the last ({fmt(CHAPTER_XP_GOAL)} XP) pays +{CHAPTER_BONUS_XP} XP. Losing XP in Hard mode never moves you back along it.</li>
           <li>A task added from a suggestion — the planning pop-up&rsquo;s or a side mission — pays +{SUGGESTION_BONUS_XP} XP on top and counts for your role missions.</li>
           <li>Badges for days planned, days closed and days with every target met, under either set of rules.</li>
           <li>Your streak is frozen on weekends, Guatemalan holidays and days you have asked for time off (waiting or approved).</li>

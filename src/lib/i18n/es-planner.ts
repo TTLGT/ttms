@@ -330,5 +330,8 @@ export const ES_PLANNER: Record<string, string> = {
   'Badges': 'Insignias',
   'Hide': 'Ocultar',
   'Show': 'Mostrar',
+  // Monthly chapters (G4, 2026-11-30).
+  'Chapter': 'Capítulo',
+  'XP you earn this month moves you along. Reaching the last stop pays a bonus.': 'El XP que ganas este mes te hace avanzar. Llegar a la última parada da un bono.',
   'Each theme has its own version of every item. What you have earned stays yours, even if your level drops in Hard mode.': 'Cada tema tiene su propia versión de cada objeto. Lo que ganaste sigue siendo tuyo, aunque tu nivel baje en modo Difícil.',
 };
