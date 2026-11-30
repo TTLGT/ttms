@@ -296,4 +296,17 @@ export const ES_PLANNER: Record<string, string> = {
   'Closed the day': 'Cerraste el día',
   'Calls, emails and referrals': 'Llamadas, correos y referidos',
   'Every target met today': 'Cumpliste todas las metas de hoy',
+
+  // ── Missions tab (G1 of the game mode redesign, 2026-11-29) ──────────────
+  'Missions': 'Misiones',
+  'Today’s missions': 'Misiones de hoy',
+  'This week’s missions': 'Misiones de la semana',
+  'This week’s missions arrive when you next finish or add a task.': 'Las misiones de la semana llegan cuando termines o agregues una tarea.',
+  'All missions': 'Todas las misiones',
+  'All missions done': 'Todas las misiones hechas',
+  '1 mission left': 'Te queda 1 misión',
+  'Side missions': 'Misiones extra',
+  'Useful work that is easy to skip. Add one to your list as a task; finishing it pays extra.': 'Trabajo útil que es fácil dejar para después. Agrega una a tu lista como tarea; terminarla da XP extra.',
+  'Collection': 'Colección',
+  'Open your missions': 'Abrir tus misiones',
 };

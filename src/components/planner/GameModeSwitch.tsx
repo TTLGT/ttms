@@ -13,7 +13,7 @@ import { usePersonalTasks } from '@/lib/personalTasks';
  * it off under Hard (next working day) are the server's, in GameTurn; this
  * only says so.
  */
-export default function GameModeSwitch() {
+export default function GameModeSwitch({ onTurnedOn }: { onTurnedOn?: () => void }) {
   const { tasks, game, saveGameOptions } = usePersonalTasks();
   const playing = !!game?.enabled;
   const turningOff = playing && game?.pendingChange?.to === 'off';
@@ -26,7 +26,10 @@ export default function GameModeSwitch() {
       aria-pressed={playing}
       // Until the list is in, there is no game state to flip.
       disabled={tasks === null}
-      onClick={() => saveGameOptions({ enabled: !playing })}
+      onClick={async () => {
+        await saveGameOptions({ enabled: !playing });
+        if (!playing) onTurnedOn?.();
+      }}
       title={!playing ? 'Earn XP and levels for finishing tasks. Only you see it.' : game?.rules === 'hard' ? 'Under Hard rules, turning it off takes effect the next working day' : 'Turn game mode off'}
       className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium disabled:opacity-50 ${
         playing ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100' : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'

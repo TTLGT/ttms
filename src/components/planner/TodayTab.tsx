@@ -19,6 +19,7 @@ import { skinFor, type TaskSkin } from '@/components/tasks/taskSkins';
 import { taskXp } from '@/types/taskGame';
 import { Bi } from '@/components/spanish/Es';
 import { SalesTargetsCard } from './SalesTargets';
+import { TodayMissions } from './GameStrip';
 import QuickAdd from './QuickAdd';
 import {
   calendarToday, deadlineDay, duplicateInput, formatTime, isOverdue, occursOn,
@@ -48,9 +49,11 @@ import type { PlanningDay } from '@/types/planning';
  * With game mode on (step 7): the theme's scene above the day, its vehicle
  * travelling a stop for each pick finished, what each pick
  * is worth, a "Done" stamp as one is ticked, and confetti when the third is.
- * The XP itself is the server's, like everywhere else.
+ * The XP itself is the server's, like everywhere else. Under the scene,
+ * today's missions (G1 of the game mode redesign, 2026-11-29), so the page
+ * the day starts on says how to earn XP today; the rest is on Missions.
  */
-export default function TodayTab() {
+export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => void }) {
   const store = usePersonalTasks();
   const { tasks, columns, colorLabels, settings, game, notices, dismissNotice, error, setError, create, update, remove, reschedule, todayPicks, saveTodayPicks } = store;
   const { profile } = useAuth();
@@ -159,6 +162,7 @@ export default function TodayTab() {
         {playing && game && (
           <div>
             <GameScene game={game} skin={skin} today={today} planned={picks.length > 0} reached={doneOfPicks} />
+            {onOpenMissions && <TodayMissions game={game} onOpen={onOpenMissions} />}
           </div>
         )}
 

@@ -1600,6 +1600,36 @@ and `TaskGame.tsx`.
   `levelHistory`, which survives a level-down, so it is never stored and
   never taken away. The level-up card names it the time it is reached.
 
+**The game mode redesign (G1–G5, agreed 2026-11-29).** Game mode had no home
+— its missions, badges and rules were folded under a button in the Tasks
+tab's banner. Five steps: G1 home, G2 new missions (three a day — plan, work,
+role — with role missions from the pop-up's suggestion engine replacing
+`BROKER_SUGGESTIONS`, one swap a day, a weekly bounty, trivial tasks capped),
+G3 collection (about eight cosmetic unlocks per theme, badge art, a shorter
+level curve), G4 monthly chapter route maps, G5 feel (setup on switching on,
+level-up reveal, flying XP, weekly recap, sounds off by default, per
+computer). **G1 is built.**
+
+- **The Game mode button is in the Planner's tab bar** (`GameModeSwitch.tsx`),
+  and turning it on opens Missions.
+- **Missions is a fourth tab, drawn only while game mode is on**
+  (`MissionsTab.tsx`); `?tab=missions` otherwise opens Today. **It is called
+  Missions in every theme, with no themed word under it** (the user's
+  decision). Game *content* — level titles, the unlock, scene captions — stays
+  the theme's; buttons, statuses and navigation never change by theme.
+- It reads nothing new and moves no rule: the game state rides on the list
+  the Planner already holds, and every change goes through
+  `saveGameOptions` / `create` as before. The pieces are the old folded
+  panel's, exported from `TaskGame.tsx`.
+- **The Tasks tab has no banner any more.** Tasks and Calendar get
+  `GameStrip` (level, XP, streak, missions left, opens Missions); Today gets
+  `TodayMissions` under the scene and no strip, since the scene carries the
+  level. The old My tasks page keeps `GameBar` unchanged.
+- The game tour (`game`, version 2) is on the Missions tab now.
+- **Decided for later steps:** the level-curve retune must never move anybody
+  down on the day it ships, and **Hard mode keeps level-downs** from
+  penalties, "like real life"; Gentle keeps its floor. Chapters are monthly.
+
 ### Shipper and consignee addresses — never an address on its own (2026-11-06)
 
 A pickup or delivery address always belongs to the shipper or consignee at

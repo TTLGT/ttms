@@ -135,9 +135,15 @@ export function TasksBoardScreen() {
   );
 }
 
+/** Game mode's home, the Planner's Missions tab (G1 of the game mode redesign, 2026-11-29). */
 export function TasksGameScreen() {
   return (
-    <Frame path="/dashboard/tasks">
+    <Frame path="/dashboard/planner?tab=missions">
+      <div className="mb-2 flex items-center gap-2">
+        <b className="text-[13px] text-gray-900">Planner</b>
+        <span className="flex gap-1"><Pill>Today</Pill><Pill>Tasks</Pill><Pill>Calendar</Pill><Pill on>Missions</Pill></span>
+        <Pill>Game mode on</Pill>
+      </div>
       <div className="relative mb-2 overflow-hidden rounded-lg bg-gradient-to-r from-brand-900 to-indigo-900 p-3 text-white">
         <div className="flex items-center gap-2">
           <Trophy size={18} className="text-amber-300" />

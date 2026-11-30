@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Columns3, List, Plus, Search, StickyNote, Table2, X } from 'lucide-react';
 import { usePersonalTasks } from '@/lib/personalTasks';
 import { useReminderEmails } from '@/lib/appSettings';
@@ -14,13 +14,10 @@ import TaskPath from '@/components/tasks/TaskPath';
 import TaskFocus from '@/components/tasks/TaskFocus';
 import TaskEditor from '@/components/tasks/TaskEditor';
 import ColorTagBar from '@/components/tasks/ColorTagBar';
-import { GameBar, GameFeedback } from '@/components/tasks/TaskGame';
+import { GameFeedback } from '@/components/tasks/TaskGame';
 import { ROOM_CLASS, roomCss, skinFor } from '@/components/tasks/taskSkins';
 import { THEME_FONT_VARS } from '@/components/tasks/themeFonts';
 import QuickAdd from './QuickAdd';
-import PlannerTour, { GAME_TOUR } from './PlannerTour';
-import { useAuth } from '@/context/AuthContext';
-import { recordTour, tourSeen } from '@/lib/planner';
 import { UrgentOnlyProvider } from '@/components/tasks/UrgentOnly';
 import {
   TASK_COLORS, calendarToday, duplicateInput, newBlockInput, nextStepOf, stepWithDone, taskQueue, upNextTask,
@@ -64,7 +61,7 @@ const FOCUS_KEY = 'ttms.tasks.focus';
 export default function TasksTab() {
   const {
     tasks, settings, columns, colorLabels, game, notices, error, setError,
-    create, update, reschedule, remove, clearDone, move, rankQueue, saveColumns, saveColorLabels, saveGameOptions, dismissNotice,
+    create, update, reschedule, remove, clearDone, move, rankQueue, saveColumns, saveColorLabels, dismissNotice,
   } = usePersonalTasks();
   const playing = !!game?.enabled;
   const emailsAllowed = useReminderEmails();
@@ -80,20 +77,7 @@ export default function TasksTab() {
   const [mentionsWanted, setMentionsWanted] = useState(false);
   const { people } = useTaskDirectory(!!editing || mentionsWanted || (tasks ?? []).some((t) => t.contacts.length > 0));
 
-  // Game mode's tour: the first time it is on here, once the Tasks tab's own
-  // tour has been seen — so the two never start on top of each other. Once
-  // per visit, like the Planner's other tours.
-  const { profile } = useAuth();
-  const [gameTour, setGameTour] = useState(false);
-  const gameTourAsked = useRef(false);
-  useEffect(() => {
-    if (!playing || !profile || gameTourAsked.current) return;
-    const seen = profile.preferences?.toursSeen;
-    if (tourSeen(seen, 'tasks') && !tourSeen(seen, 'game')) {
-      gameTourAsked.current = true;
-      setGameTour(true);
-    }
-  }, [playing, profile]);
+  // Game mode's tour lives on the Missions tab now (G1, 2026-11-29).
 
   useEffect(() => {
     setToday(calendarToday());
@@ -230,9 +214,8 @@ export default function TasksTab() {
     <TaskDirectoryProvider people={people}><UrgentOnlyProvider>
       <div className={room}>
         {skin.themed && <style>{roomCss(skin)}</style>}
-        {playing && game && (
-          <GameBar game={game} skin={skin} onAddSuggestion={(input) => { create(input); }} onOptions={saveGameOptions} />
-        )}
+        {/* No game banner here since G1 (2026-11-29): the Planner draws a slim
+            strip above this tab, and the missions, badges and rules are on Missions. */}
 
         {/* One add box above every view. */}
         <div className="mb-4 flex flex-wrap items-start gap-2">
@@ -325,10 +308,6 @@ export default function TasksTab() {
 
         <GameFeedback notices={notices} theme={game?.theme ?? 'freight'} onDismiss={dismissNotice} />
         {editor}
-        {gameTour && (
-          <PlannerTour steps={GAME_TOUR} label="Game mode"
-            onClose={(how) => { setGameTour(false); if (how !== 'nothing') void recordTour('game', how === 'finished'); }} />
-        )}
       </div>
     </UrgentOnlyProvider></TaskDirectoryProvider>
   );

@@ -180,11 +180,11 @@ export const TASKS_GUIDE: Guide = {
     {
       id: 'game',
       title: b('Game mode (optional)', 'Modo juego (opcional)'),
-      intro: b('Turn on game mode if you like a scoreboard. It is private: nobody else ever sees your level or XP, and there is no leaderboard. On the Planner, the Game mode button is beside the Today, Tasks and Calendar tabs.', 'Activa el modo juego si te gusta un marcador. Es privado: nadie más ve tu nivel ni tu XP, y no hay tabla de posiciones. En el Planner, el botón Modo juego está junto a las pestañas Hoy, Tareas y Calendario.'),
+      intro: b('Turn on game mode if you like a scoreboard. It is private: nobody else ever sees your level or XP, and there is no leaderboard. On the Planner, the Game mode button is beside the Today, Tasks and Calendar tabs. Turning it on adds a fourth tab, Missions: your level, today’s and this week’s missions, side missions, your badges, and the rules and theme. A slim strip over Tasks and Calendar shows your level and how many missions are left, and opens Missions.', 'Activa el modo juego si te gusta un marcador. Es privado: nadie más ve tu nivel ni tu XP, y no hay tabla de posiciones. En el Planner, el botón Modo juego está junto a las pestañas Hoy, Tareas y Calendario. Al activarlo aparece una cuarta pestaña, Misiones: tu nivel, las misiones de hoy y de la semana, las misiones extra, tus insignias, y las reglas y el tema. Una franja delgada sobre Tareas y Calendario muestra tu nivel y cuántas misiones quedan, y abre Misiones.'),
       screen: 'tasks-game',
       steps: [
         { spot: 1, text: b('Your level, title and XP to the next level. Pick a theme: Freight brokerage (Trainee → Freight Hall of Famer), Wizarding, Empires, Fairy worlds, Outer space or Pirates.', 'Tu nivel, título y XP para el siguiente nivel. Elige un tema: Freight brokerage (Trainee → Freight Hall of Famer), Magos, Imperios, Mundos de hadas, Espacio o Piratas.') },
-        { spot: 2, text: b('Missions: small daily and weekly goals that pay extra XP.', 'Misiones: metas pequeñas diarias y semanales que dan XP extra.') },
+        { spot: 2, text: b('Missions: three small goals a day and three a week that pay extra XP. Today’s are also on the Today tab, under your scene.', 'Misiones: tres metas pequeñas al día y tres a la semana que dan XP extra. Las de hoy también están en la pestaña Hoy, debajo de tu escena.') },
         { spot: 3, text: b('Difficulty sets what a task is worth: Trivial 5, Easy 15, Medium 30, Hard 60, Very hard 90, Epic 120 XP. Each step ticked adds 5.', 'La dificultad define lo que vale una tarea: Trivial 5, Fácil 15, Media 30, Difícil 60, Muy difícil 90, Épica 120 XP. Cada paso marcado suma 5.') },
       ],
       table: [

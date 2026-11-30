@@ -355,25 +355,38 @@ export const CALENDAR_TOUR: TourStep[] = [
 ];
 
 /**
- * Game mode's tour (step 7), on the Tasks tab the first time game mode is on
- * there — after the Tasks tab's own tour, never over it. Targets are
- * `data-tour` attributes in TaskGame.tsx.
+ * Game mode's tour, on the Missions tab — the first visit to it, which is
+ * where turning game mode on lands (moved there from the Tasks tab with G1 of
+ * the game mode redesign, 2026-11-29; `game` is version 2 for it). Targets are
+ * `data-tour` attributes in MissionsTab.tsx.
  */
 export const GAME_TOUR: TourStep[] = [
   {
-    target: 'game-bar',
+    target: 'missions-header',
     title: 'Your level and XP',
     text: 'Finishing tasks and steps earns XP, and so do planning your day in the pop-up, closing it, and, if you have daily targets, your calls, emails and referrals. Your streak grows with each working day you finish something. On the Today tab, your vehicle travels a stop for each of Today’s 3 you finish. Only you see any of this.',
     es: { title: 'Tu nivel y tu XP', text: 'Terminar tareas y pasos da XP, y también planear tu día en la ventana, cerrarlo y, si tienes metas diarias, tus llamadas, correos y referidos. Tu racha crece cada día laboral en que terminas algo. En la pestaña Hoy, tu vehículo avanza una parada por cada una de tus 3 de hoy que terminas. Solo tú ves esto.' },
   },
   {
-    target: 'game-missions',
-    title: 'Missions, rules and badges',
-    text: 'Open this for today’s and this week’s missions, your recent XP, and the rules. Gentle is the default: nothing is ever taken away. Hard is for people who want it to cost something, and earns its own badges.',
-    es: { title: 'Misiones, reglas e insignias', text: 'Ábrelo para ver las misiones de hoy y de la semana, tu XP reciente y las reglas. Suave es lo normal: nunca se quita nada. Difícil es para quien quiere que cueste algo, y gana sus propias insignias.' },
+    target: 'missions-today',
+    title: 'Today’s missions',
+    text: 'Three small goals a day, and three more for the week below, each paying extra XP. They fill in by themselves as you work. Today’s are also on the Today tab, under your scene.',
+    es: { title: 'Misiones de hoy', text: 'Tres metas pequeñas al día, y tres más para la semana abajo, cada una con XP extra. Se llenan solas mientras trabajas. Las de hoy también están en la pestaña Hoy, debajo de tu escena.' },
   },
   {
-    target: 'game-theme',
+    target: 'missions-collection',
+    title: 'Your collection',
+    text: 'Every badge there is, and your theme’s unlock. The ones you have not earned yet are greyed, with how far along you are.',
+    es: { title: 'Tu colección', text: 'Todas las insignias que hay, y el desbloqueo de tu tema. Las que todavía no ganas están en gris, con cuánto llevas.' },
+  },
+  {
+    target: 'missions-rules',
+    title: 'Gentle or Hard',
+    text: 'Gentle is the default: nothing is ever taken away. Hard is for people who want it to cost something: overdue tasks, Not done and a broken streak cost XP, and you can drop a level. It earns its own badges. Turning game mode off is at the foot of this card.',
+    es: { title: 'Suave o Difícil', text: 'Suave es lo normal: nunca se quita nada. Difícil es para quien quiere que cueste algo: las tareas vencidas, No hecha y una racha rota cuestan XP, y puedes bajar de nivel. Gana sus propias insignias. Apagar el modo juego está al pie de esta tarjeta.' },
+  },
+  {
+    target: 'missions-theme',
     title: 'Your theme',
     text: 'Freight, wizarding, empires, fairy worlds, outer space or pirates: a truck, a broom, a carriage, a dragonfly, a rocket or a galleon on your Today scene. Level 5 unlocks an extra for it. A theme changes how things look and what the levels are called, never your XP or what the buttons say.',
     es: { title: 'Tu tema', text: 'Carga, magia, imperios, mundos de hadas, el espacio o piratas: un camión, una escoba, un carruaje, una libélula, un cohete o un galeón en tu escena de Hoy. El nivel 5 desbloquea un extra. El tema cambia cómo se ven las cosas y cómo se llaman los niveles, nunca tu XP ni lo que dicen los botones.' },

@@ -190,7 +190,7 @@ export function GameBar({
   );
 }
 
-function MissionList({ heading, set }: { heading: string; set: MissionSet | null }) {
+export function MissionList({ heading, set }: { heading: string; set: MissionSet | null }) {
   const missions = set?.missions ?? [];
   return (
     <section>
@@ -227,7 +227,7 @@ function MissionList({ heading, set }: { heading: string; set: MissionSet | null
   );
 }
 
-function Suggestions({ onAdd }: { onAdd: (input: PersonalTaskInput) => void }) {
+export function Suggestions({ onAdd }: { onAdd: (input: PersonalTaskInput) => void }) {
   const { user } = useAuth();
   const [all, setAll] = useState(false);
   const [added, setAdded] = useState<string[]>([]);
@@ -278,7 +278,7 @@ function Suggestions({ onAdd }: { onAdd: (input: PersonalTaskInput) => void }) {
   );
 }
 
-function RecentXp({ game }: { game: GameState }) {
+export function RecentXp({ game }: { game: GameState }) {
   const recent = [...game.log].reverse().slice(0, 8);
   return (
     <section>
@@ -304,12 +304,15 @@ function RecentXp({ game }: { game: GameState }) {
   );
 }
 
-function GameOptions({
+export function GameOptions({
   game,
   onOptions,
+  showBadges = true,
 }: {
   game: GameState;
   onOptions: (options: { enabled?: boolean; theme?: GameTheme; rules?: GameRules }) => void;
+  /** The Planner's Missions tab lists badges in its own Collection, so it leaves them out here. */
+  showBadges?: boolean;
 }) {
   const { formatCalendarDate } = useDateFormatters();
   const today = calendarToday();
@@ -359,7 +362,7 @@ function GameOptions({
           <Shield size={13} className="text-brand-600" /> {game.shields} of {MAX_SHIELDS} streak shields
         </p>
       )}
-      {game.badges.length > 0 && (
+      {showBadges && game.badges.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {game.badges.map((b) => (
             <span key={b.id} className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
