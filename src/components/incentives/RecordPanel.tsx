@@ -6,12 +6,15 @@ import { Bi, EsLine } from '@/components/spanish/Es';
 import { recordMark, type MarkPatch } from '@/lib/incentives';
 import { StateBadge } from './IncentiveCards';
 import {
+  GOAL_CALC_INFO,
   GOAL_COUNTER_INFO,
+  calcValue,
   formatGoalValue,
   formatReward,
   goalState,
   summarize,
   targetFor,
+  type CalcInputs,
   type GoalMark,
   type IncentiveAbilities,
   type IncentiveGoal,
@@ -91,6 +94,9 @@ export default function RecordPanel({ month, program, progress, abilities, onSav
           </div>
           {program.goals.map((goal, i) => goal.counter ? (
             <CountedGoalRow key={goal.id} month={month} goal={goal} index={i} program={program}
+              participant={person} mark={byUid.get(person.uid)?.marks[goal.id]} onSaved={onSaved} />
+          ) : goal.calc ? (
+            <CalcGoalRow key={goal.id} month={month} goal={goal} index={i} program={program}
               participant={person} mark={byUid.get(person.uid)?.marks[goal.id]} onSaved={onSaved} />
           ) : (
             <GoalRow key={goal.id} month={month} goal={goal} index={i} program={program}
@@ -234,6 +240,103 @@ function GoalRow({ month, goal, index, program, participant, mark, onSaved }: {
         </label>
         <SaveButton dirty={dirty} saving={saving} saved={saved} onClick={submit} />
       </div>
+      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+/**
+ * A goal worked out from two figures (`calc`): last month and this month, a
+ * target and what was reached, a best month and this month. The result is
+ * shown as they type, but what is saved is the server's own sum of the two —
+ * the browser sends only the figures.
+ */
+function CalcGoalRow({ month, goal, index, program, participant, mark, onSaved }: {
+  month: string;
+  goal: IncentiveGoal;
+  index: number;
+  program: IncentiveProgram;
+  participant: IncentiveParticipant;
+  mark: GoalMark | undefined;
+  onSaved: (p: IncentiveProgress) => void;
+}) {
+  const info = GOAL_CALC_INFO[goal.calc!];
+  const [base, setBase] = useState(numberText(mark?.inputs?.base));
+  const [current, setCurrent] = useState(numberText(mark?.inputs?.current));
+  const [na, setNa] = useState(mark?.na ?? false);
+  const [note, setNote] = useState(mark?.note ?? '');
+  const { saving, saved, error, save, setError } = useSaver(month, onSaved);
+
+  const dirty = base !== numberText(mark?.inputs?.base) || current !== numberText(mark?.inputs?.current)
+    || na !== (mark?.na ?? false) || note !== (mark?.note ?? '');
+
+  const b = parseNumber(base);
+  const c = parseNumber(current);
+  const inputs: CalcInputs = { base: b === 'bad' ? null : b, current: c === 'bad' ? null : c };
+  const result = calcValue(goal.calc!, inputs);
+  const zeroBase = goal.calc !== 'best' && inputs.base !== null && inputs.base <= 0 && inputs.current !== null;
+
+  function submit() {
+    if (b === 'bad' || c === 'bad') { setError('Type a number in each box, or leave it empty for “not recorded”.'); return; }
+    if (zeroBase) { setError(`${info.base} has to be more than $0 to work out a percentage.`); return; }
+    void save({ uid: participant.uid, goalId: goal.id, na, note, inputs });
+  }
+
+  const preview: GoalMark = { value: result, done: false, na, note, inputs, at: '', byUid: '', byName: '' };
+  const target = targetFor(goal, participant, preview);
+  // A value typed before the goal was worked out from two figures: shown so
+  // nobody wonders where it went, and replaced on the first save.
+  const oldTyped = mark && !mark.inputs && mark.value !== null ? mark.value : null;
+
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-semibold text-gray-900">
+            <span className="text-gray-400 mr-1.5">{index + 1}.</span>{goal.title}
+            <EsLine>{goal.titleEs ?? ''}</EsLine>
+          </p>
+          <p className="text-xs text-gray-500 mt-0.5">
+            {formatReward(goal.reward, program.currency)}
+            {' · '}<span data-es>target</span> {goal.compare === 'above' ? 'more than ' : ''}{formatGoalValue(goal.kind, target)}
+            {goal.targetNote && <> · {goal.targetNote}</>}
+          </p>
+        </div>
+        <StateBadge state={goalState(goal, target, preview)} />
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-end gap-3">
+        <label className="text-sm text-gray-700">
+          <span data-es className="block text-xs text-gray-500 mb-1">{info.base} ($)</span>
+          <input value={base} onChange={(e) => setBase(e.target.value)} inputMode="decimal" disabled={na}
+            placeholder="Not recorded" className={`${INPUT} w-36 tabular-nums`} />
+        </label>
+        <label className="text-sm text-gray-700">
+          <span data-es className="block text-xs text-gray-500 mb-1">{info.current} ($)</span>
+          <input value={current} onChange={(e) => setCurrent(e.target.value)} inputMode="decimal" disabled={na}
+            placeholder="Not recorded" className={`${INPUT} w-36 tabular-nums`} />
+        </label>
+        <div className="text-sm pb-2 min-w-[7rem]">
+          <span data-es className="block text-xs text-gray-500 mb-1">{goal.kind === 'percent' ? 'Works out to' : 'Counts as'}</span>
+          <span className="font-semibold tabular-nums text-gray-900">
+            {zeroBase ? '—' : formatGoalValue(goal.kind, result)}
+          </span>
+        </div>
+        <label className="inline-flex items-center gap-2 text-sm text-gray-600 pb-2">
+          <input type="checkbox" checked={na} onChange={(e) => setNa(e.target.checked)} className="w-4 h-4 rounded border-gray-300" />
+          <span data-es>Does not apply</span>
+        </label>
+        <label className="flex-1 min-w-[14rem] text-sm">
+          <span data-es className="block text-xs text-gray-500 mb-1">Note on the card (which clients, which orders)</span>
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={1} className={`${INPUT} w-full resize-y`} />
+        </label>
+        <SaveButton dirty={dirty} saving={saving} saved={saved} onClick={submit} />
+      </div>
+      {oldTyped !== null && (
+        <p className="mt-2 text-xs text-amber-800">
+          <span data-es>Typed before as</span> {formatGoalValue(goal.kind, oldTyped)}. <span data-es>Saving the two figures replaces it.</span>
+        </p>
+      )}
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
     </div>
   );

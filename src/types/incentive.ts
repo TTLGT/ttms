@@ -140,6 +140,72 @@ export function isGoalCounter(v: unknown): v is GoalCounter {
   return typeof v === 'string' && (GOAL_COUNTERS as readonly string[]).includes(v);
 }
 
+// ── Goals worked out from two typed numbers (2026-11-30) ─────────────────────
+
+/**
+ * Some goals are a sum the recorder used to do on a calculator: "grow your
+ * broker fee over last month" is (this − last) ÷ last, "pass 50% of your
+ * target by the 15th" is so-far ÷ target. With `calc` set, the Record tab asks
+ * for the two figures instead and the server works the value out, so the card
+ * can show what it was worked out from and nobody's arithmetic is on trust.
+ *
+ * - `growth` — percent growth from `base` (last month) to `current` (this month).
+ * - `share`  — `current` as a percentage of `base` (the target).
+ * - `best`   — `current` (this month) against `base` (the person's best month).
+ *   The typed best month **is** the target for that person, overriding the
+ *   goal's own — see targetFor(). Always "more than": equalling it is not
+ *   beating it.
+ *
+ * Both inputs are dollars. Ids are stored on goals: never rename one. A goal
+ * is either counted by TTMS or worked out, never both; `counter` wins.
+ */
+export const GOAL_CALCS = ['growth', 'share', 'best'] as const;
+export type GoalCalc = (typeof GOAL_CALCS)[number];
+
+export const GOAL_CALC_INFO: Record<GoalCalc, {
+  label: string; how: string; kind: 'percent' | 'usd'; base: string; current: string;
+}> = {
+  growth: {
+    label: 'Growth over last month',
+    how: 'Type last month’s and this month’s figure. TTMS works out the percentage growth.',
+    kind: 'percent', base: 'Last month', current: 'This month',
+  },
+  share: {
+    label: 'Share of a target',
+    how: 'Type the monthly target and the figure reached so far. TTMS works out the percentage reached.',
+    kind: 'percent', base: 'Monthly target', current: 'Reached so far',
+  },
+  best: {
+    label: 'Beat a best month',
+    how: 'Type the person’s best month and this month. This month has to be more than the best month.',
+    kind: 'usd', base: 'Best month', current: 'This month',
+  },
+};
+
+export function isGoalCalc(v: unknown): v is GoalCalc {
+  return typeof v === 'string' && (GOAL_CALCS as readonly string[]).includes(v);
+}
+
+export interface CalcInputs {
+  base: number | null;
+  current: number | null;
+}
+
+/**
+ * The goal's value from its two figures, or null when it cannot be worked out
+ * yet (one is missing) or at all (growth from, or a share of, $0 — a
+ * percentage of nothing is not a number anybody can be paid on).
+ */
+export function calcValue(calc: GoalCalc, inputs: CalcInputs | undefined): number | null {
+  const base = inputs?.base;
+  const current = inputs?.current;
+  if (typeof base !== 'number' || typeof current !== 'number') return null;
+  if (calc === 'best') return current;
+  if (base <= 0) return null;
+  const pct = calc === 'growth' ? ((current - base) / base) * 100 : (current / base) * 100;
+  return Math.round(pct * 100) / 100;
+}
+
 export interface IncentiveGoal {
   /** Stable for the month: marks are stored under it. */
   id: string;
@@ -169,6 +235,11 @@ export interface IncentiveGoal {
    * which is every goal written before 2026-11-25. See GOAL_COUNTERS.
    */
   counter?: GoalCounter | null;
+  /**
+   * Worked out from two typed figures, and how. Absent or null means the
+   * value itself is typed. See GOAL_CALCS.
+   */
+  calc?: GoalCalc | null;
 }
 
 /**
@@ -231,6 +302,11 @@ export interface GoalMark {
   corrected?: boolean;
   /** Why a counted number was corrected. Required with `corrected`. Stored. */
   reason?: string;
+  /**
+   * On a worked-out goal (`calc`): the two figures `value` was worked out
+   * from, by the server. Stored, so the card can show them.
+   */
+  inputs?: CalcInputs;
   /**
    * Where the value on the card came from. Never stored — added by
    * applyCounts() when the month is read.
@@ -307,9 +383,14 @@ export function monthLabel(month: string): string {
 
 // ── Reading a goal ───────────────────────────────────────────────────────────
 
-/** The target this person is measured against, or null for a `check` goal. */
-export function targetFor(goal: IncentiveGoal, participant: IncentiveParticipant | undefined): number | null {
+/**
+ * The target this person is measured against, or null for a `check` goal.
+ * Pass the mark whenever there is one: on a "beat a best month" goal the best
+ * month typed on it is the target.
+ */
+export function targetFor(goal: IncentiveGoal, participant: IncentiveParticipant | undefined, mark?: GoalMark): number | null {
   if (goal.kind === 'check') return null;
+  if (goal.calc === 'best' && typeof mark?.inputs?.base === 'number') return mark.inputs.base;
   if (goal.perPerson) {
     const own = participant?.targets?.[goal.id];
     if (typeof own === 'number' && Number.isFinite(own)) return own;
@@ -400,7 +481,7 @@ export function summarize(program: IncentiveProgram, participant: IncentiveParti
   let earned = 0, possible = 0, met = 0, counted = 0;
   for (const goal of program.goals) {
     const mark = progress?.marks[goal.id];
-    const state = goalState(goal, targetFor(goal, participant), mark);
+    const state = goalState(goal, targetFor(goal, participant, mark), mark);
     if (state === 'na') continue;
     counted += 1;
     possible += goal.reward;
@@ -474,15 +555,19 @@ function cleanGoal(raw: unknown): IncentiveGoal | null {
   const title = str(g.title, MAX_TITLE);
   if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || !title) return null;
   const counter = isGoalCounter(g.counter) ? g.counter : null;
-  // A counted goal is measured in whatever its counter counts.
-  const kind = counter ? GOAL_COUNTER_INFO[counter].kind : isGoalKind(g.kind) ? g.kind : 'count';
+  const calc = !counter && isGoalCalc(g.calc) ? g.calc : null;
+  // A counted or worked-out goal is measured in whatever that produces.
+  const kind = counter ? GOAL_COUNTER_INFO[counter].kind
+    : calc ? GOAL_CALC_INFO[calc].kind
+    : isGoalKind(g.kind) ? g.kind : 'count';
   const reward = Math.max(0, num(g.reward) ?? 0);
   return {
     counter,
+    calc,
     id, title, titleEs: optStr(g.titleEs, MAX_TITLE),
     reward,
     kind,
-    compare: g.compare === 'above' ? 'above' : 'atLeast',
+    compare: calc === 'best' || g.compare === 'above' ? 'above' : 'atLeast',
     target: kind === 'check' ? null : num(g.target),
     perPerson: kind !== 'check' && g.perPerson === true,
     targetNote: optStr(g.targetNote, MAX_TITLE),

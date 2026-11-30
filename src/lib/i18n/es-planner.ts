@@ -285,6 +285,28 @@ export const ES_PLANNER: Record<string, string> = {
   'Set to': 'Cambiar a',
   'Why (required)': 'Por qué (obligatorio)',
   'Save correction': 'Guardar corrección',
+
+  // ── Incentive goals worked out from two figures (2026-11-30) ──────────────
+  'Worked out from two figures': 'Calculado a partir de dos cifras',
+  'Whoever records types two dollar figures, such as last month and this month, and TTMS works out the result': 'Quien registra escribe dos cifras en dólares, como el mes pasado y este mes, y TTMS calcula el resultado.',
+  'The best month typed for a person is their target. The target below is used until one is typed': 'El mejor mes que se escriba para una persona es su meta. Mientras no se escriba, se usa la meta de abajo.',
+  'Growth over last month': 'Crecimiento sobre el mes pasado',
+  'Share of a target': 'Porcentaje de una meta',
+  'Beat a best month': 'Superar un mejor mes',
+  'Last month': 'Mes pasado',
+  'This month': 'Este mes',
+  'Monthly target': 'Meta mensual',
+  'Reached so far': 'Logrado hasta ahora',
+  'Best month': 'Mejor mes',
+  'Last month ($)': 'Mes pasado ($)',
+  'This month ($)': 'Este mes ($)',
+  'Monthly target ($)': 'Meta mensual ($)',
+  'Reached so far ($)': 'Logrado hasta ahora ($)',
+  'Best month ($)': 'Mejor mes ($)',
+  'Works out to': 'Resultado',
+  'Counts as': 'Cuenta como',
+  'Typed before as': 'Escrito antes como',
+  'Saving the two figures replaces it': 'Al guardar las dos cifras se reemplaza.',
   'Show me around My leads': 'Muéstrame Mis prospectos',
 
   // ── The Tasks tab and the side panel (step 5, 2026-11-25) ─────────────────

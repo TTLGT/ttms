@@ -5,14 +5,17 @@ import { fullName } from '@/types/allowedUser';
 import { officeToday } from '@/types/celebration';
 import { countMonth } from './incentiveCounts';
 import {
+  GOAL_CALC_INFO,
   INCENTIVES_COLLECTION,
   MAX_NOTE,
   applyCounts,
+  calcValue,
   cleanProgram,
   countersIn,
   isMonthId,
   monthOf,
   withoutUndefined,
+  type CalcInputs,
   type GoalMark,
   type IncentiveAbilities,
   type IncentiveGoal,
@@ -102,7 +105,15 @@ function readMark(raw: unknown): GoalMark | null {
     byName: typeof m.byName === 'string' ? m.byName : '',
     corrected: m.corrected === true,
     reason: typeof m.reason === 'string' ? m.reason : '',
+    ...(m.inputs && typeof m.inputs === 'object' ? { inputs: {
+      base: finiteOrNull((m.inputs as Data).base),
+      current: finiteOrNull((m.inputs as Data).current),
+    } } : {}),
   };
+}
+
+function finiteOrNull(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
 
 /**
@@ -256,7 +267,7 @@ export async function saveProgram(caller: Caller, month: string, raw: unknown): 
 function summaryOf(p: IncentiveProgram) {
   return {
     title: p.title,
-    goals: p.goals.map((g) => ({ id: g.id, title: g.title, reward: g.reward, target: g.target, kind: g.kind, compare: g.compare, counter: g.counter ?? null })),
+    goals: p.goals.map((g) => ({ id: g.id, title: g.title, reward: g.reward, target: g.target, kind: g.kind, compare: g.compare, counter: g.counter ?? null, calc: g.calc ?? null })),
     participants: p.participants.map((x) => ({ uid: x.uid, targets: x.targets })),
     prize: p.prize?.title ?? null,
   };
@@ -275,6 +286,16 @@ export interface MarkPatch {
   /** On a counted goal: true sets a correction (needs `value` and `reason`), false goes back to TTMS's count. */
   corrected?: boolean;
   reason?: string;
+  /** On a worked-out goal: the two figures. The value is worked out here, never taken from the browser. */
+  inputs?: CalcInputs;
+}
+
+function parseFigure(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null;
+  const n = typeof v === 'number' ? v : Number(v);
+  if (!Number.isFinite(n)) throw new IncentiveError('That is not a number.', 400);
+  if (Math.abs(n) > 1e9) throw new IncentiveError('That number is too large.', 400);
+  return n;
 }
 
 function parsePatch(raw: unknown): MarkPatch {
@@ -298,6 +319,10 @@ function parsePatch(raw: unknown): MarkPatch {
   if ('note' in r) patch.note = typeof r.note === 'string' ? r.note.trim().slice(0, MAX_NOTE) : '';
   if ('corrected' in r) patch.corrected = r.corrected === true;
   if ('reason' in r) patch.reason = typeof r.reason === 'string' ? r.reason.trim().slice(0, MAX_NOTE) : '';
+  if (r.inputs && typeof r.inputs === 'object') {
+    const i = r.inputs as Data;
+    patch.inputs = { base: parseFigure(i.base), current: parseFigure(i.current) };
+  }
   return patch;
 }
 
@@ -367,19 +392,33 @@ export async function recordMark(caller: Caller, month: string, raw: unknown): P
       throw new IncentiveError('This goal is typed by hand, so there is no count to correct.', 400);
     }
 
+    // A worked-out goal's value is always this server's sum of its two
+    // figures; a value sent alongside them is ignored rather than trusted.
+    let inputs = was?.inputs;
+    let value = patch.value !== undefined ? patch.value : was?.value ?? null;
+    if (patch.inputs) {
+      if (!goal.calc) throw new IncentiveError('This goal is typed as one number, not worked out from two.', 400);
+      inputs = patch.inputs;
+      value = calcValue(goal.calc, inputs);
+      if (value === null && inputs.base !== null && inputs.current !== null) {
+        throw new IncentiveError(`${GOAL_CALC_INFO[goal.calc].base} has to be more than $0 to work out a percentage.`, 400);
+      }
+    }
+
     const mark: GoalMark = {
-      value: patch.value !== undefined ? patch.value : was?.value ?? null,
+      value,
       done: patch.done !== undefined ? patch.done : was?.done ?? false,
       na: patch.na !== undefined ? patch.na : was?.na ?? false,
       note: patch.note !== undefined ? patch.note : was?.note ?? '',
       at: now, byUid: caller.uid, byName: caller.displayName,
       corrected, reason,
+      ...(inputs ? { inputs } : {}),
     };
     tx.set(progressRef, { marks: { [goal.id]: mark } }, { merge: true });
     tx.create(ref.collection('events').doc(), withoutUndefined({
       ...event,
-      from: was ? { value: was.value, done: was.done, na: was.na, note: was.note, corrected: was.corrected ?? false, reason: was.reason ?? '' } : null,
-      to: { value: mark.value, done: mark.done, na: mark.na, note: mark.note, corrected, reason },
+      from: was ? { value: was.value, done: was.done, na: was.na, note: was.note, corrected: was.corrected ?? false, reason: was.reason ?? '', inputs: was.inputs } : null,
+      to: { value: mark.value, done: mark.done, na: mark.na, note: mark.note, corrected, reason, inputs: mark.inputs },
     }));
     return { ...current, marks: { ...current.marks, [goal.id]: mark } };
   });

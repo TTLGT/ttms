@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "5c22091c0400a089bf82ba0ddbd3ecf9bfc8cf6f",
+      "date": "2026-11-30T13:03:19-06:00",
+      "author": "erwindank",
+      "subject": "Explain Today's 3 at the top of the planning pop-up. A short note now says what Today's 3 is for: the three things today that find clients, move loads or bring in revenue, which go to the top of the Today tab and get the first free times on the calendar. The line under the suggested 3 now says the first three ticked become Today's 3. Spanish and the onboarding drawing of the pop-up match",
+      "body": ""
+    },
+    {
       "hash": "732e44cb89e5cfca527afd2a6cfc0308d54c2e10",
       "date": "2026-11-30T10:16:43-06:00",
       "author": "erwindank",

@@ -7,6 +7,7 @@ import { useDateFormatters } from '@/lib/useDateFormatters';
 import { UserAvatar } from '@/components/settings/UserAvatar';
 import ProgressRing from '@/components/onboarding/ProgressRing';
 import {
+  GOAL_CALC_INFO,
   GOAL_COUNTER_INFO,
   formatGoalValue,
   type GoalMark,
@@ -121,8 +122,8 @@ export function GoalCard({
 }) {
   const { formatDateTime } = useDateFormatters();
   const [showHow, setShowHow] = useState(openHow);
-  const target = targetFor(goal, participant);
   const mark = progress?.marks[goal.id];
+  const target = targetFor(goal, participant, mark);
   const withPerson = Boolean(participant);
   const state = withPerson ? goalState(goal, target, mark) : 'unrecorded';
   const style = withPerson ? STATE_STYLE[state] : STATE_STYLE.none;
@@ -164,7 +165,16 @@ export function GoalCard({
           </div>
           {goal.targetNote && <p className="mt-1 text-xs text-gray-500">{goal.targetNote}</p>}
           {goal.counter && mark && <CountSource goal={goal} mark={mark} />}
+          {goal.calc && mark?.inputs && (
+            <p className="mt-1 text-xs text-gray-600 tabular-nums">
+              <span data-es>{GOAL_CALC_INFO[goal.calc].base}</span> {formatGoalValue('usd', mark.inputs.base)}
+              {' · '}<span data-es>{GOAL_CALC_INFO[goal.calc].current}</span> {formatGoalValue('usd', mark.inputs.current)}
+            </p>
+          )}
         </div>
+      )}
+      {!withPerson && goal.calc && (
+        <p className="text-xs text-gray-600">{GOAL_CALC_INFO[goal.calc].how}</p>
       )}
       {!withPerson && goal.counter && (
         <p className="text-xs text-green-700">
@@ -273,7 +283,8 @@ export function PersonTile({ program, participant, progress, rank, onOpen, isMe 
       </div>
       <div className="mt-3 flex flex-wrap gap-1" aria-label="Goals">
         {program.goals.map((goal, i) => {
-          const state = goalState(goal, targetFor(goal, participant), progress?.marks[goal.id]);
+          const mark = progress?.marks[goal.id];
+          const state = goalState(goal, targetFor(goal, participant, mark), mark);
           return (
             <span key={goal.id} title={`${i + 1}. ${goal.title} — ${STATE_LABEL[state]}`}
               className={`w-6 h-6 rounded-md text-[10px] font-bold flex items-center justify-center ${

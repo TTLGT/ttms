@@ -60,6 +60,8 @@ export interface MarkPatch {
   /** Counted goals only: true to correct TTMS's count (with `value` and `reason`), false to go back to it. */
   corrected?: boolean;
   reason?: string;
+  /** Worked-out goals only: the two figures. The server works the value out from them. */
+  inputs?: { base: number | null; current: number | null };
 }
 
 export async function recordMark(month: string, patch: MarkPatch): Promise<IncentiveProgress> {

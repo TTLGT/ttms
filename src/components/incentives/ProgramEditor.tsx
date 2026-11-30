@@ -5,6 +5,8 @@ import { ArrowDown, ArrowUp, ChevronDown, Loader2, Plus, Trash2, UserPlus, X } f
 import { Bi } from '@/components/spanish/Es';
 import { fetchPeople, saveMonth, type IncentivePerson } from '@/lib/incentives';
 import {
+  GOAL_CALCS,
+  GOAL_CALC_INFO,
   GOAL_COUNTERS,
   GOAL_COUNTER_INFO,
   GOAL_KINDS,
@@ -167,7 +169,7 @@ export default function ProgramEditor({ month, program, previous, onSaved }: {
                 <label><span data-es className={LABEL}>Pays</span>
                   <NumberBox value={g.reward} onChange={(n) => setGoal(g.id, { reward: Math.max(0, n ?? 0) })} className={`${INPUT} w-40 tabular-nums`} /></label>
                 <label><span data-es className={LABEL}>Measured as</span>
-                  <select value={g.kind} disabled={Boolean(g.counter)} onChange={(e) => {
+                  <select value={g.kind} disabled={Boolean(g.counter || g.calc)} onChange={(e) => {
                     const kind = e.target.value as IncentiveGoal['kind'];
                     setGoal(g.id, { kind, ...(kind === 'check' ? { target: null, perPerson: false } : { target: g.target ?? 1 }) });
                   }} className={`${INPUT} w-full disabled:bg-gray-50 disabled:text-gray-500`}>
@@ -179,7 +181,7 @@ export default function ProgramEditor({ month, program, previous, onSaved }: {
                     <div>
                       <span data-es className={LABEL}>Target</span>
                       <div className="flex flex-wrap items-center gap-2">
-                        <select value={g.compare} onChange={(e) => setGoal(g.id, { compare: e.target.value === 'above' ? 'above' : 'atLeast' })} className={INPUT}>
+                        <select value={g.compare} disabled={g.calc === 'best'} onChange={(e) => setGoal(g.id, { compare: e.target.value === 'above' ? 'above' : 'atLeast' })} className={`${INPUT} disabled:bg-gray-50 disabled:text-gray-500`}>
                           <option value="atLeast">At least</option>
                           <option value="above">More than</option>
                         </select>
@@ -400,17 +402,24 @@ function AddPerson({ people, taken, onAdd }: {
  */
 function MeasuredBy({ goal, onChange }: { goal: IncentiveGoal; onChange: (patch: Partial<IncentiveGoal>) => void }) {
   const counted = Boolean(goal.counter);
+  const calculated = !counted && Boolean(goal.calc);
+  const typed = !counted && !calculated;
   const pick = (counter: IncentiveGoal['counter']) => {
-    if (!counter) { onChange({ counter: null }); return; }
+    if (!counter) { onChange({ counter: null, calc: null }); return; }
     const kind = GOAL_COUNTER_INFO[counter].kind;
-    onChange({ counter, kind, target: goal.target ?? 1 });
+    onChange({ counter, calc: null, kind, target: goal.target ?? 1 });
+  };
+  // "Beat a best month" is only met by passing it, so the compare is fixed.
+  const pickCalc = (calc: NonNullable<IncentiveGoal['calc']>) => {
+    onChange({ counter: null, calc, kind: GOAL_CALC_INFO[calc].kind, target: goal.target ?? 1,
+      ...(calc === 'best' ? { compare: 'above' as const } : {}) });
   };
   return (
     <fieldset className="sm:col-span-2">
       <legend data-es className={LABEL}>How is it measured?</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
-        <label className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer ${!counted ? 'border-brand-400 bg-brand-50' : 'border-gray-200'}`}>
-          <input type="radio" checked={!counted} onChange={() => pick(null)} className="mt-0.5" />
+      <div className="grid gap-2 sm:grid-cols-3">
+        <label className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer ${typed ? 'border-brand-400 bg-brand-50' : 'border-gray-200'}`}>
+          <input type="radio" checked={typed} onChange={() => pick(null)} className="mt-0.5" />
           <span><span data-es className="font-semibold text-gray-900">Typed by hand</span>
             <span className="block text-xs text-gray-500"><Bi>Exactly as before. Whoever records incentives types each person’s number.</Bi></span></span>
         </label>
@@ -419,7 +428,24 @@ function MeasuredBy({ goal, onChange }: { goal: IncentiveGoal; onChange: (patch:
           <span><span data-es className="font-semibold text-gray-900">Counted by TTMS</span>
             <span className="block text-xs text-gray-500"><Bi>TTMS counts it from its own records. Anybody who records incentives can still correct a number, with a reason.</Bi></span></span>
         </label>
+        <label className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer ${calculated ? 'border-brand-400 bg-brand-50' : 'border-gray-200'}`}>
+          <input type="radio" checked={calculated} onChange={() => pickCalc(goal.calc ?? (goal.kind === 'usd' ? 'best' : 'growth'))} className="mt-0.5" />
+          <span><span data-es className="font-semibold text-gray-900">Worked out from two figures</span>
+            <span className="block text-xs text-gray-500"><Bi>Whoever records types two dollar figures, such as last month and this month, and TTMS works out the result.</Bi></span></span>
+        </label>
       </div>
+      {calculated && goal.calc && (
+        <div className="mt-2">
+          <select value={goal.calc} onChange={(e) => pickCalc(e.target.value as NonNullable<IncentiveGoal['calc']>)} className={`${INPUT} w-full sm:w-auto`}
+            aria-label="How it is worked out">
+            {GOAL_CALCS.map((c) => <option key={c} value={c}>{GOAL_CALC_INFO[c].label}</option>)}
+          </select>
+          <p className="mt-1 text-xs text-gray-500">{GOAL_CALC_INFO[goal.calc].how}</p>
+          {goal.calc === 'best' && (
+            <p className="mt-1 text-xs text-gray-500"><Bi>The best month typed for a person is their target. The target below is used until one is typed.</Bi></p>
+          )}
+        </div>
+      )}
       {counted && goal.counter && (
         <div className="mt-2">
           <select value={goal.counter} onChange={(e) => pick(e.target.value as IncentiveGoal['counter'])} className={`${INPUT} w-full sm:w-auto`}
