@@ -309,4 +309,20 @@ export const ES_PLANNER: Record<string, string> = {
   'Useful work that is easy to skip. Add one to your list as a task; finishing it pays extra.': 'Trabajo útil que es fácil dejar para después. Agrega una a tu lista como tarea; terminarla da XP extra.',
   'Collection': 'Colección',
   'Open your missions': 'Abrir tus misiones',
+
+  // ── Missions G2 (2026-11-29) ──────────────────────────────────────────────
+  'Plan': 'Planear',
+  'Work': 'Trabajo',
+  'Your role': 'Tu rol',
+  'Bounty': 'Recompensa',
+  'Swap': 'Cambiar',
+  'Today’s swap used': 'Ya usaste el cambio de hoy',
+  'Work your role needs today. Add one to your list as a task; finishing it pays extra and counts for your role missions.': 'Trabajo que tu rol necesita hoy. Agrega una a tu lista como tarea; terminarla da XP extra y cuenta para tus misiones de rol.',
+  'Looking…': 'Buscando…',
+  'Suggestions could not be loaded just now.': 'No se pudieron cargar las sugerencias ahora.',
+  'Nothing waiting for your role right now.': 'Nada pendiente para tu rol por ahora.',
+  'More ideas for brokers': 'Más ideas para brokers',
+  'Hide broker ideas': 'Ocultar ideas para brokers',
+  'Every mission for today is done.': 'Todas las misiones de hoy están hechas.',
+  'Trivial tasks count toward missions up to 3 a day. Past that they still earn their own XP.': 'Las tareas triviales cuentan para las misiones hasta 3 al día. Después de eso siguen dando su propio XP.',
 };

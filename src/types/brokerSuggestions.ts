@@ -14,6 +14,7 @@
  */
 
 import type { TaskDifficulty, TaskPriority } from './task';
+import { isRoleSuggestionId } from './dailyPlan';
 
 export interface BrokerSuggestion {
   id: string;
@@ -53,6 +54,16 @@ const BY_ID = new Map(BROKER_SUGGESTIONS.map((s) => [s.id, s]));
 
 export function brokerSuggestion(id: string | null | undefined): BrokerSuggestion | null {
   return id ? BY_ID.get(id) ?? null : null;
+}
+
+/**
+ * Whether a task may carry this `suggestionId`: a broker idea here, or a
+ * planning suggestion's kind (`roleSuggestionId()`, G2 of the game mode
+ * redesign). The task routes ask this, because an id outside both catalogs
+ * would earn the bonus for nothing it names.
+ */
+export function isSuggestionId(id: string | null | undefined): boolean {
+  return !!brokerSuggestion(id) || isRoleSuggestionId(id);
 }
 
 /**

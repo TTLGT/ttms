@@ -116,7 +116,7 @@ export async function saveMyColorLabels(
   return { colorLabels: data.colorLabels, removed: data.removed ?? [] };
 }
 
-export async function saveMyGameOptions(options: { enabled?: boolean; theme?: GameTheme; rules?: GameRules }): Promise<GameState> {
+export async function saveMyGameOptions(options: { enabled?: boolean; theme?: GameTheme; rules?: GameRules; swap?: string }): Promise<GameState> {
   const data = await authedFetch<{ game: GameState }>('/api/me/tasks/game', {
     method: 'PUT',
     body: JSON.stringify(options),
@@ -573,7 +573,7 @@ function usePersonalTasksStore(enabled: boolean) {
     }
   }, [fail]);
 
-  const saveGameOptions = useCallback(async (options: { enabled?: boolean; theme?: GameTheme; rules?: GameRules }) => {
+  const saveGameOptions = useCallback(async (options: { enabled?: boolean; theme?: GameTheme; rules?: GameRules; swap?: string }) => {
     setError('');
     if (options.theme) setGame((g) => (g ? { ...g, theme: options.theme! } : g));
     try {

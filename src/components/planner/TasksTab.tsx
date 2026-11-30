@@ -14,7 +14,7 @@ import TaskPath from '@/components/tasks/TaskPath';
 import TaskFocus from '@/components/tasks/TaskFocus';
 import TaskEditor from '@/components/tasks/TaskEditor';
 import ColorTagBar from '@/components/tasks/ColorTagBar';
-import { GameFeedback } from '@/components/tasks/TaskGame';
+import { GameBar, GameFeedback } from '@/components/tasks/TaskGame';
 import { ROOM_CLASS, roomCss, skinFor } from '@/components/tasks/taskSkins';
 import { THEME_FONT_VARS } from '@/components/tasks/themeFonts';
 import QuickAdd from './QuickAdd';
@@ -61,7 +61,7 @@ const FOCUS_KEY = 'ttms.tasks.focus';
 export default function TasksTab() {
   const {
     tasks, settings, columns, colorLabels, game, notices, error, setError,
-    create, update, reschedule, remove, clearDone, move, rankQueue, saveColumns, saveColorLabels, dismissNotice,
+    create, update, reschedule, remove, clearDone, move, rankQueue, saveColumns, saveColorLabels, saveGameOptions, dismissNotice,
   } = usePersonalTasks();
   const playing = !!game?.enabled;
   const emailsAllowed = useReminderEmails();
@@ -214,8 +214,12 @@ export default function TasksTab() {
     <TaskDirectoryProvider people={people}><UrgentOnlyProvider>
       <div className={room}>
         {skin.themed && <style>{roomCss(skin)}</style>}
-        {/* No game banner here since G1 (2026-11-29): the Planner draws a slim
-            strip above this tab, and the missions, badges and rules are on Missions. */}
+        {/* The game banner stays here (the user asked for it back, 2026-11-29,
+            after G1 swapped it for a slim strip). Missions has everything as
+            well; the banner's fold is the same panel. */}
+        {playing && game && (
+          <GameBar game={game} skin={skin} onAddSuggestion={(input) => { create(input); }} onOptions={saveGameOptions} />
+        )}
 
         {/* One add box above every view. */}
         <div className="mb-4 flex flex-wrap items-start gap-2">

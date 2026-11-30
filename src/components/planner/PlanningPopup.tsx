@@ -25,6 +25,7 @@ import { dayOf, levelFor, levelTitle, type GameState } from '@/types/taskGame';
 import {
   DAILY_PLAN_CHANGED_EVENT, DAILY_PLAN_OPEN_EVENT, PLAN_ITEM_MINUTES, PLAN_NOW_PARAM,
   SUGGESTION_GROUPS, SUGGESTION_GROUP_LABEL, closeDayAt, nextSnoozeMinutes, popupMode, questionsFor,
+  roleSuggestionId,
   type PlanSuggestion, type PopupMode, type SuggestionGroup,
 } from '@/types/dailyPlan';
 
@@ -403,6 +404,8 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
           const made = await createMyTask({
             kind: 'task', title: c.title, date: today, ...slot,
             ...(c.suggestion?.order ? { orders: [c.suggestion.order] } : {}),
+            // Marked with its kind, so it counts for game mode's role missions (G2).
+            ...(c.suggestion ? { suggestionId: roleSuggestionId(c.suggestion.kind) } : {}),
           });
           ids.push(made.task.id);
         }

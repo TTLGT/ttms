@@ -1608,7 +1608,7 @@ role — with role missions from the pop-up's suggestion engine replacing
 G3 collection (about eight cosmetic unlocks per theme, badge art, a shorter
 level curve), G4 monthly chapter route maps, G5 feel (setup on switching on,
 level-up reveal, flying XP, weekly recap, sounds off by default, per
-computer). **G1 is built.**
+computer). **G1 and G2 are built.**
 
 - **The Game mode button is in the Planner's tab bar** (`GameModeSwitch.tsx`),
   and turning it on opens Missions.
@@ -1621,11 +1621,32 @@ computer). **G1 is built.**
   the Planner already holds, and every change goes through
   `saveGameOptions` / `create` as before. The pieces are the old folded
   panel's, exported from `TaskGame.tsx`.
-- **The Tasks tab has no banner any more.** Tasks and Calendar get
-  `GameStrip` (level, XP, streak, missions left, opens Missions); Today gets
-  `TodayMissions` under the scene and no strip, since the scene carries the
-  level. The old My tasks page keeps `GameBar` unchanged.
-- The game tour (`game`, version 2) is on the Missions tab now.
+- **The Tasks tab keeps its banner (`GameBar`).** G1 swapped it for a slim
+  strip and the user asked for it back the same day — do not take it out
+  again. Calendar gets `GameStrip` (level, XP, streak, missions left, opens
+  Missions); Today gets `TodayMissions` under the scene and no strip, since
+  the scene carries the level.
+- The game tour (`game`, version 3) is on the Missions tab now.
+- **Missions are dealt by slot (G2)** — `MissionSlot` on every `MissionDef`:
+  a day gets one `plan`, one `work` and one `role`; a week one `bounty` and
+  two `week`. A finished mission is replaced from its own slot, except the
+  bounty (one a week). `dealSlot()` never deals one the counts already meet,
+  or one action would pay twice. Retire a mission with `retired: true`, never
+  by deleting it: its id may be on a live set. `added` is still counted but
+  no mission asks for it — adding tasks is too easy to farm.
+- **Trivial tasks past `TRIVIAL_MISSION_CAP` (3) a day** still earn their XP
+  and keep the streak, but count toward no mission.
+- **One swap a day**: `swap` on `PUT /api/me/tasks/game` → `swapMission()`.
+  It deals and pays nothing, so the "no route sets XP" rule holds.
+- **Role missions count tasks made from suggestions.** A task from a planning
+  suggestion carries `suggestionId: roleSuggestionId(kind)` (`plan_` + the
+  kind, lowercased) — the pop-up and Missions → Side missions both set it —
+  and `isSuggestionId()` is what the task routes accept. That widened the
+  suggestion bonus (+15) to the pop-up's suggested tasks, on purpose. The id
+  names the kind of work, never the record.
+- Side missions read `GET /api/me/planner/suggestions` once when the tab
+  opens, never on a timer. Brokers and Sales Managers still get the
+  hand-written `BROKER_SUGGESTIONS` under "More ideas for brokers".
 - **Decided for later steps:** the level-curve retune must never move anybody
   down on the day it ships, and **Hard mode keeps level-downs** from
   penalties, "like real life"; Gentle keeps its floor. Chapters are monthly.

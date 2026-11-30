@@ -18,6 +18,8 @@ export async function PUT(req: NextRequest) {
       enabled: typeof body?.enabled === 'boolean' ? body.enabled : undefined,
       theme: isGameTheme(body?.theme) ? body.theme : undefined,
       rules: isGameRules(body?.rules) ? body.rules : undefined,
+      // A mission id to swap for another of its kind (G2). Only an id; the engine decides what comes back.
+      swap: typeof body?.swap === 'string' && /^[a-z0-9_]{1,40}$/.test(body.swap) ? body.swap : undefined,
     });
     return NextResponse.json({ game });
   } catch (e) {

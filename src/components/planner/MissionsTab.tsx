@@ -1,7 +1,12 @@
 'use client';
 
-import { Award, Flame, Lock, Shield, Sparkles, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Award, Flame, Lock, Plus, Shield, Sparkles, X } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
 import { usePersonalTasks } from '@/lib/personalTasks';
+import { getPlanSuggestions } from '@/lib/dailyPlan';
+import { roleSuggestionId, type PlanSuggestion } from '@/types/dailyPlan';
+import { sellsLoads } from '@/types/salesDay';
 import { useDateFormatters } from '@/lib/useDateFormatters';
 import { GameFeedback, GameOptions, RecentXp, Suggestions } from '@/components/tasks/TaskGame';
 import { LevelArt } from '@/components/tasks/LevelArt';
@@ -11,9 +16,9 @@ import { SCENE_THEMES } from '@/components/tasks/gameSceneArt';
 import { THEME_FONT_VARS } from '@/components/tasks/themeFonts';
 import { Bi } from '@/components/spanish/Es';
 import { MissionTile } from './GameStrip';
-import { calendarToday } from '@/types/task';
+import { calendarToday, type PersonalTaskInput } from '@/types/task';
 import {
-  DAY_BADGES, GAME_THEMES, HARD_BADGES, MAX_SHIELDS, UNLOCK_LEVEL,
+  DAY_BADGES, GAME_THEMES, HARD_BADGES, MAX_SHIELDS, SUGGESTION_BONUS_XP, TASK_XP, TRIVIAL_MISSION_CAP, UNLOCK_LEVEL,
   dayOf, hasUnlock, levelFor, levelProgress, levelTitle, nextLevelAfter,
   type GameState, type GameTheme, type MissionSet,
 } from '@/types/taskGame';
@@ -61,14 +66,16 @@ export default function MissionsTab() {
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
           <MissionSection tour="missions-today" heading="Today’s missions" set={game.daily}
-            empty="New missions arrive when you next finish or add a task." />
+            empty="New missions arrive when you next finish or add a task."
+            // One swap a day, for an open daily mission (G2). The engine decides what comes back.
+            onSwap={game.daily && !game.daily.swapped ? (id) => saveGameOptions({ swap: id }) : undefined}
+            swapUsed={!!game.daily?.swapped} />
           <MissionSection tour="missions-week" heading="This week’s missions" set={game.weekly}
             empty="This week’s missions arrive when you next finish or add a task." />
-          <section className="rounded-xl border border-gray-200 bg-white p-4">
-            <h3 className="mb-1 text-base font-semibold text-gray-900"><Bi>Side missions</Bi></h3>
-            <p className="mb-3 text-sm text-gray-500"><Bi>Useful work that is easy to skip. Add one to your list as a task; finishing it pays extra.</Bi></p>
-            <Suggestions onAdd={(input) => { create(input); }} />
-          </section>
+          <SideMissions onAdd={(input) => { create(input); }} />
+          <p className="px-1 text-xs text-gray-500">
+            <Bi>{`Trivial tasks count toward missions up to ${TRIVIAL_MISSION_CAP} a day. Past that they still earn their own XP.`}</Bi>
+          </p>
         </div>
 
         <div className="min-w-0 space-y-5 self-start">
@@ -154,21 +161,110 @@ function MissionsHeader({ game, skin, onTheme }: { game: GameState; skin: TaskSk
   );
 }
 
-function MissionSection({ tour, heading, set, empty }: { tour: string; heading: string; set: MissionSet | null; empty: string }) {
-  const missions = set?.missions ?? [];
+function MissionSection({ tour, heading, set, empty, onSwap, swapUsed = false }: {
+  tour: string; heading: string; set: MissionSet | null; empty: string;
+  onSwap?: (id: string) => void;
+  swapUsed?: boolean;
+}) {
+  // Open ones first: a finished mission stays on show, but its replacement is what to do next.
+  const missions = [...(set?.missions ?? [])].sort((a, b) => Number(a.done) - Number(b.done));
   const done = missions.filter((m) => m.done).length;
   return (
     <section data-tour={tour} className="rounded-xl border border-gray-200 bg-white p-4">
-      <h3 className="mb-3 text-base font-semibold text-gray-900">
+      <h3 className="mb-3 flex flex-wrap items-baseline gap-x-2 text-base font-semibold text-gray-900">
         <Bi>{heading}</Bi>
-        {missions.length > 0 && <span className="ml-2 text-sm font-normal text-gray-500">{done} of {missions.length} done</span>}
+        {missions.length > 0 && <span className="text-sm font-normal text-gray-500">{done} of {missions.length} done</span>}
+        {swapUsed && <span className="ml-auto text-xs font-normal text-gray-400"><span data-es>Today’s swap used</span></span>}
       </h3>
       {missions.length === 0 ? (
         <p className="text-sm text-gray-500"><Bi>{empty}</Bi></p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-3">
-          {missions.map((m) => <MissionTile key={m.id} m={m} large />)}
+          {missions.map((m) => <MissionTile key={m.id} m={m} large onSwap={onSwap} />)}
         </ul>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Side missions (G2): what the planning pop-up would suggest for the
+ * person's role right now — their loads, their clients, their queues — from
+ * the same route (GET /api/me/planner/suggestions, which checks every load
+ * and every queue's permission). Added as a task marked with its kind, so
+ * it earns the suggestion bonus and counts for "suggested for your role".
+ *
+ * Asked for once when the tab opens, never on a timer. Brokers and Sales
+ * Managers also keep the hand-written broker ideas underneath.
+ */
+function SideMissions({ onAdd }: { onAdd: (input: PersonalTaskInput) => void }) {
+  const { profile } = useAuth();
+  const { tasks } = usePersonalTasks();
+  const [found, setFound] = useState<PlanSuggestion[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [added, setAdded] = useState<string[]>([]);
+  const [ideas, setIdeas] = useState(false);
+  const seller = sellsLoads(profile);
+
+  useEffect(() => {
+    let live = true;
+    getPlanSuggestions()
+      .then((s) => { if (live) setFound(s); })
+      .catch(() => { if (live) { setFound([]); setFailed(true); } });
+    return () => { live = false; };
+  }, []);
+
+  // A load already on one of their open tasks is on their list already — the pop-up's rule.
+  const onList = new Set((tasks ?? []).filter((t) => t.status !== 'done').flatMap((t) => t.orders.map((o) => o.id)));
+  const list = (found ?? [])
+    .filter((s) => !s.order || !onList.has(s.order.id))
+    .sort((a, b) => a.rank - b.rank)
+    .slice(0, 6);
+  const worth = TASK_XP.medium + SUGGESTION_BONUS_XP;
+
+  const add = (s: PlanSuggestion) => {
+    onAdd({
+      kind: 'task', title: s.title, date: calendarToday(),
+      suggestionId: roleSuggestionId(s.kind),
+      ...(s.order ? { orders: [s.order] } : {}),
+    });
+    setAdded((a) => [...a, s.id]);
+  };
+
+  return (
+    <section data-tour="missions-side" className="rounded-xl border border-gray-200 bg-white p-4">
+      <h3 className="mb-1 text-base font-semibold text-gray-900"><Bi>Side missions</Bi></h3>
+      <p className="mb-3 text-sm text-gray-500"><Bi>Work your role needs today. Add one to your list as a task; finishing it pays extra and counts for your role missions.</Bi></p>
+      {found === null ? (
+        <p className="text-sm text-gray-400"><span data-es>Looking…</span></p>
+      ) : list.length === 0 ? (
+        <p className="rounded-lg bg-gray-50 px-3 py-3 text-sm text-gray-500">
+          <Bi>{failed ? 'Suggestions could not be loaded just now.' : 'Nothing waiting for your role right now.'}</Bi>
+        </p>
+      ) : (
+        <ul className="space-y-1.5">
+          {list.map((s) => (
+            <li key={s.id} className="flex items-start gap-2 rounded-lg border border-gray-100 px-3 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-gray-900">{s.title}</p>
+                <p className="text-xs text-gray-500">{s.why} · <span className="font-semibold text-amber-700">+{worth} XP</span></p>
+              </div>
+              <button type="button" onClick={() => add(s)} disabled={added.includes(s.id)}
+                className="inline-flex flex-shrink-0 items-center gap-1 rounded-md bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:bg-gray-200 disabled:text-gray-500">
+                {added.includes(s.id) ? <span data-es>Added</span> : <><Plus size={12} /> <span data-es>Add</span></>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {seller && (
+        <div className="mt-3 border-t border-gray-100 pt-3">
+          <button type="button" onClick={() => setIdeas((v) => !v)} aria-expanded={ideas}
+            className="text-sm font-medium text-brand-700 hover:underline">
+            <span data-es>{ideas ? 'Hide broker ideas' : 'More ideas for brokers'}</span>
+          </button>
+          {ideas && <div className="mt-3"><Suggestions onAdd={onAdd} /></div>}
+        </div>
       )}
     </section>
   );

@@ -174,8 +174,8 @@ function PlannerBody({ canSwitch }: { canSwitch: boolean }) {
           )}
         </div>
 
-        {/* Today's scene and Missions' header already carry the level; the other two get the slim strip. */}
-        {playing && game && (tab === 'tasks' || tab === 'calendar') && (
+        {/* Today's scene, Tasks' banner and Missions' header already carry the level; Calendar gets the slim strip. */}
+        {playing && game && tab === 'calendar' && (
           <GameStrip game={game} onOpen={() => choose('missions')} />
         )}
 

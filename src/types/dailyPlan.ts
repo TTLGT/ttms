@@ -244,6 +244,26 @@ export const SUGGESTION_RANK: Record<SuggestionKind, number> = {
   quiet: 6,
 };
 
+/**
+ * The `suggestionId` a task made from one of these carries (G2 of the game
+ * mode redesign, 2026-11-29): `plan_` and the kind, lowercased to fit the
+ * id pattern tasks accept. It is what makes a suggested task count for game
+ * mode's "suggested for your role" missions and earn the suggestion bonus,
+ * the same as a broker idea does. The kind only — never the record — so the
+ * id says what sort of work it was and nothing about whose.
+ */
+export function roleSuggestionId(kind: SuggestionKind): string {
+  return `plan_${kind.toLowerCase()}`;
+}
+
+const ROLE_SUGGESTION_IDS: ReadonlySet<string> = new Set(
+  (Object.keys(SUGGESTION_RANK) as SuggestionKind[]).map(roleSuggestionId),
+);
+
+export function isRoleSuggestionId(id: string | null | undefined): boolean {
+  return !!id && ROLE_SUGGESTION_IDS.has(id);
+}
+
 /** Which group each kind is drawn under. */
 export const SUGGESTION_GROUP_OF: Record<SuggestionKind, SuggestionGroup> = {
   sa: 'loads', pickup: 'loads', delivery: 'loads', pod: 'loads', quote: 'loads',

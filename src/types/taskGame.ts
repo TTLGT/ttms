@@ -453,7 +453,44 @@ export interface PendingRulesChange {
 
 /* --------------------------------------------------------------- missions */
 
-export type MissionCounter = 'done' | 'high' | 'onTime' | 'added' | 'suggested' | 'activeDays';
+/**
+ * What a mission counts. Stored keys in live game state: add, never rename.
+ *  - 'high' counts hard tasks (it once counted high-priority ones).
+ *  - 'added' is still counted but no mission asks for it any more (G2): adding
+ *    tasks is the easiest thing in the world to do for points.
+ *  - 'planned' / 'closed': the day planned / closed in the pop-up, once a day.
+ *  - 'routine': days both planned and closed (the weekly bounty's).
+ *  - 'trivial': Trivial tasks finished today, for the cap below.
+ */
+export type MissionCounter =
+  | 'done' | 'high' | 'onTime' | 'added' | 'suggested' | 'activeDays'
+  | 'planned' | 'closed' | 'routine' | 'trivial';
+
+/**
+ * Where a mission is dealt (G2 of the game mode redesign, 2026-11-29). A day
+ * gets one of each of `plan`, `work` and `role` — planning the day, doing
+ * the work, and the work the person's role suggests — so every day asks for
+ * one of each kind of thing rather than three ways of saying "finish tasks".
+ * A week gets one `bounty`, the big one, and two `week` missions.
+ */
+export type MissionSlot = 'plan' | 'work' | 'role' | 'week' | 'bounty';
+
+export const DAILY_SLOTS: MissionSlot[] = ['plan', 'work', 'role'];
+export const WEEKLY_SLOTS: MissionSlot[] = ['bounty', 'week', 'week'];
+
+/** Slots dealt in the order written rather than at random: plan before close, one suggested task before two. */
+const ORDERED_SLOTS: ReadonlySet<MissionSlot> = new Set(['plan', 'role']);
+
+export const MISSION_SLOT_LABEL: Record<MissionSlot, string> = {
+  plan: 'Plan', work: 'Work', role: 'Your role', week: 'This week', bounty: 'Bounty',
+};
+
+/**
+ * Trivial tasks finished in a day that still count toward missions. Past
+ * this they still earn their own XP; they just stop finishing missions, so
+ * ten two-second tasks cannot stand in for a day's work.
+ */
+export const TRIVIAL_MISSION_CAP = 3;
 
 export interface MissionDef {
   id: string;
@@ -462,33 +499,41 @@ export interface MissionDef {
   target: number;
   counter: MissionCounter;
   xp: number;
+  slot: MissionSlot;
+  /** Still read on sets dealt before it was retired; never dealt again. */
+  retired?: true;
 }
 
+// Ids are stored on live mission sets: rewording is free, renaming an id is not.
 export const DAILY_MISSIONS: MissionDef[] = [
-  { id: 'd_done1',   title: 'First of the day', desc: 'Finish 1 task today',                      target: 1,  counter: 'done',      xp: 50 },
-  { id: 'd_done3',   title: 'Momentum',         desc: 'Finish 3 tasks today',                     target: 3,  counter: 'done',      xp: 100 },
-  { id: 'd_done5',   title: 'On a roll',        desc: 'Finish 5 tasks today',                     target: 5,  counter: 'done',      xp: 200 },
-  { id: 'd_done10',  title: 'Clean desk',       desc: 'Finish 10 tasks today',                    target: 10, counter: 'done',      xp: 350 },
-  { id: 'd_high1',   title: 'Big fish',         desc: 'Finish a hard task',                       target: 1,  counter: 'high',      xp: 120 },
-  { id: 'd_high2',   title: 'Heavy lifting',    desc: 'Finish 2 hard tasks',                      target: 2,  counter: 'high',      xp: 220 },
-  { id: 'd_ontime2', title: 'Right on time',    desc: 'Finish 2 tasks on or before their due date', target: 2, counter: 'onTime',   xp: 120 },
-  { id: 'd_added2',  title: 'Planner',          desc: 'Add 2 new tasks',                          target: 2,  counter: 'added',     xp: 60 },
-  { id: 'd_sugg1',   title: 'Hustle',           desc: 'Finish a suggested broker task',           target: 1,  counter: 'suggested', xp: 100 },
-  { id: 'd_sugg3',   title: 'Prospector',       desc: 'Finish 3 suggested broker tasks',          target: 3,  counter: 'suggested', xp: 250 },
+  { id: 'd_plan',    slot: 'plan', title: 'Plan your day',    desc: 'Plan today in the planning pop-up',          target: 1,  counter: 'planned',   xp: 40 },
+  { id: 'd_close',   slot: 'plan', title: 'Close your day',   desc: 'Close the day in the pop-up before you go',  target: 1,  counter: 'closed',    xp: 60 },
+  { id: 'd_done1',   slot: 'work', title: 'First of the day', desc: 'Finish 1 task today',                        target: 1,  counter: 'done',      xp: 50 },
+  { id: 'd_done3',   slot: 'work', title: 'Momentum',         desc: 'Finish 3 tasks today',                       target: 3,  counter: 'done',      xp: 100 },
+  { id: 'd_done5',   slot: 'work', title: 'On a roll',        desc: 'Finish 5 tasks today',                       target: 5,  counter: 'done',      xp: 200 },
+  { id: 'd_done10',  slot: 'work', title: 'Clean desk',       desc: 'Finish 10 tasks today',                      target: 10, counter: 'done',      xp: 350 },
+  { id: 'd_high1',   slot: 'work', title: 'Big fish',         desc: 'Finish a hard task',                         target: 1,  counter: 'high',      xp: 120 },
+  { id: 'd_high2',   slot: 'work', title: 'Heavy lifting',    desc: 'Finish 2 hard tasks',                        target: 2,  counter: 'high',      xp: 220 },
+  { id: 'd_ontime2', slot: 'work', title: 'Right on time',    desc: 'Finish 2 tasks on or before their due date', target: 2,  counter: 'onTime',    xp: 120 },
+  { id: 'd_sugg1',   slot: 'role', title: 'Hustle',           desc: 'Finish a task suggested for your role',      target: 1,  counter: 'suggested', xp: 100 },
+  { id: 'd_sugg2',   slot: 'role', title: 'Groundwork',       desc: 'Finish 2 tasks suggested for your role',     target: 2,  counter: 'suggested', xp: 180 },
+  { id: 'd_sugg3',   slot: 'role', title: 'Prospector',       desc: 'Finish 3 tasks suggested for your role',     target: 3,  counter: 'suggested', xp: 250 },
+  { id: 'd_added2',  slot: 'work', title: 'Planner',          desc: 'Add 2 new tasks',                            target: 2,  counter: 'added',     xp: 60, retired: true },
 ];
 
 export const WEEKLY_MISSIONS: MissionDef[] = [
-  { id: 'w_done10',   title: 'Busy week',       desc: 'Finish 10 tasks this week',                   target: 10, counter: 'done',       xp: 300 },
-  { id: 'w_done25',   title: 'Workhorse',       desc: 'Finish 25 tasks this week',                   target: 25, counter: 'done',       xp: 600 },
-  { id: 'w_done50',   title: 'Unstoppable',     desc: 'Finish 50 tasks this week',                   target: 50, counter: 'done',       xp: 1000 },
-  { id: 'w_high3',    title: 'Closer',          desc: 'Finish 3 hard tasks this week',               target: 3,  counter: 'high',       xp: 400 },
-  { id: 'w_high6',    title: 'Heavy hauler',    desc: 'Finish 6 hard tasks this week',               target: 6,  counter: 'high',       xp: 700 },
-  { id: 'w_ontime5',  title: 'Punctual',        desc: 'Finish 5 tasks on or before their due date',  target: 5,  counter: 'onTime',     xp: 350 },
-  { id: 'w_ontime10', title: 'Like clockwork',  desc: 'Finish 10 tasks on or before their due date', target: 10, counter: 'onTime',     xp: 600 },
-  { id: 'w_added5',   title: 'Pipeline',        desc: 'Add 5 new tasks this week',                   target: 5,  counter: 'added',      xp: 200 },
-  { id: 'w_sugg5',    title: 'Rainmaker',       desc: 'Finish 5 suggested broker tasks this week',   target: 5,  counter: 'suggested',  xp: 450 },
-  { id: 'w_active3',  title: 'Steady',          desc: 'Finish a task on 3 working days this week',   target: 3,  counter: 'activeDays', xp: 300 },
-  { id: 'w_active5',  title: 'Perfect week',    desc: 'Finish a task on all 5 weekdays',             target: 5,  counter: 'activeDays', xp: 750 },
+  { id: 'w_routine4', slot: 'bounty', title: 'Clockwork',      desc: 'Plan and close 4 days this week',             target: 4,  counter: 'routine',    xp: 800 },
+  { id: 'w_active5',  slot: 'bounty', title: 'Perfect week',   desc: 'Finish a task on all 5 weekdays',             target: 5,  counter: 'activeDays', xp: 750 },
+  { id: 'w_high6',    slot: 'bounty', title: 'Heavy hauler',   desc: 'Finish 6 hard tasks this week',               target: 6,  counter: 'high',       xp: 700 },
+  { id: 'w_ontime10', slot: 'bounty', title: 'Like clockwork', desc: 'Finish 10 tasks on or before their due date', target: 10, counter: 'onTime',     xp: 600 },
+  { id: 'w_done10',   slot: 'week',   title: 'Busy week',      desc: 'Finish 10 tasks this week',                   target: 10, counter: 'done',       xp: 300 },
+  { id: 'w_done25',   slot: 'week',   title: 'Workhorse',      desc: 'Finish 25 tasks this week',                   target: 25, counter: 'done',       xp: 600 },
+  { id: 'w_done50',   slot: 'week',   title: 'Unstoppable',    desc: 'Finish 50 tasks this week',                   target: 50, counter: 'done',       xp: 1000 },
+  { id: 'w_high3',    slot: 'week',   title: 'Closer',         desc: 'Finish 3 hard tasks this week',               target: 3,  counter: 'high',       xp: 400 },
+  { id: 'w_ontime5',  slot: 'week',   title: 'Punctual',       desc: 'Finish 5 tasks on or before their due date',  target: 5,  counter: 'onTime',     xp: 350 },
+  { id: 'w_sugg5',    slot: 'week',   title: 'Rainmaker',      desc: 'Finish 5 tasks suggested for your role',      target: 5,  counter: 'suggested',  xp: 450 },
+  { id: 'w_active3',  slot: 'week',   title: 'Steady',         desc: 'Finish a task on 3 working days this week',   target: 3,  counter: 'activeDays', xp: 300 },
+  { id: 'w_added5',   slot: 'week',   title: 'Pipeline',       desc: 'Add 5 new tasks this week',                   target: 5,  counter: 'added',      xp: 200, retired: true },
 ];
 
 const MISSION_BY_ID = new Map([...DAILY_MISSIONS, ...WEEKLY_MISSIONS].map((m) => [m.id, m]));
@@ -513,11 +558,19 @@ export interface MissionSet {
   counts: Record<MissionCounter, number>;
   /** Weekly only: the working days a task was finished on. */
   activeDates: string[];
+  /** Daily only: today's one swap has been used (G2). */
+  swapped: boolean;
 }
 
 const ZERO_COUNTS: Record<MissionCounter, number> = {
   done: 0, high: 0, onTime: 0, added: 0, suggested: 0, activeDays: 0,
+  planned: 0, closed: 0, routine: 0, trivial: 0,
 };
+
+/** A fresh set for a day or a week. */
+function emptySet(key: string): MissionSet {
+  return { key, missions: [], used: [], counts: { ...ZERO_COUNTS }, activeDates: [], swapped: false };
+}
 
 /* ----------------------------------------------------------------- state */
 
@@ -620,6 +673,7 @@ function cleanSet(raw: unknown): MissionSet | null {
     activeDates: Array.isArray(r.activeDates)
       ? (r.activeDates as unknown[]).filter((v): v is string => typeof v === 'string')
       : [],
+    swapped: r.swapped === true,
   };
 }
 
@@ -776,11 +830,17 @@ export class GameTurn {
     const day = this.ensureDay();
     const worth = PLAN_XP[kind];
     if (worth <= day.planXp) return;
-    if (day.planXp === 0) this.state.daysPlanned++;
+    const first = day.planXp === 0;
+    if (first) this.state.daysPlanned++;
     const owed = worth - day.planXp;
     day.planXp = worth;
     this.award(owed, kind === 'one' ? 'Planned one thing' : kind === 'full' ? 'Planned the whole day' : 'Planned the day');
     this.checkDayBadges();
+    if (first) {
+      this.ensureSets();
+      this.bump('planned');
+      this.settleAll();
+    }
   }
 
   /** The day was closed in the pop-up. Once a day. */
@@ -792,6 +852,11 @@ export class GameTurn {
     this.state.daysClosed++;
     this.award(CLOSE_DAY_XP, 'Closed the day');
     this.checkDayBadges();
+    this.ensureSets();
+    this.bump('closed');
+    // A day planned and closed is the weekly bounty's "routine" day.
+    if (day.planXp > 0) this.bump('routine');
+    this.settleAll();
   }
 
   /**
@@ -819,52 +884,85 @@ export class GameTurn {
     }
   }
 
-  private deal(pool: MissionDef[], set: MissionSet, n: number) {
-    const open = pool.filter((m) => !set.used.includes(m.id));
-    for (let i = 0; i < n && open.length > 0; i++) {
-      const m = open.splice(Math.floor(Math.random() * open.length), 1)[0];
-      set.used.push(m.id);
-      set.missions.push({ id: m.id, progress: Math.min(m.target, set.counts[m.counter]), done: false });
-    }
+  /**
+   * One mission into `set` from `slot`, or nothing when the slot has none
+   * left. Never one already dealt this period, never a retired one, and
+   * never one the counts have already finished — that would pay out the
+   * moment it was dealt, so one action would be paid twice.
+   */
+  private dealSlot(pool: MissionDef[], set: MissionSet, slot: MissionSlot): boolean {
+    const open = pool.filter((m) => m.slot === slot && !m.retired && !set.used.includes(m.id) && set.counts[m.counter] < m.target);
+    if (open.length === 0) return false;
+    const m = ORDERED_SLOTS.has(slot) ? open[0] : open[Math.floor(Math.random() * open.length)];
+    set.used.push(m.id);
+    set.missions.push({ id: m.id, progress: Math.min(m.target, set.counts[m.counter]), done: false });
+    return true;
   }
 
   /** A new day's and a new week's missions, when the stored ones are for an earlier one. */
   private ensureSets() {
     const s = this.state;
     if (s.daily?.key !== this.today) {
-      s.daily = { key: this.today, missions: [], used: [], counts: { ...ZERO_COUNTS }, activeDates: [] };
-      this.deal(DAILY_MISSIONS, s.daily, 3);
+      s.daily = emptySet(this.today);
+      for (const slot of DAILY_SLOTS) this.dealSlot(DAILY_MISSIONS, s.daily, slot);
     }
     const week = weekStartOf(this.today);
     if (s.weekly?.key !== week) {
-      s.weekly = { key: week, missions: [], used: [], counts: { ...ZERO_COUNTS }, activeDates: [] };
-      this.deal(WEEKLY_MISSIONS, s.weekly, 3);
+      s.weekly = emptySet(week);
+      for (const slot of WEEKLY_SLOTS) this.dealSlot(WEEKLY_MISSIONS, s.weekly, slot);
     }
   }
 
   /**
    * Bring the counts up to date and pay out anything they finished. A paid
-   * mission is replaced from the same pool, DankQuest-style, so there is
-   * always something left to go for until the pool runs dry.
+   * mission is replaced from its own slot, so there is always a next one of
+   * that kind until the slot runs dry — except the bounty: one a week, which
+   * is what makes it the big one.
    */
   private settle(set: MissionSet, pool: MissionDef[], weekly: boolean) {
     for (let pass = 0; pass < pool.length; pass++) {
-      let paid = 0;
+      const paid: MissionSlot[] = [];
       for (const m of set.missions) {
         const def = missionDef(m.id);
         if (!def || m.done) continue;
         m.progress = Math.min(def.target, set.counts[def.counter]);
         if (m.progress >= def.target) {
           m.done = true;
-          paid++;
+          paid.push(def.slot);
           this.state.missionsDone++;
           this.events.push({ kind: 'mission', title: def.title, weekly, xp: def.xp });
           this.award(def.xp, `${weekly ? 'Weekly' : 'Daily'} mission: ${def.title}`, false);
         }
       }
-      if (paid === 0) return;
-      this.deal(pool, set, paid);
+      if (paid.length === 0) return;
+      for (const slot of paid) if (slot !== 'bounty') this.dealSlot(pool, set, slot);
     }
+  }
+
+  /**
+   * Today's one swap: an open daily mission put back for the next one of the
+   * same kind. Refused (false) once the day's swap is used, for a finished
+   * mission, or when its slot has nothing else to offer — the mission then
+   * stays, rather than leaving the day a mission short.
+   */
+  swapMission(id: string): boolean {
+    const s = this.state;
+    if (!s.enabled) return false;
+    this.ensureSets();
+    const day = s.daily!;
+    const at = day.missions.findIndex((m) => m.id === id && !m.done);
+    const def = missionDef(id);
+    if (day.swapped || at < 0 || !def) return false;
+    const [out] = day.missions.splice(at, 1);
+    if (!this.dealSlot(DAILY_MISSIONS, day, def.slot)) {
+      day.missions.splice(at, 0, out);
+      return false;
+    }
+    // The new one goes where the old one was, so the cards do not jump about.
+    const added = day.missions.pop()!;
+    day.missions.splice(at, 0, added);
+    day.swapped = true;
+    return true;
   }
 
   private bump(counter: MissionCounter, by = 1) {
@@ -994,12 +1092,21 @@ export class GameTurn {
 
     if (firstTime) {
       s.tasksDone++;
-      this.bump('done');
-      // The counter is still called 'high': it is a stored key in live game
-      // state, from when it counted high-priority tasks. It now counts hard ones.
-      if (isHardTask(task.difficulty)) this.bump('high');
-      if (deadlineDay(task) && daysLate <= 0) this.bump('onTime');
-      if (task.suggestionId) this.bump('suggested');
+      // Past TRIVIAL_MISSION_CAP Trivial tasks a day still pay their own XP
+      // and keep the streak, but stop counting toward missions.
+      let counts = true;
+      if (task.difficulty === 'trivial') {
+        s.daily!.counts.trivial++;
+        counts = s.daily!.counts.trivial <= TRIVIAL_MISSION_CAP;
+      }
+      if (counts) {
+        this.bump('done');
+        // The counter is still called 'high': it is a stored key in live game
+        // state, from when it counted high-priority tasks. It now counts hard ones.
+        if (isHardTask(task.difficulty)) this.bump('high');
+        if (deadlineDay(task) && daysLate <= 0) this.bump('onTime');
+        if (task.suggestionId) this.bump('suggested');
+      }
       const week = this.state.weekly!;
       if (isWorkingDay(this.today, this.offDays) && !week.activeDates.includes(this.today)) {
         week.activeDates.push(this.today);

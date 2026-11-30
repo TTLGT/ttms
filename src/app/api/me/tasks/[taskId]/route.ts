@@ -4,7 +4,7 @@ import {
   QUEUE_BATCH_ITEMS, blocksQuery, nextCopyData, resolveWorkLink, syncReminderQueue, taskItems, taskOwnerDoc, toTask,
 } from '@/lib/personalTasksServer';
 import { gameClock, gameFrom, offDaysFor } from '@/lib/taskGameServer';
-import { brokerSuggestion } from '@/types/brokerSuggestions';
+import { isSuggestionId } from '@/types/brokerSuggestions';
 import { GameTurn, addDays, daysBetween, type GameEvent, type GameState } from '@/types/taskGame';
 import {
   blockStillAhead, cleanTaskInput, nextOccurrence, onPattern, outcomeOf, repeatEnd, repeatFields,
@@ -51,7 +51,7 @@ export async function PATCH(
       return NextResponse.json({ error: 'Give it a title.' }, { status: 400 });
     }
     // An id not in the catalog would earn the bonus for nothing it names.
-    if (input.suggestionId && !brokerSuggestion(input.suggestionId)) delete input.suggestionId;
+    if (input.suggestionId && !isSuggestionId(input.suggestionId)) delete input.suggestionId;
     const { today, now } = gameClock();
 
     let result: {

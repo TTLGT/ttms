@@ -142,7 +142,7 @@ export class GameOptionRefused extends Error {}
 export async function setGameOptions(
   uid: string,
   email: string | undefined,
-  options: { enabled?: boolean; theme?: GameState['theme']; rules?: GameRules },
+  options: { enabled?: boolean; theme?: GameState['theme']; rules?: GameRules; swap?: string },
 ): Promise<GameState> {
   const { today, now } = gameClock();
   const owner = taskOwnerDoc(uid);
@@ -180,6 +180,16 @@ export async function setGameOptions(
         }
         state.pendingChange = { to: options.rules, from: next };
       }
+    }
+
+    // Today's one mission swap (G2). It deals a mission and nothing else: no
+    // XP moves, so it does not open a way to set XP from a request.
+    if (options.swap) {
+      const turn = new GameTurn(state, today, now, offDays);
+      if (!turn.swapMission(options.swap)) {
+        throw new GameOptionRefused('That mission can’t be swapped. You get one swap a day, for a mission not done yet, and only when there is another of its kind.');
+      }
+      Object.assign(state, turn.finish().state);
     }
 
     tx.set(owner, { game: state }, { merge: true });

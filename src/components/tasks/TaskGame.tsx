@@ -28,6 +28,7 @@ import {
   STEP_XP,
   SUGGESTION_BONUS_XP,
   TASK_XP,
+  TRIVIAL_MISSION_CAP,
   levelFor,
   levelProgress,
   levelTitle,
@@ -391,6 +392,8 @@ export function GameOptions({
           <li>First task or step of each day: +50 XP and your streak grows. Only Monday to Friday count.</li>
           <li>Planning your day in the planning pop-up, once a day: just one thing +{PLAN_XP.one}, your 3 +{PLAN_XP.planned}, the whole day +{PLAN_XP.full}. Closing the day: +{CLOSE_DAY_XP}.</li>
           <li>If you have daily targets: +{TAP_XP} XP for each call, email or referral you tap, up to {TAP_XP_CAP} XP a day, and +{ALL_TARGETS_XP} XP the first time in a day every target is met.</li>
+          <li>Missions: every day one for planning your day, one for your work and one for your role, and every week a bounty and two more. One swap a day, on the Planner&rsquo;s Missions tab. Trivial tasks count toward missions up to {TRIVIAL_MISSION_CAP} a day.</li>
+          <li>A task added from a suggestion — the planning pop-up&rsquo;s or a side mission — pays +{SUGGESTION_BONUS_XP} XP on top and counts for your role missions.</li>
           <li>Badges for days planned, days closed and days with every target met, under either set of rules.</li>
           <li>Your streak is frozen on weekends, Guatemalan holidays and days you have asked for time off (waiting or approved).</li>
           <li>Reopening a finished task takes back what it earned{game.rules === 'gentle' ? ', but never below the start of your level' : ''}.</li>

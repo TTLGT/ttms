@@ -12,7 +12,7 @@ import {
   toTask,
 } from '@/lib/personalTasksServer';
 import { gameClock, gameFrom, liveStreakFor, runDailyCheck, writeGame } from '@/lib/taskGameServer';
-import { brokerSuggestion } from '@/types/brokerSuggestions';
+import { isSuggestionId } from '@/types/brokerSuggestions';
 import { readTodayPicks } from '@/types/planner';
 import { organizerFrom, syncInvitesQuietly } from '@/lib/taskInvitesServer';
 import { GameTurn, type GameEvent, type GameState } from '@/types/taskGame';
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
       // Nothing repeats for ever; a month when none was given. See REPEAT_ADVICE.
       repeatUntil: repeatEnd(repeat, input.date ?? null, input.repeatUntil, null),
     };
-    const suggestionId = kind === 'task' && brokerSuggestion(input.suggestionId) ? input.suggestionId! : null;
+    const suggestionId = kind === 'task' && isSuggestionId(input.suggestionId) ? input.suggestionId! : null;
     // A work block names one of the caller's own tasks, checked here; a link
     // to anything else is refused rather than quietly dropped, because the
     // person picked a task and would otherwise get a block for nothing.

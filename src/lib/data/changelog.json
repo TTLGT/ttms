@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "d7df1e4a7469a7aac1d593c426afa2f34fa8976f",
+      "date": "2026-11-29T22:20:51-06:00",
+      "author": "erwindank",
+      "subject": "Give game mode its own home on the Planner, the first step of the game mode redesign. With game mode on, a fourth tab, Missions, holds everything that used to be folded under a button on the Tasks tab: level, XP, streak, shields and today's XP over the theme's artwork, today's and this week's missions with progress bars, side missions, a collection of every badge (greyed until earned, with how far along you are) and the theme's unlock, recent XP, and the Gentle or Hard rules and theme. Turning game mode on opens it, and its tour now runs there. Today shows today's missions under the scene. Tasks and Calendar show one slim strip with level, XP, streak and missions left that opens Missions, and the big banner is gone from the Tasks tab. The tab is called Missions in every theme. No game rules or data changed, and the old My tasks page is unchanged",
+      "body": ""
+    },
+    {
       "hash": "bcb0339de6be7bcb6458432892b263f7a6c305a8",
       "date": "2026-11-29T21:36:01-06:00",
       "author": "erwindank",
