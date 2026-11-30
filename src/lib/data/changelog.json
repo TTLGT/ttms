@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "8c5d4e9f0ea1c7ac51e949d2a244fbe437a92296",
+      "date": "2026-11-30T09:13:59-06:00",
+      "author": "erwindank",
+      "subject": "Make the Missions tab easier to read. Mission descriptions, counts, XP amounts, side missions, Recent XP, the rules, How XP works, the collection and the week in review are now normal-sized text instead of 10 and 11 pixel print, and their grey text is a step darker. The grey text in game mode's light room is darker too, so notes and counts no longer fade into the tinted page, with a smaller lift in dark and dim. The header and chapter map use brighter white text, and the chapter's stop names are larger",
+      "body": ""
+    },
+    {
       "hash": "5c4104b11d15f3b803d2d67f4a79f9da09866237",
       "date": "2026-11-30T09:08:32-06:00",
       "author": "erwindank",

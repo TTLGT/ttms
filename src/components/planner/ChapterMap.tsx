@@ -70,12 +70,12 @@ export default function ChapterMap({ game, skin }: { game: GameState; skin: Task
       style={{ backgroundColor: skin.ground }}>
       <div className="flex flex-wrap items-end gap-x-4 gap-y-1 px-5 pt-4">
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[rgba(255,255,255,0.75)]">
+          <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-[rgba(255,255,255,0.55)]">
             <span data-es>Chapter</span> · {monthLabel(ch.month)}
           </p>
           <h3 className={`text-xl font-bold ${skin.font}`}>{chapterTitle(game.theme, ch.month)}</h3>
         </div>
-        <p className="text-sm text-[rgba(255,255,255,0.85)]">
+        <p className="text-xs text-[rgba(255,255,255,0.7)]">
           {ch.done
             ? `Finished · +${CHAPTER_BONUS_XP} XP earned`
             : `${fmt(ch.xp)} of ${fmt(CHAPTER_XP_GOAL)} XP · ${reached} of ${CHAPTER_STOPS} stops · ${left} ${left === 1 ? 'day' : 'days'} left`}
@@ -97,10 +97,10 @@ export default function ChapterMap({ game, skin }: { game: GameState; skin: Task
             <g key={i}>
               <circle cx={p.x} cy={p.y} r={last ? 11 : 8} fill={hit ? skin.accent : '#1f2937'}
                 stroke={hit ? '#ffffff' : 'rgba(255,255,255,0.45)'} strokeWidth="2" />
-              {last && <text x={p.x} y={p.y + 4} textAnchor="middle" fontSize="13" fontWeight="700" fill={hit ? '#111827' : '#e5e7eb'}>★</text>}
+              {last && <text x={p.x} y={p.y + 4} textAnchor="middle" fontSize="11" fontWeight="700" fill={hit ? '#111827' : '#e5e7eb'}>★</text>}
               {i > 0 && (
-                <text x={p.x} y={above ? p.y - 18 : p.y + 30} textAnchor="middle" fontSize="16"
-                  fill={hit ? '#ffffff' : 'rgba(255,255,255,0.78)'} fontWeight={hit ? 600 : 400}>
+                <text x={p.x} y={above ? p.y - 16 : p.y + 26} textAnchor="middle" fontSize="12"
+                  fill={hit ? '#ffffff' : 'rgba(255,255,255,0.6)'} fontWeight={hit ? 600 : 400}>
                   {stops[i - 1]}
                 </text>
               )}
@@ -117,7 +117,7 @@ export default function ChapterMap({ game, skin }: { game: GameState; skin: Task
         )}
       </svg>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 pb-4 text-sm text-[rgba(255,255,255,0.85)]">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 pb-4 text-xs text-[rgba(255,255,255,0.7)]">
         <span className="inline-flex items-center gap-1.5">
           <Flag size={13} style={{ color: skin.accent }} />
           <Bi>XP you earn this month moves you along. Reaching the last stop pays a bonus.</Bi>

@@ -57,6 +57,12 @@ import { Bi } from '@/components/spanish/Es';
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 
+// A section inside a folded panel (the Tasks tab's banner) gets a small label;
+// the same section as a card of its own on the Missions tab gets the heading
+// every other card there has, or it reads as out of place beside them.
+const SMALL_HEADING = 'mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500';
+const CARD_HEADING = 'mb-3 text-base font-semibold text-gray-900';
+
 export function GameBar({
   game,
   skin = PLAIN_SKIN,
@@ -199,7 +205,7 @@ export function MissionList({ heading, set }: { heading: string; set: MissionSet
   const missions = set?.missions ?? [];
   return (
     <section>
-      <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-600">{heading}</h3>
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{heading}</h3>
       {missions.length === 0 ? (
         <p className="text-sm text-gray-600"><Bi>New missions arrive when you next finish or add a task.</Bi></p>
       ) : (
@@ -250,7 +256,7 @@ export function Suggestions({ onAdd }: { onAdd: (input: PersonalTaskInput) => vo
 
   return (
     <section>
-      <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-600">
+      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
         {all ? 'Broker task ideas' : 'Suggested for today'}
       </h3>
       <p className="mb-2 text-sm text-gray-600">
@@ -283,11 +289,12 @@ export function Suggestions({ onAdd }: { onAdd: (input: PersonalTaskInput) => vo
   );
 }
 
-export function RecentXp({ game }: { game: GameState }) {
+/** `card`: drawn as a card of its own (the Missions tab), with a heading like its neighbours'. */
+export function RecentXp({ game, card = false }: { game: GameState; card?: boolean }) {
   const recent = [...game.log].reverse().slice(0, 8);
   return (
     <section>
-      <h3 data-es className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-600">Recent XP</h3>
+      <h3 data-es className={card ? CARD_HEADING : SMALL_HEADING}>Recent XP</h3>
       {recent.length === 0 ? (
         <p data-es className="text-sm text-gray-600">Finish a task to earn your first XP.</p>
       ) : (
@@ -313,11 +320,14 @@ export function GameOptions({
   game,
   onOptions,
   showBadges = true,
+  card = false,
 }: {
   game: GameState;
   onOptions: (options: { enabled?: boolean; theme?: GameTheme; rules?: GameRules }) => void;
   /** The Planner's Missions tab lists badges in its own Collection, so it leaves them out here. */
   showBadges?: boolean;
+  /** Drawn as a card of its own (the Missions tab): headings like its neighbours'. */
+  card?: boolean;
 }) {
   const { formatCalendarDate } = useDateFormatters();
   const today = calendarToday();
@@ -327,7 +337,7 @@ export function GameOptions({
     <section>
       {/* Gentle or Hard (2026-11-25): each set of rules said in full before
           it is picked, and a change into or out of Hard said with its day. */}
-      <h3 data-es className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-600">Rules</h3>
+      <h3 data-es className={card ? CARD_HEADING : SMALL_HEADING}>Rules</h3>
       <div className="grid gap-2">
         {GAME_RULES.map((r) => {
           const on = game.rules === r;
@@ -377,7 +387,7 @@ export function GameOptions({
         </div>
       )}
 
-      <h3 data-es className="mb-2 mt-4 text-sm font-semibold uppercase tracking-wide text-gray-600">Your theme</h3>
+      <h3 data-es className={`mt-5 ${card ? CARD_HEADING : SMALL_HEADING}`}>Your theme</h3>
       <p className="text-sm text-gray-600">
         {GAME_THEMES[game.theme].label}: the look of this page and the name of every level, up to level 30,{' '}
         {levelTitle(GAME_LEVELS.length, game.theme)}. Changing it keeps your XP and level.

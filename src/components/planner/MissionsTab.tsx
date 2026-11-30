@@ -88,10 +88,10 @@ export default function MissionsTab() {
         <div className="min-w-0 space-y-5 self-start">
           <Collection game={game} onToggle={(id, on) => saveGameOptions({ cosmetic: { id, on } })} />
           <section className="rounded-xl border border-gray-200 bg-white p-4">
-            <RecentXp game={game} />
+            <RecentXp game={game} card />
           </section>
           <section data-tour="missions-rules" className="rounded-xl border border-gray-200 bg-white p-4">
-            <GameOptions game={game} onOptions={saveGameOptions} showBadges={false} />
+            <GameOptions game={game} onOptions={saveGameOptions} showBadges={false} card />
             <SoundSwitch />
           </section>
         </div>
@@ -114,14 +114,14 @@ function MissionsHeader({ game, skin, onTheme }: { game: GameState; skin: TaskSk
   const next = nextLevelAfter(game.xp);
   const progress = levelProgress(game.xp);
   const todayXp = dayOf(game, calendarToday()).xp;
-  const chip = 'rounded-full border border-[rgba(255,255,255,0.2)] bg-[rgba(0,0,0,0.3)] px-3 py-1 text-sm font-semibold';
+  const chip = 'rounded-full border border-[rgba(255,255,255,0.2)] bg-[rgba(0,0,0,0.3)] px-3 py-1 text-xs font-semibold';
 
   return (
     <div data-tour="missions-header" className="mb-5 overflow-hidden rounded-xl text-white shadow-lg ring-1 ring-[rgba(255,255,255,0.08)]"
       style={{ backgroundColor: skin.ground }}>
       <div style={{ backgroundImage: artUrl(game.theme), backgroundSize: 'auto 100%', backgroundPosition: 'right center', backgroundRepeat: 'no-repeat' }}>
         <div className="flex min-h-[170px] flex-col justify-center gap-4 px-6 py-5 md:max-w-[64%]">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[rgba(255,255,255,0.75)]">
+          <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[rgba(255,255,255,0.55)]">
             {GAME_THEMES[game.theme].label} · <span data-es>Missions</span>
           </p>
           <div className="flex items-center gap-4">
@@ -129,13 +129,13 @@ function MissionsHeader({ game, skin, onTheme }: { game: GameState; skin: TaskSk
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline gap-x-3">
                 <h2 className={`text-3xl font-bold leading-tight ${skin.font}`}>{levelTitle(level.level, game.theme)}</h2>
-                <span className="text-sm text-[rgba(255,255,255,0.82)]">Level {level.level}</span>
+                <span className="text-sm text-[rgba(255,255,255,0.65)]">Level {level.level}</span>
               </div>
               <div className="mt-2 h-2 max-w-md overflow-hidden rounded-full bg-[rgba(255,255,255,0.14)]" role="progressbar"
                 aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Progress to the next level">
                 <div className="h-full rounded-full transition-all duration-700" style={{ width: `${progress}%`, background: skin.accent }} />
               </div>
-              <p className="mt-1 text-sm text-[rgba(255,255,255,0.82)]">
+              <p className="mt-1 text-xs text-[rgba(255,255,255,0.65)]">
                 {fmt(game.xp)} XP{next ? ` · ${fmt(next.xp - game.xp)} to ${levelTitle(next.level, game.theme)}` : ' · Top level'}
               </p>
             </div>
@@ -150,7 +150,7 @@ function MissionsHeader({ game, skin, onTheme }: { game: GameState; skin: TaskSk
               </span>
             )}
             <span className={`${chip} tabular-nums`}><span data-es>Today</span> {todayXp >= 0 ? '+' : ''}{fmt(todayXp)} XP</span>
-            <label data-tour="missions-theme" className="ml-auto inline-flex items-center gap-2 text-sm text-[rgba(255,255,255,0.82)]">
+            <label data-tour="missions-theme" className="ml-auto inline-flex items-center gap-2 text-xs text-[rgba(255,255,255,0.65)]">
               <span data-es>Theme</span>
               <select value={game.theme} onChange={(e) => onTheme(e.target.value as GameTheme)}
                 // Dark so the browser draws its own list dark too, to match the banner.
@@ -316,7 +316,7 @@ function Collection({ game, onToggle }: { game: GameState; onToggle: (id: Cosmet
         <span className="text-sm text-gray-600">{items} of {COSMETICS.length} · {got} of {badges.length} badges</span>
       </div>
 
-      <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-gray-500"><Bi>For your Today scene</Bi></p>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500"><Bi>For your Today scene</Bi></p>
       <ol className="mb-4 space-y-1.5">
         {COSMETICS.map((c) => {
           const Icon = COSMETIC_ICON[c.id];
@@ -355,7 +355,7 @@ function Collection({ game, onToggle }: { game: GameState; onToggle: (id: Cosmet
         <Bi>Each theme has its own version of every item. What you have earned stays yours, even if your level drops in Hard mode.</Bi>
       </p>
 
-      <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-gray-500"><Bi>Badges</Bi></p>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500"><Bi>Badges</Bi></p>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
         {badges.map((b) => {
           const at = earned.get(b.id);
