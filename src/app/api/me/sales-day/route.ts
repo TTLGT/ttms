@@ -4,7 +4,7 @@ import { requireCaller } from '@/lib/partyAccess';
 import { salesDaysFor, setDayTargets, tap } from '@/lib/salesDayServer';
 import { rewardSalesDay } from '@/lib/taskGameServer';
 import { officeToday } from '@/types/celebration';
-import { isTappedMetric, sellsLoads } from '@/types/salesDay';
+import { hasSalesDay, isTappedMetric } from '@/types/salesDay';
 
 /**
  * The caller's own numbers for today — see src/types/salesDay.ts.
@@ -21,7 +21,7 @@ import { isTappedMetric, sellsLoads } from '@/types/salesDay';
 export async function GET(req: NextRequest) {
   try {
     const caller = await requireCaller(req);
-    if (!sellsLoads(caller.profile)) return NextResponse.json({ day: null });
+    if (!hasSalesDay(caller.profile)) return NextResponse.json({ day: null });
     const [day] = await salesDaysFor([caller.uid], officeToday());
     return NextResponse.json({ day });
   } catch (e) {
@@ -33,8 +33,8 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const caller = await requireCaller(req);
-    if (!sellsLoads(caller.profile)) {
-      return NextResponse.json({ error: 'Daily numbers are for brokers and Sales Managers.' }, { status: 403 });
+    if (!hasSalesDay(caller.profile)) {
+      return NextResponse.json({ error: 'Daily numbers are for brokers, Sales Managers and Operations.' }, { status: 403 });
     }
     const body = await req.json().catch(() => ({}));
     const today = officeToday();

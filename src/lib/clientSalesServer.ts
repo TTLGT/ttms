@@ -7,7 +7,7 @@ import { officeToday } from '@/types/celebration';
 import { isCalendarDateString } from '@/types/attendance';
 import { isBookedStatus } from '@/types/clientSnapshot';
 import { partyDisplayName } from '@/types/party';
-import { sellsLoads } from '@/types/salesDay';
+import { hasSalesDay, sellsLoads } from '@/types/salesDay';
 import {
   ACTIVITY_SHOWN, CLIENT_SALES_COLLECTION, MAX_ACTIVITY_TEXT, MAX_NEXT_STEP, WON_SHOWN_DAYS,
   isActivityKind, isLeadStage, leadColumn, stageAfterContact,
@@ -266,7 +266,7 @@ export async function actOnClient(caller: Caller, partyId: string, raw: unknown)
 
   // Counted on the caller's own day, never the broker's: it was the caller's
   // call. Best-effort — the call is logged whether or not the tally moves.
-  if (act.action === 'log' && act.kind !== 'note' && sellsLoads(caller.profile)) {
+  if (act.action === 'log' && act.kind !== 'note' && hasSalesDay(caller.profile)) {
     const today = officeToday();
     await tap(caller.uid, today, act.kind === 'call' ? 'calls' : 'emails', 1)
       // And game mode's XP for it, the same as a tap on the Today card.

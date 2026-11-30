@@ -242,7 +242,9 @@ function SideMissions({ onAdd }: { onAdd: (input: PersonalTaskInput) => void }) 
   return (
     <section data-tour="missions-side" className="rounded-xl border border-gray-200 bg-white p-4">
       <h3 className="mb-1 text-base font-semibold text-gray-900"><Bi>Side missions</Bi></h3>
-      <p className="mb-3 text-sm text-gray-500"><Bi>Work your role needs today. Add one to your list as a task; finishing it pays extra and counts for your role missions.</Bi></p>
+      <p className="mb-3 text-sm text-gray-500"><Bi>{seller
+        ? 'Work your role needs today. Add one to your list as a task; finishing it pays extra and counts for your role missions.'
+        : 'Work your role needs today. Add one to your list as a task; finishing it pays extra.'}</Bi></p>
       {found === null ? (
         <p className="text-sm text-gray-400"><span data-es>Looking…</span></p>
       ) : list.length === 0 ? (

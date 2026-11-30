@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AdminAuthError, requireCompanyUser } from '@/lib/firebase-admin';
 import { GameOptionRefused, setGameOptions } from '@/lib/taskGameServer';
 import { isCosmeticId, isGameRules, isGameTheme } from '@/types/taskGame';
+import { sellsLoads } from '@/types/salesDay';
 
 /**
  * Game mode on or off, Gentle or Hard, and which theme its level titles come from — the
@@ -12,9 +13,9 @@ import { isCosmeticId, isGameRules, isGameTheme } from '@/types/taskGame';
  */
 export async function PUT(req: NextRequest) {
   try {
-    const { uid, email } = await requireCompanyUser(req);
+    const { uid, email, entry } = await requireCompanyUser(req);
     const body = await req.json().catch(() => ({}));
-    const game = await setGameOptions(uid, email, {
+    const game = await setGameOptions(uid, email, sellsLoads(entry), {
       enabled: typeof body?.enabled === 'boolean' ? body.enabled : undefined,
       theme: isGameTheme(body?.theme) ? body.theme : undefined,
       rules: isGameRules(body?.rules) ? body.rules : undefined,

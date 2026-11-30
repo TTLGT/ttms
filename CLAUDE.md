@@ -1466,9 +1466,13 @@ on `personalTasks/{uid}.dailyPlan` through `/api/me/planner/day`.
   default, in no role bundle, so it widened nobody. Not the office: this is
   not Incentives, which is public. `maySee()` is the one rule. Closed to the
   browser — no rule matches `salesTargets` or `salesDays`.
-- **Only people who sell have numbers** — `sellsLoads()`: brokers (no role)
-  and Sales Managers. Everybody else is answered `{ day: null }` and nothing
-  is drawn.
+- **Only people who make calls have numbers** — `hasSalesDay()`: brokers
+  (no role), Sales Managers and admins (Operations, added 2026-11-30).
+  Everybody else is answered `{ day: null }` and nothing is drawn, the Calls
+  pill included. `sellsLoads()` is narrower and still decides role missions
+  and picking up an unworked lead — an admin makes calls but is not dealt
+  broker missions. The +1 buttons name one (`TAPPED_METRIC_ONE`: "+1 Cold
+  call"); the plural labels stay on totals.
 - **Tapped vs counted, and it says which.** Calls, emails, referrals are taps
   (`/api/me/sales-day`, ±1, never below zero). Quotes made (top-level orders
   `createdBy` the person today) and new clients added (client parties they
@@ -1670,6 +1674,16 @@ computer). **G1–G5 are built — the redesign is finished.**
   or one action would pay twice. Retire a mission with `retired: true`, never
   by deleting it: its id may be on a live set. `added` is still counted but
   no mission asks for it — adding tasks is too easy to farm.
+- **Role missions are for sellers only** (2026-11-30). Only the broker
+  suggestions are good enough yet to build a daily mission on, so the `role`
+  slot — and any mission counting `suggested`, `w_sugg5` included — is dealt
+  only when `playsRoleMissions()` says so, which is `sellsLoads()` today.
+  Everybody else gets the `focus` slot: Today's 3 missions (`picked`, bumped
+  when a finished task is in that day's `todayPicks`). `GameTurn` takes
+  `seller` as a required argument because any turn can deal a new day's
+  missions; an open role mission already held by a non-seller is replaced in
+  place (`dropRoleMissions()`), not as their swap. When another role's
+  suggestions are good enough, widen `playsRoleMissions()`.
 - **Trivial tasks past `TRIVIAL_MISSION_CAP` (3) a day** still earn their XP
   and keep the streak, but count toward no mission.
 - **One swap a day**: `swap` on `PUT /api/me/tasks/game` → `swapMission()`.

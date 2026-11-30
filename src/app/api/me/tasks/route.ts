@@ -16,6 +16,7 @@ import { isSuggestionId } from '@/types/brokerSuggestions';
 import { readTodayPicks } from '@/types/planner';
 import { organizerFrom, syncInvitesQuietly } from '@/lib/taskInvitesServer';
 import { GameTurn, type GameEvent, type GameState } from '@/types/taskGame';
+import { sellsLoads } from '@/types/salesDay';
 import { MAX_TASKS_PER_PERSON, cleanBoardColumns, cleanColorLabels, cleanTaskInput, defaultColorFor, repeatEnd, repeatFields, type WorkLink } from '@/types/task';
 
 /**
@@ -27,7 +28,7 @@ import { MAX_TASKS_PER_PERSON, cleanBoardColumns, cleanColorLabels, cleanTaskInp
  */
 export async function GET(req: NextRequest) {
   try {
-    const { uid, email } = await requireCompanyUser(req);
+    const { uid, email, entry } = await requireCompanyUser(req);
     // The whole list, in one read per item. It is capped at
     // MAX_TASKS_PER_PERSON, and every view needs all of it: the board, the
     // notes and the table sort it differently, and the calendar pages months.
@@ -46,7 +47,7 @@ export async function GET(req: NextRequest) {
     // missions — happens here, because this is the read every visit makes.
     // Any other read that day skips it without a transaction.
     const [{ game, events }, streak] = await Promise.all([
-      runDailyCheck(uid, email, gameFrom(owner), tasks),
+      runDailyCheck(uid, email, sellsLoads(entry), gameFrom(owner), tasks),
       liveStreakFor(owner, email),
     ]);
     return NextResponse.json({
@@ -180,7 +181,7 @@ export async function POST(req: NextRequest) {
       ({ game, events } = await adminDb.runTransaction(async (tx) => {
         const stored = gameFrom(await tx.get(owner));
         if (!stored.enabled) return { game: null, events: [] as GameEvent[] };
-        const turn = new GameTurn(stored, today, now);
+        const turn = new GameTurn(stored, today, now, undefined, sellsLoads(entry));
         turn.onTaskAdded();
         const out = turn.finish();
         writeGame(tx, uid, out.state);

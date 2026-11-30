@@ -550,10 +550,11 @@ export interface PendingRulesChange {
  *  - 'planned' / 'closed': the day planned / closed in the pop-up, once a day.
  *  - 'routine': days both planned and closed (the weekly bounty's).
  *  - 'trivial': Trivial tasks finished today, for the cap below.
+ *  - 'picked': tasks finished that were in that day's Today's 3.
  */
 export type MissionCounter =
   | 'done' | 'high' | 'onTime' | 'added' | 'suggested' | 'activeDays'
-  | 'planned' | 'closed' | 'routine' | 'trivial';
+  | 'planned' | 'closed' | 'routine' | 'trivial' | 'picked';
 
 /**
  * Where a mission is dealt (G2 of the game mode redesign, 2026-11-29). A day
@@ -561,17 +562,34 @@ export type MissionCounter =
  * the work, and the work the person's role suggests — so every day asks for
  * one of each kind of thing rather than three ways of saying "finish tasks".
  * A week gets one `bounty`, the big one, and two `week` missions.
+ *
+ * `focus` stands in for `role` for everybody who does not sell (2026-11-30).
+ * Role missions count tasks made from the pop-up's suggestions, and only the
+ * broker suggestions are good enough to build a day on so far — HR, dispatch,
+ * finance and the rest were dealt a mission their suggestions could rarely
+ * finish. They get Today's 3 missions instead, which every role can play.
+ * When a role's suggestions are worth it, widen `playsRoleMissions()`.
  */
-export type MissionSlot = 'plan' | 'work' | 'role' | 'week' | 'bounty';
+export type MissionSlot = 'plan' | 'work' | 'role' | 'week' | 'bounty' | 'focus';
 
 export const DAILY_SLOTS: MissionSlot[] = ['plan', 'work', 'role'];
 export const WEEKLY_SLOTS: MissionSlot[] = ['bounty', 'week', 'week'];
 
 /** Slots dealt in the order written rather than at random: plan before close, one suggested task before two. */
-const ORDERED_SLOTS: ReadonlySet<MissionSlot> = new Set(['plan', 'role']);
+const ORDERED_SLOTS: ReadonlySet<MissionSlot> = new Set(['plan', 'role', 'focus']);
+
+/**
+ * Who is dealt role missions: the people who sell (`sellsLoads()` in
+ * src/types/salesDay.ts, passed in so this module needs no role maths).
+ * Everybody else gets the `focus` slot in its place and no weekly mission
+ * that counts suggested tasks.
+ */
+export function playsRoleMissions(seller: boolean): boolean {
+  return seller;
+}
 
 export const MISSION_SLOT_LABEL: Record<MissionSlot, string> = {
-  plan: 'Plan', work: 'Work', role: 'Your role', week: 'This week', bounty: 'Bounty',
+  plan: 'Plan', work: 'Work', role: 'Your role', week: 'This week', bounty: 'Bounty', focus: 'Today’s 3',
 };
 
 /**
@@ -607,6 +625,9 @@ export const DAILY_MISSIONS: MissionDef[] = [
   { id: 'd_sugg1',   slot: 'role', title: 'Hustle',           desc: 'Finish a task suggested for your role',      target: 1,  counter: 'suggested', xp: 100 },
   { id: 'd_sugg2',   slot: 'role', title: 'Groundwork',       desc: 'Finish 2 tasks suggested for your role',     target: 2,  counter: 'suggested', xp: 180 },
   { id: 'd_sugg3',   slot: 'role', title: 'Prospector',       desc: 'Finish 3 tasks suggested for your role',     target: 3,  counter: 'suggested', xp: 250 },
+  { id: 'd_pick1',   slot: 'focus', title: 'Head start',      desc: 'Finish one of Today’s 3',                    target: 1,  counter: 'picked',    xp: 80 },
+  { id: 'd_pick2',   slot: 'focus', title: 'Two down',        desc: 'Finish 2 of Today’s 3',                      target: 2,  counter: 'picked',    xp: 150 },
+  { id: 'd_pick3',   slot: 'focus', title: 'Hat trick',       desc: 'Finish all of Today’s 3',                    target: 3,  counter: 'picked',    xp: 250 },
   { id: 'd_added2',  slot: 'work', title: 'Planner',          desc: 'Add 2 new tasks',                            target: 2,  counter: 'added',     xp: 60, retired: true },
 ];
 
@@ -621,6 +642,7 @@ export const WEEKLY_MISSIONS: MissionDef[] = [
   { id: 'w_high3',    slot: 'week',   title: 'Closer',         desc: 'Finish 3 hard tasks this week',               target: 3,  counter: 'high',       xp: 400 },
   { id: 'w_ontime5',  slot: 'week',   title: 'Punctual',       desc: 'Finish 5 tasks on or before their due date',  target: 5,  counter: 'onTime',     xp: 350 },
   { id: 'w_sugg5',    slot: 'week',   title: 'Rainmaker',      desc: 'Finish 5 tasks suggested for your role',      target: 5,  counter: 'suggested',  xp: 450 },
+  { id: 'w_pick10',   slot: 'week',   title: 'Sharp focus',    desc: 'Finish 10 of your Today’s 3 this week',       target: 10, counter: 'picked',     xp: 450 },
   { id: 'w_active3',  slot: 'week',   title: 'Steady',         desc: 'Finish a task on 3 working days this week',   target: 3,  counter: 'activeDays', xp: 300 },
   { id: 'w_added5',   slot: 'week',   title: 'Pipeline',       desc: 'Add 5 new tasks this week',                   target: 5,  counter: 'added',      xp: 200, retired: true },
 ];
@@ -653,7 +675,7 @@ export interface MissionSet {
 
 const ZERO_COUNTS: Record<MissionCounter, number> = {
   done: 0, high: 0, onTime: 0, added: 0, suggested: 0, activeDays: 0,
-  planned: 0, closed: 0, routine: 0, trivial: 0,
+  planned: 0, closed: 0, routine: 0, trivial: 0, picked: 0,
 };
 
 /** A fresh set for a day or a week. */
@@ -909,12 +931,18 @@ export class GameTurn {
   /**
    * `offDays` is the person's time off; leave it out only where the streak
    * cannot move (adding a task). Without it a vacation reads as missed days.
+   *
+   * `seller` is `sellsLoads()` of the person, and decides whether they are
+   * dealt role missions (see `playsRoleMissions()`). Required on purpose:
+   * any turn can deal a new day's missions, so a caller that forgot it would
+   * deal the wrong kind.
    */
   constructor(
     state: GameState,
     private readonly today: string,
     private readonly now: string,
     private readonly offDays: ReadonlySet<string> = NO_DAYS_OFF,
+    private readonly seller: boolean,
   ) {
     this.state = structuredClone(state);
     this.levelBefore = levelFor(state.xp).level;
@@ -1071,8 +1099,13 @@ export class GameTurn {
    * never one the counts have already finished — that would pay out the
    * moment it was dealt, so one action would be paid twice.
    */
-  private dealSlot(pool: MissionDef[], set: MissionSet, slot: MissionSlot): boolean {
-    const open = pool.filter((m) => m.slot === slot && !m.retired && !set.used.includes(m.id) && set.counts[m.counter] < m.target);
+  private dealSlot(pool: MissionDef[], set: MissionSet, asked: MissionSlot): boolean {
+    const roles = playsRoleMissions(this.seller);
+    // A role mission dealt before the switch, swapped or finished, is
+    // replaced from the slot this person plays now — and the other way round.
+    const slot: MissionSlot = asked === 'role' && !roles ? 'focus' : asked === 'focus' && roles ? 'role' : asked;
+    const open = pool.filter((m) => m.slot === slot && !m.retired && !set.used.includes(m.id) && set.counts[m.counter] < m.target
+      && (roles || m.counter !== 'suggested'));
     if (open.length === 0) return false;
     const m = ORDERED_SLOTS.has(slot) ? open[0] : open[Math.floor(Math.random() * open.length)];
     set.used.push(m.id);
@@ -1093,6 +1126,26 @@ export class GameTurn {
     if (s.weekly?.key !== week) {
       s.weekly = emptySet(week);
       for (const slot of WEEKLY_SLOTS) this.dealSlot(WEEKLY_MISSIONS, s.weekly, slot);
+    }
+    this.dropRoleMissions(s.daily, DAILY_MISSIONS);
+    this.dropRoleMissions(s.weekly, WEEKLY_MISSIONS);
+  }
+
+  /**
+   * Somebody who does not play role missions (`playsRoleMissions()`) but
+   * holds an open one — dealt before 2026-11-30, or before a role change —
+   * has it replaced from the slot they play now, in place. Not a swap: the
+   * day's swap is untouched. A finished one stays, with what it paid.
+   */
+  private dropRoleMissions(set: MissionSet, pool: MissionDef[]) {
+    if (playsRoleMissions(this.seller)) return;
+    for (let i = 0; i < set.missions.length; i++) {
+      const m = set.missions[i];
+      const def = missionDef(m.id);
+      if (m.done || def?.counter !== 'suggested') continue;
+      set.missions.splice(i, 1);
+      if (this.dealSlot(pool, set, def.slot)) set.missions.splice(i, 0, set.missions.pop()!);
+      else i--;
     }
   }
 
@@ -1263,6 +1316,8 @@ export class GameTurn {
   onTaskDone(
     task: Pick<PersonalTask, 'title' | 'difficulty' | 'date' | 'suggestionId'> & Partial<Pick<PersonalTask, 'dueDate'>>,
     firstTime: boolean,
+    /** It is in today's Today's 3 — read off the owner document by the caller. */
+    picked = false,
   ): number {
     const s = this.state;
     if (!s.enabled) return 0;
@@ -1291,6 +1346,7 @@ export class GameTurn {
         if (isHardTask(task.difficulty)) this.bump('high');
         if (deadlineDay(task) && daysLate <= 0) this.bump('onTime');
         if (task.suggestionId) this.bump('suggested');
+        if (picked) this.bump('picked');
       }
       const week = this.state.weekly!;
       if (isWorkingDay(this.today, this.offDays) && !week.activeDates.includes(this.today)) {

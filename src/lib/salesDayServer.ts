@@ -7,7 +7,7 @@ import { fullName } from '@/types/allowedUser';
 import { OFFICE_UTC_OFFSET_MINUTES } from '@/types/attendance';
 import {
   DEFAULT_SALES_TARGETS, MAX_TALLY, SALES_DAYS_COLLECTION, SALES_TARGETS_COLLECTION, readTallies, readTargets,
-  salesDayId, sellsLoads, type SalesDay, type SalesPerson, type SalesTargets, type TappedMetric,
+  hasSalesDay, salesDayId, type SalesDay, type SalesPerson, type SalesTargets, type TappedMetric,
 } from '@/types/salesDay';
 
 /*
@@ -138,8 +138,8 @@ export function maySetTargets(caller: Caller, uid: string): boolean {
 }
 
 /**
- * The people with daily numbers the caller may see: brokers and Sales
- * Managers (`sellsLoads()`), signed in at least once, not suspended. Roles
+ * The people with daily numbers the caller may see: brokers, Sales
+ * Managers and admins (`hasSalesDay()`), signed in at least once, not suspended. Roles
  * are read off the allowlist, which is their source of truth.
  */
 export async function visibleSellers(caller: Caller): Promise<SalesPerson[]> {
@@ -152,7 +152,7 @@ export async function visibleSellers(caller: Caller): Promise<SalesPerson[]> {
   for (const doc of snap.docs) {
     const d = doc.data();
     const uid = typeof d.uid === 'string' ? d.uid : null;
-    if (!uid || d.suspended === true || !sellsLoads(d)) continue;
+    if (!uid || d.suspended === true || !hasSalesDay(d)) continue;
     if (!maySee(caller, uid)) continue;
     out.push({
       uid,

@@ -6,6 +6,8 @@ import {
 import { gameClock, gameFrom, offDaysFor } from '@/lib/taskGameServer';
 import { isSuggestionId } from '@/types/brokerSuggestions';
 import { GameTurn, addDays, daysBetween, type GameEvent, type GameState } from '@/types/taskGame';
+import { sellsLoads } from '@/types/salesDay';
+import { readTodayPicks } from '@/types/planner';
 import {
   blockStillAhead, cleanTaskInput, nextOccurrence, onPattern, outcomeOf, repeatEnd, repeatFields,
   type PatternSlot, type PersonalTask, type TaskOutcome, type TaskStep,
@@ -259,9 +261,12 @@ export async function PATCH(
         let game: GameState | null = null;
         let events: GameEvent[] = [];
         if (gameMoves) {
-          const turn = new GameTurn(stored, today, now, offDays);
+          const turn = new GameTurn(stored, today, now, offDays, sellsLoads(entry));
           if (gainsDone) {
-            update.xpEarned = turn.onTaskDone(merged, !current.everDone);
+            // One of today's Today's 3 counts for the focus missions.
+            const picks = readTodayPicks(ownerSnap.data()?.todayPicks);
+            const picked = picks?.date === today && picks.ids.includes(taskId);
+            update.xpEarned = turn.onTaskDone(merged, !current.everDone, picked);
           } else if (losesDone && current.xpEarned > 0) {
             turn.onTaskReopened(merged.title, current.xpEarned);
             update.xpEarned = 0;

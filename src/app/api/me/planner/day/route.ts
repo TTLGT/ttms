@@ -6,7 +6,7 @@ import { officeToday } from '@/types/celebration';
 import { readTodayPicks } from '@/types/planner';
 import { nextSnoozeMinutes, readDailyPlan, type DailyPlanState } from '@/types/dailyPlan';
 import { GameTurn, type GameEvent, type GameState } from '@/types/taskGame';
-import { sellsLoads } from '@/types/salesDay';
+import { hasSalesDay, sellsLoads } from '@/types/salesDay';
 import { gameFrom, rewardSalesDay } from '@/lib/taskGameServer';
 import { salesDaysFor } from '@/lib/salesDayServer';
 
@@ -112,7 +112,7 @@ export async function PATCH(req: NextRequest) {
       let played: { game: GameState; events: GameEvent[] } | null = null;
       const game = gameFrom(snap);
       if (game.enabled && (action === 'planned' || action === 'one' || action === 'closed')) {
-        const turn = new GameTurn(game, today, new Date(now).toISOString());
+        const turn = new GameTurn(game, today, new Date(now).toISOString(), undefined, sellsLoads(entry));
         if (action === 'closed') turn.onDayClosed();
         else turn.onPlanned(action === 'one' ? 'one' : s.full ? 'full' : 'planned');
         const out = turn.finish();
@@ -131,7 +131,7 @@ export async function PATCH(req: NextRequest) {
     // true without a tap. Best-effort, and only with the game on.
     let events = played?.events ?? [];
     let game = played?.game ?? null;
-    if (action === 'closed' && game && sellsLoads(entry)) {
+    if (action === 'closed' && game && hasSalesDay(entry)) {
       const extra = await salesDaysFor([uid], today)
         .then(([day]) => (day ? rewardSalesDay(uid, day) : null))
         .catch(() => null);

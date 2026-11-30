@@ -5,7 +5,7 @@ import { Minus, Phone, Plus, Target, X } from 'lucide-react';
 import { useMySalesDay, useTap } from '@/lib/salesDay';
 import { Bi } from '@/components/spanish/Es';
 import {
-  SALES_METRICS, SALES_METRIC_HOW, SALES_METRIC_LABEL, TAPPED_METRICS, isTappedMetric, targetsMet,
+  SALES_METRICS, SALES_METRIC_HOW, SALES_METRIC_LABEL, TAPPED_METRICS, TAPPED_METRIC_ONE, isTappedMetric, targetsMet,
   type SalesDay, type SalesMetric, type SalesTargets,
 } from '@/types/salesDay';
 
@@ -62,7 +62,7 @@ export function SalesTargetsCard({ compact = false }: { compact?: boolean }) {
                     className="rounded-md border border-gray-300 p-1 text-gray-500 hover:bg-gray-50 disabled:opacity-30">
                     <Minus size={12} />
                   </button>
-                  <button type="button" aria-label={`One more: ${SALES_METRIC_LABEL[m]}`} disabled={busy === m}
+                  <button type="button" aria-label={`One more: ${TAPPED_METRIC_ONE[m]}`} disabled={busy === m}
                     onClick={() => tap(m, 1)}
                     className="rounded-md bg-brand-600 px-2 py-1 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">
                     +1
@@ -113,7 +113,7 @@ export function SalesCounter() {
             {TAPPED_METRICS.map((m) => (
               <button key={m} type="button" disabled={busy === m} onClick={() => tap(m, 1)}
                 className="flex items-center justify-between rounded-lg bg-brand-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
-                <span>+1 <span data-es>{SALES_METRIC_LABEL[m]}</span></span>
+                <span>+1 <span data-es>{TAPPED_METRIC_ONE[m]}</span></span>
                 <span className="tabular-nums opacity-80">{day.done[m]}/{day.targets[m]}</span>
               </button>
             ))}

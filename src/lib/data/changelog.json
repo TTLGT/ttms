@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "e9224698cbbd5ab8b86c1f238b62d6db223c4768",
+      "date": "2026-11-30T08:30:16-06:00",
+      "author": "erwindank",
+      "subject": "Keep the tour's box on screen and let the page scroll during a tour. The box used to be placed as if it were always the same height, so with the Spanish line, or beside a tall section such as Today's missions, it ran off the bottom of the window. It now measures itself and goes below, above or beside the lit section, and always stays inside the window, scrolling itself if the window is very short. The mouse wheel or a finger over the dimmed page now scrolls the page underneath, and a tall section is brought into view from its top",
+      "body": ""
+    },
+    {
       "hash": "a7062668ee5611f9ebf2c317bfc35b674a6e29e4",
       "date": "2026-11-30T08:22:19-06:00",
       "author": "erwindank",

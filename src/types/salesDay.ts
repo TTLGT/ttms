@@ -55,6 +55,16 @@ export const SALES_METRIC_LABEL: Record<SalesMetric, string> = {
   referrals: 'Referrals asked',
 };
 
+/**
+ * The +1 buttons add one at a time, so they name one: "+1 Cold call", not
+ * "+1 Cold calls". The plural labels above stay on totals and headings.
+ */
+export const TAPPED_METRIC_ONE: Record<TappedMetric, string> = {
+  calls: 'Cold call',
+  emails: 'Cold email',
+  referrals: 'Referral asked',
+};
+
 /** What each says under it, so a tapped number is never mistaken for a counted one. */
 export const SALES_METRIC_HOW: Record<SalesMetric, string> = {
   calls: 'One tap per call',
@@ -138,6 +148,20 @@ export function sellsLoads(roles: {
   if (roles.isSalesManager === true) return true;
   return roles.isAdmin !== true && roles.isDispatcher !== true && roles.isFinance !== true
     && roles.isHr !== true && roles.isIntern !== true;
+}
+
+/**
+ * Who has daily numbers — targets, the tap buttons, the Calls pill, the team
+ * view (2026-11-30): the people who sell (`sellsLoads()`) plus admins, who are
+ * Operations here and make calls too. Everybody else (dispatch, finance, HR,
+ * interns) is answered `{ day: null }` and sees none of it.
+ *
+ * Deliberately wider than `sellsLoads()`, which still decides role missions
+ * in game mode and picking up an unworked lead: an admin makes calls but is
+ * not dealt broker missions, and does not get the broker suggestions.
+ */
+export function hasSalesDay(roles: Parameters<typeof sellsLoads>[0]): boolean {
+  return sellsLoads(roles) || roles?.isAdmin === true;
 }
 
 /** One person in the team view. */

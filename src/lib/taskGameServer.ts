@@ -71,6 +71,8 @@ export function gameClock() {
 export async function runDailyCheck(
   uid: string,
   email: string | undefined,
+  /** `sellsLoads()` of the caller: whether today's missions include role ones. */
+  seller: boolean,
   stored: GameState,
   openTasks: PersonalTask[],
 ): Promise<{ game: GameState; events: GameEvent[] }> {
@@ -84,7 +86,7 @@ export async function runDailyCheck(
     // charge the overdue penalty twice.
     const fresh = gameFrom(await tx.get(owner));
     if (!fresh.enabled || fresh.lastCheckDate === today) return { game: fresh, events: [] };
-    const turn = new GameTurn(fresh, today, now, offDays);
+    const turn = new GameTurn(fresh, today, now, offDays, seller);
     turn.onNewDay(openTasks);
     const out = turn.finish();
     tx.set(owner, { game: out.state }, { merge: true });
@@ -109,7 +111,8 @@ export async function rewardSalesDay(
   return adminDb.runTransaction(async (tx) => {
     const state = gameFrom(await tx.get(owner));
     if (!state.enabled) return null;
-    const turn = new GameTurn(state, today, now);
+    // Only people who sell have a sales day, so this caller always sells.
+    const turn = new GameTurn(state, today, now, undefined, true);
     turn.onSalesDay(taps, met, set);
     const out = turn.finish();
     tx.set(owner, { game: out.state }, { merge: true });
@@ -142,6 +145,8 @@ export class GameOptionRefused extends Error {}
 export async function setGameOptions(
   uid: string,
   email: string | undefined,
+  /** `sellsLoads()` of the caller — switching on and swapping both deal missions. */
+  seller: boolean,
   options: { enabled?: boolean; theme?: GameState['theme']; rules?: GameRules; swap?: string; cosmetic?: { id: CosmeticId; on: boolean } },
 ): Promise<GameState> {
   const { today, now } = gameClock();
@@ -160,7 +165,7 @@ export async function setGameOptions(
       state.pendingChange = null;
       if (state.lastActiveDate && state.lastActiveDate < prevWorkingDay(today, offDays)) state.streak = 0;
       state.lastCheckDate = null;
-      const turn = new GameTurn(state, today, now, offDays);
+      const turn = new GameTurn(state, today, now, offDays, seller);
       turn.onNewDay([]);
       Object.assign(state, turn.finish().state);
     } else if (options.enabled === true && state.pendingChange?.to === 'off') {
@@ -185,7 +190,7 @@ export async function setGameOptions(
     // Today's one mission swap (G2). It deals a mission and nothing else: no
     // XP moves, so it does not open a way to set XP from a request.
     if (options.swap) {
-      const turn = new GameTurn(state, today, now, offDays);
+      const turn = new GameTurn(state, today, now, offDays, seller);
       if (!turn.swapMission(options.swap)) {
         throw new GameOptionRefused('That mission can’t be swapped. You get one swap a day, for a mission not done yet, and only when there is another of its kind.');
       }

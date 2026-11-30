@@ -441,14 +441,14 @@ export const GAME_TOUR: TourStep[] = [
   {
     target: 'missions-today',
     title: 'Today’s missions',
-    text: 'Three a day: one for planning your day, one for your work, one for your role. Each pays extra XP and fills in by themselves as you work. Can’t do one today? Swap it — once a day. Below, the week’s bounty is the big one.',
-    es: { title: 'Misiones de hoy', text: 'Tres al día: una para planear tu día, una para tu trabajo y una para tu rol. Cada una da XP extra y se llena sola mientras trabajas. ¿No puedes hacer una hoy? Cámbiala — una vez al día. Abajo, la recompensa de la semana es la grande.' },
+    text: 'Three a day: one for planning your day, one for your work, and one for your role (brokers and Sales Managers) or your Today’s 3 (everybody else). Each pays extra XP and fills in by themselves as you work. Can’t do one today? Swap it — once a day. Below, the week’s bounty is the big one.',
+    es: { title: 'Misiones de hoy', text: 'Tres al día: una para planear tu día, una para tu trabajo y una para tu rol (brokers y Sales Managers) o tus 3 de hoy (los demás). Cada una da XP extra y se llena sola mientras trabajas. ¿No puedes hacer una hoy? Cámbiala — una vez al día. Abajo, la recompensa de la semana es la grande.' },
   },
   {
     target: 'missions-side',
     title: 'Side missions',
-    text: 'Work your role needs today, picked from your own loads, clients and queues. Add one as a task: finishing it pays extra and counts for your role mission.',
-    es: { title: 'Misiones extra', text: 'Trabajo que tu rol necesita hoy, elegido de tus propias cargas, clientes y pendientes. Agrégala como tarea: terminarla da XP extra y cuenta para tu misión de rol.' },
+    text: 'Work your role needs today, picked from your own loads, clients and queues. Add one as a task: finishing it pays extra, and for brokers and Sales Managers counts for your role mission.',
+    es: { title: 'Misiones extra', text: 'Trabajo que tu rol necesita hoy, elegido de tus propias cargas, clientes y pendientes. Agrégala como tarea: terminarla da XP extra y, para brokers y Sales Managers, cuenta para tu misión de rol.' },
   },
   {
     target: 'missions-collection',
