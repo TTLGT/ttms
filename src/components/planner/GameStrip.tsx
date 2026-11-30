@@ -120,28 +120,28 @@ export function MissionTile({ m, large = false, onSwap }: { m: MissionProgress; 
   return (
     <li className={`flex flex-col rounded-lg border px-3 ${large ? 'py-3' : 'py-2.5'} ${frame}`}>
       <div className="mb-1 flex items-center gap-2">
-        <span className={`text-[10px] font-semibold uppercase tracking-wider ${bounty ? 'text-amber-700' : 'text-gray-400'}`} data-es>
+        <span className={`text-xs font-semibold uppercase tracking-wider ${bounty ? 'text-amber-700' : 'text-gray-500'}`} data-es>
           {MISSION_SLOT_LABEL[def.slot]}
         </span>
         {onSwap && !m.done && (
           <button type="button" onClick={() => onSwap(m.id)} title="Swap this mission for another of the same kind. One swap a day."
-            className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-gray-500 hover:text-brand-700">
+            className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-gray-600 hover:text-brand-700">
             <Shuffle size={12} /> <span data-es>Swap</span>
           </button>
         )}
       </div>
       <div className="flex items-baseline gap-2">
         <span className={`flex-1 font-semibold text-gray-900 ${large ? 'text-base' : 'text-sm'}`}>{def.title}</span>
-        <span className={`text-xs font-semibold ${m.done ? 'text-green-700' : 'text-amber-700'}`}>
+        <span className={`text-sm font-semibold ${m.done ? 'text-green-700' : 'text-amber-700'}`}>
           {m.done ? <span data-es>Done</span> : `+${def.xp} XP`}
         </span>
       </div>
-      <p className="mt-0.5 text-xs text-gray-500">{def.desc}</p>
+      <p className="mt-0.5 text-sm text-gray-600">{def.desc}</p>
       <div className="mt-auto flex items-center gap-2 pt-2">
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
           <div className={`h-full rounded-full transition-all duration-500 ${m.done ? 'bg-green-500' : 'bg-brand-500'}`} style={{ width: `${pct}%` }} />
         </div>
-        <span className="text-[11px] tabular-nums text-gray-500">{Math.min(m.progress, def.target)}/{def.target}</span>
+        <span className="text-sm tabular-nums text-gray-600">{Math.min(m.progress, def.target)}/{def.target}</span>
       </div>
     </li>
   );

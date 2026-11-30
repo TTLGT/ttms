@@ -80,7 +80,7 @@ export default function MissionsTab() {
           <MissionSection tour="missions-week" heading="This week’s missions" set={game.weekly}
             empty="This week’s missions arrive when you next finish or add a task." />
           <SideMissions onAdd={(input) => { create(input); }} />
-          <p className="px-1 text-xs text-gray-500">
+          <p className="px-1 text-sm text-gray-600">
             <Bi>{`Trivial tasks count toward missions up to ${TRIVIAL_MISSION_CAP} a day. Past that they still earn their own XP.`}</Bi>
           </p>
         </div>
@@ -114,14 +114,14 @@ function MissionsHeader({ game, skin, onTheme }: { game: GameState; skin: TaskSk
   const next = nextLevelAfter(game.xp);
   const progress = levelProgress(game.xp);
   const todayXp = dayOf(game, calendarToday()).xp;
-  const chip = 'rounded-full border border-[rgba(255,255,255,0.2)] bg-[rgba(0,0,0,0.3)] px-3 py-1 text-xs font-semibold';
+  const chip = 'rounded-full border border-[rgba(255,255,255,0.2)] bg-[rgba(0,0,0,0.3)] px-3 py-1 text-sm font-semibold';
 
   return (
     <div data-tour="missions-header" className="mb-5 overflow-hidden rounded-xl text-white shadow-lg ring-1 ring-[rgba(255,255,255,0.08)]"
       style={{ backgroundColor: skin.ground }}>
       <div style={{ backgroundImage: artUrl(game.theme), backgroundSize: 'auto 100%', backgroundPosition: 'right center', backgroundRepeat: 'no-repeat' }}>
         <div className="flex min-h-[170px] flex-col justify-center gap-4 px-6 py-5 md:max-w-[64%]">
-          <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-[rgba(255,255,255,0.55)]">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[rgba(255,255,255,0.75)]">
             {GAME_THEMES[game.theme].label} · <span data-es>Missions</span>
           </p>
           <div className="flex items-center gap-4">
@@ -129,13 +129,13 @@ function MissionsHeader({ game, skin, onTheme }: { game: GameState; skin: TaskSk
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline gap-x-3">
                 <h2 className={`text-3xl font-bold leading-tight ${skin.font}`}>{levelTitle(level.level, game.theme)}</h2>
-                <span className="text-sm text-[rgba(255,255,255,0.65)]">Level {level.level}</span>
+                <span className="text-sm text-[rgba(255,255,255,0.82)]">Level {level.level}</span>
               </div>
               <div className="mt-2 h-2 max-w-md overflow-hidden rounded-full bg-[rgba(255,255,255,0.14)]" role="progressbar"
                 aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Progress to the next level">
                 <div className="h-full rounded-full transition-all duration-700" style={{ width: `${progress}%`, background: skin.accent }} />
               </div>
-              <p className="mt-1 text-xs text-[rgba(255,255,255,0.65)]">
+              <p className="mt-1 text-sm text-[rgba(255,255,255,0.82)]">
                 {fmt(game.xp)} XP{next ? ` · ${fmt(next.xp - game.xp)} to ${levelTitle(next.level, game.theme)}` : ' · Top level'}
               </p>
             </div>
@@ -150,7 +150,7 @@ function MissionsHeader({ game, skin, onTheme }: { game: GameState; skin: TaskSk
               </span>
             )}
             <span className={`${chip} tabular-nums`}><span data-es>Today</span> {todayXp >= 0 ? '+' : ''}{fmt(todayXp)} XP</span>
-            <label data-tour="missions-theme" className="ml-auto inline-flex items-center gap-2 text-xs text-[rgba(255,255,255,0.65)]">
+            <label data-tour="missions-theme" className="ml-auto inline-flex items-center gap-2 text-sm text-[rgba(255,255,255,0.82)]">
               <span data-es>Theme</span>
               <select value={game.theme} onChange={(e) => onTheme(e.target.value as GameTheme)}
                 // Dark so the browser draws its own list dark too, to match the banner.
@@ -181,11 +181,11 @@ function MissionSection({ tour, heading, set, empty, onSwap, swapUsed = false }:
     <section data-tour={tour} className="rounded-xl border border-gray-200 bg-white p-4">
       <h3 className="mb-3 flex flex-wrap items-baseline gap-x-2 text-base font-semibold text-gray-900">
         <Bi>{heading}</Bi>
-        {missions.length > 0 && <span className="text-sm font-normal text-gray-500">{done} of {missions.length} done</span>}
-        {swapUsed && <span className="ml-auto text-xs font-normal text-gray-400"><span data-es>Today’s swap used</span></span>}
+        {missions.length > 0 && <span className="text-sm font-normal text-gray-600">{done} of {missions.length} done</span>}
+        {swapUsed && <span className="ml-auto text-sm font-normal text-gray-500"><span data-es>Today’s swap used</span></span>}
       </h3>
       {missions.length === 0 ? (
-        <p className="text-sm text-gray-500"><Bi>{empty}</Bi></p>
+        <p className="text-sm text-gray-600"><Bi>{empty}</Bi></p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-3">
           {missions.map((m) => <MissionTile key={m.id} m={m} large onSwap={onSwap} />)}
@@ -242,13 +242,13 @@ function SideMissions({ onAdd }: { onAdd: (input: PersonalTaskInput) => void }) 
   return (
     <section data-tour="missions-side" className="rounded-xl border border-gray-200 bg-white p-4">
       <h3 className="mb-1 text-base font-semibold text-gray-900"><Bi>Side missions</Bi></h3>
-      <p className="mb-3 text-sm text-gray-500"><Bi>{seller
+      <p className="mb-3 text-sm text-gray-600"><Bi>{seller
         ? 'Work your role needs today. Add one to your list as a task; finishing it pays extra and counts for your role missions.'
         : 'Work your role needs today. Add one to your list as a task; finishing it pays extra.'}</Bi></p>
       {found === null ? (
-        <p className="text-sm text-gray-400"><span data-es>Looking…</span></p>
+        <p className="text-sm text-gray-500"><span data-es>Looking…</span></p>
       ) : list.length === 0 ? (
-        <p className="rounded-lg bg-gray-50 px-3 py-3 text-sm text-gray-500">
+        <p className="rounded-lg bg-gray-50 px-3 py-3 text-sm text-gray-600">
           <Bi>{failed ? 'Suggestions could not be loaded just now.' : 'Nothing waiting for your role right now.'}</Bi>
         </p>
       ) : (
@@ -257,10 +257,10 @@ function SideMissions({ onAdd }: { onAdd: (input: PersonalTaskInput) => void }) 
             <li key={s.id} className="flex items-start gap-2 rounded-lg border border-gray-100 px-3 py-2">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-gray-900">{s.title}</p>
-                <p className="text-xs text-gray-500">{s.why} · <span className="font-semibold text-amber-700">+{worth} XP</span></p>
+                <p className="text-sm text-gray-600">{s.why} · <span className="font-semibold text-amber-700">+{worth} XP</span></p>
               </div>
               <button type="button" onClick={() => add(s)} disabled={added.includes(s.id)}
-                className="inline-flex flex-shrink-0 items-center gap-1 rounded-md bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:bg-gray-200 disabled:text-gray-500">
+                className="inline-flex flex-shrink-0 items-center gap-1 rounded-md bg-brand-600 px-2 py-1 text-sm font-medium text-white hover:bg-brand-700 disabled:bg-gray-200 disabled:text-gray-600">
                 {added.includes(s.id) ? <span data-es>Added</span> : <><Plus size={12} /> <span data-es>Add</span></>}
               </button>
             </li>
@@ -313,10 +313,10 @@ function Collection({ game, onToggle }: { game: GameState; onToggle: (id: Cosmet
     <section data-tour="missions-collection" className="rounded-xl border border-gray-200 bg-white p-4">
       <div className="mb-3 flex items-baseline gap-2">
         <h3 className="flex-1 text-base font-semibold text-gray-900"><Bi>Collection</Bi></h3>
-        <span className="text-xs text-gray-500">{items} of {COSMETICS.length} · {got} of {badges.length} badges</span>
+        <span className="text-sm text-gray-600">{items} of {COSMETICS.length} · {got} of {badges.length} badges</span>
       </div>
 
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400"><Bi>For your Today scene</Bi></p>
+      <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-gray-500"><Bi>For your Today scene</Bi></p>
       <ol className="mb-4 space-y-1.5">
         {COSMETICS.map((c) => {
           const Icon = COSMETIC_ICON[c.id];
@@ -327,12 +327,12 @@ function Collection({ game, onToggle }: { game: GameState; onToggle: (id: Cosmet
             <li key={c.id} className={`flex items-center gap-2.5 rounded-lg border px-2.5 py-2 ${
               have ? 'border-amber-200 bg-amber-50' : isNext ? 'border-dashed border-amber-300' : 'border-dashed border-gray-200'
             }`}>
-              <span className={`inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full ${have ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-400'}`}>
+              <span className={`inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full ${have ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-500'}`}>
                 {have ? <Icon size={15} /> : <Lock size={13} />}
               </span>
               <div className="min-w-0 flex-1 text-sm">
-                <p className={`truncate font-medium ${have ? 'text-gray-900' : 'text-gray-500'}`}>{cosmeticName(game.theme, c.id)}</p>
-                <p className="text-[11px] text-gray-500">
+                <p className={`truncate font-medium ${have ? 'text-gray-900' : 'text-gray-600'}`}>{cosmeticName(game.theme, c.id)}</p>
+                <p className="text-sm text-gray-600">
                   {have
                     ? (shown ? 'On your Today scene' : 'Hidden')
                     : isNext
@@ -343,7 +343,7 @@ function Collection({ game, onToggle }: { game: GameState; onToggle: (id: Cosmet
               {have && (
                 <button type="button" onClick={() => onToggle(c.id, !shown)} aria-pressed={shown}
                   title={shown ? 'Hide it from your Today scene. You keep it.' : 'Show it on your Today scene'}
-                  className="inline-flex flex-shrink-0 items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50">
+                  className="inline-flex flex-shrink-0 items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-sm font-medium text-gray-600 hover:bg-gray-50">
                   {shown ? <><EyeOff size={12} /> <span data-es>Hide</span></> : <><Eye size={12} /> <span data-es>Show</span></>}
                 </button>
               )}
@@ -351,20 +351,20 @@ function Collection({ game, onToggle }: { game: GameState; onToggle: (id: Cosmet
           );
         })}
       </ol>
-      <p className="mb-4 text-[11px] text-gray-500">
+      <p className="mb-4 text-sm text-gray-600">
         <Bi>Each theme has its own version of every item. What you have earned stays yours, even if your level drops in Hard mode.</Bi>
       </p>
 
-      <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-400"><Bi>Badges</Bi></p>
+      <p className="mb-2 text-sm font-semibold uppercase tracking-wider text-gray-500"><Bi>Badges</Bi></p>
       <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
         {badges.map((b) => {
           const at = earned.get(b.id);
           return (
             <li key={b.id} title={at ? `Earned ${formatDate(at)}` : b.toGo ? `${b.toGo} so far` : 'Not earned yet'}
-              className={`flex flex-col items-center gap-1 rounded-lg px-2 py-2.5 text-center text-xs ${at ? 'bg-amber-50 text-amber-900' : 'bg-gray-50 text-gray-400'}`}>
+              className={`flex flex-col items-center gap-1 rounded-lg px-2 py-2.5 text-center text-sm ${at ? 'bg-amber-50 text-amber-900' : 'bg-gray-50 text-gray-500'}`}>
               <BadgeMedal id={b.id} earned={!!at} size={38} />
               <span className="font-medium leading-tight">{b.label}</span>
-              <span className="text-[11px] opacity-80">{at ? formatDate(at) : b.toGo ?? (b.id.startsWith('hard') ? 'Hard rules only' : '')}</span>
+              <span className="text-sm opacity-80">{at ? formatDate(at) : b.toGo ?? (b.id.startsWith('hard') ? 'Hard rules only' : '')}</span>
             </li>
           );
         })}
@@ -379,10 +379,10 @@ function SoundSwitch() {
   return (
     <div className="mt-4 flex items-center gap-3 border-t border-gray-100 pt-3">
       <button type="button" onClick={() => set(!on)} aria-pressed={on}
-        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${on ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
+        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-sm font-medium ${on ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
         {on ? <Volume2 size={14} /> : <VolumeX size={14} />} <span data-es>{on ? 'Sounds on' : 'Sounds off'}</span>
       </button>
-      <p className="text-[11px] text-gray-500"><Bi>On this computer only.</Bi></p>
+      <p className="text-sm text-gray-600"><Bi>On this computer only.</Bi></p>
     </div>
   );
 }

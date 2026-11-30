@@ -199,9 +199,9 @@ export function MissionList({ heading, set }: { heading: string; set: MissionSet
   const missions = set?.missions ?? [];
   return (
     <section>
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{heading}</h3>
+      <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-600">{heading}</h3>
       {missions.length === 0 ? (
-        <p className="text-sm text-gray-500"><Bi>New missions arrive when you next finish or add a task.</Bi></p>
+        <p className="text-sm text-gray-600"><Bi>New missions arrive when you next finish or add a task.</Bi></p>
       ) : (
         <ul className="space-y-2">
           {missions.map((m) => {
@@ -211,9 +211,9 @@ export function MissionList({ heading, set }: { heading: string; set: MissionSet
               <li key={m.id} className={m.done ? 'opacity-60' : ''}>
                 <div className="flex items-baseline gap-2 text-sm">
                   <span className={`flex-1 font-medium text-gray-900 ${m.done ? 'line-through' : ''}`}>{def.title}</span>
-                  <span className="text-xs text-brand-700">+{def.xp} XP</span>
+                  <span className="text-sm text-brand-700">+{def.xp} XP</span>
                 </div>
-                <p className="text-xs text-gray-500">{def.desc}</p>
+                <p className="text-sm text-gray-600">{def.desc}</p>
                 <div className="mt-1 flex items-center gap-2">
                   <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100">
                     <div
@@ -221,7 +221,7 @@ export function MissionList({ heading, set }: { heading: string; set: MissionSet
                       style={{ width: `${Math.round((m.progress / def.target) * 100)}%` }}
                     />
                   </div>
-                  <span className="text-[11px] text-gray-500">{m.progress}/{def.target}</span>
+                  <span className="text-sm text-gray-600">{m.progress}/{def.target}</span>
                 </div>
               </li>
             );
@@ -250,10 +250,10 @@ export function Suggestions({ onAdd }: { onAdd: (input: PersonalTaskInput) => vo
 
   return (
     <section>
-      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+      <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-600">
         {all ? 'Broker task ideas' : 'Suggested for today'}
       </h3>
-      <p className="mb-2 text-xs text-gray-500">
+      <p className="mb-2 text-sm text-gray-600">
         Each is worth its difficulty's XP plus {SUGGESTION_BONUS_XP} bonus, and counts for the &ldquo;suggested&rdquo; missions.
       </p>
       <ul className={`space-y-1.5 ${all ? 'max-h-80 overflow-y-auto pr-1' : ''}`}>
@@ -261,7 +261,7 @@ export function Suggestions({ onAdd }: { onAdd: (input: PersonalTaskInput) => vo
           <li key={s.id} className="flex items-start gap-2 rounded-lg border border-gray-100 px-2.5 py-2">
             <div className="min-w-0 flex-1">
               <p className="text-sm text-gray-900">{s.title}</p>
-              <p className="text-xs text-gray-500">
+              <p className="text-sm text-gray-600">
                 {TASK_DIFFICULTY_LABEL[s.difficulty]} · {TASK_XP[s.difficulty] + SUGGESTION_BONUS_XP} XP
               </p>
             </div>
@@ -269,14 +269,14 @@ export function Suggestions({ onAdd }: { onAdd: (input: PersonalTaskInput) => vo
               type="button"
               onClick={() => add(s)}
               disabled={added.includes(s.id)}
-              className="inline-flex flex-shrink-0 items-center gap-1 rounded-md bg-brand-600 px-2 py-1 text-xs font-medium text-white hover:bg-brand-700 disabled:bg-gray-200 disabled:text-gray-500"
+              className="inline-flex flex-shrink-0 items-center gap-1 rounded-md bg-brand-600 px-2 py-1 text-sm font-medium text-white hover:bg-brand-700 disabled:bg-gray-200 disabled:text-gray-600"
             >
               {added.includes(s.id) ? 'Added' : <><Plus size={12} /> Add</>}
             </button>
           </li>
         ))}
       </ul>
-      <button type="button" onClick={() => setAll((a) => !a)} className="mt-2 text-xs text-brand-700 hover:underline">
+      <button type="button" onClick={() => setAll((a) => !a)} className="mt-2 text-sm text-brand-700 hover:underline">
         {all ? 'Show only today\'s three' : `See all ${BROKER_SUGGESTIONS.length} ideas`}
       </button>
     </section>
@@ -287,13 +287,13 @@ export function RecentXp({ game }: { game: GameState }) {
   const recent = [...game.log].reverse().slice(0, 8);
   return (
     <section>
-      <h3 data-es className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Recent XP</h3>
+      <h3 data-es className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-600">Recent XP</h3>
       {recent.length === 0 ? (
-        <p data-es className="text-sm text-gray-500">Finish a task to earn your first XP.</p>
+        <p data-es className="text-sm text-gray-600">Finish a task to earn your first XP.</p>
       ) : (
         <ul className="space-y-1">
           {recent.map((e, i) => (
-            <li key={`${e.at}-${i}`} className="flex gap-2 text-xs">
+            <li key={`${e.at}-${i}`} className="flex gap-2 text-sm">
               <span className="min-w-0 flex-1 truncate text-gray-700">{e.label}</span>
               <span className={`font-medium ${e.xp < 0 ? 'text-red-600' : 'text-green-700'}`}>
                 {e.xp > 0 ? '+' : ''}{e.xp}
@@ -302,7 +302,7 @@ export function RecentXp({ game }: { game: GameState }) {
           ))}
         </ul>
       )}
-      <p className="mt-2 text-[11px] text-gray-500">
+      <p className="mt-2 text-sm text-gray-600">
         {game.tasksDone} tasks finished · {game.missionsDone} missions · longest streak {game.longestStreak} days
       </p>
     </section>
@@ -327,7 +327,7 @@ export function GameOptions({
     <section>
       {/* Gentle or Hard (2026-11-25): each set of rules said in full before
           it is picked, and a change into or out of Hard said with its day. */}
-      <h3 data-es className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Rules</h3>
+      <h3 data-es className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-600">Rules</h3>
       <div className="grid gap-2">
         {GAME_RULES.map((r) => {
           const on = game.rules === r;
@@ -337,52 +337,52 @@ export function GameOptions({
             <div key={r} className={`rounded-lg border p-2.5 ${on ? 'border-brand-500 bg-brand-50/40' : 'border-gray-200'}`}>
               <div className="flex items-center gap-2">
                 <span className="flex-1 text-sm font-semibold text-gray-900">
-                  <span data-es>{GAME_RULES_LABEL[r]}</span>{on && <span data-es className="ml-1.5 text-xs font-normal text-brand-700">· in force</span>}
+                  <span data-es>{GAME_RULES_LABEL[r]}</span>{on && <span data-es className="ml-1.5 text-sm font-normal text-brand-700">· in force</span>}
                 </span>
                 {!on && !waiting && (
                   <button type="button" disabled={locked} onClick={() => onOptions({ rules: r })}
-                    className="rounded-md border border-gray-300 px-2 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40">
+                    className="rounded-md border border-gray-300 px-2 py-0.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40">
                     <span data-es>Switch</span>
                   </button>
                 )}
               </div>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[11px] text-gray-600">
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm text-gray-600">
                 {GAME_RULES_TEXT[r].map((line) => <li key={line}>{line}</li>)}
               </ul>
               {waiting && pending && (
-                <p className="mt-1.5 text-[11px] font-medium text-amber-800">
+                <p className="mt-1.5 text-sm font-medium text-amber-800">
                   Starts {formatCalendarDate(pending.from)}.{' '}
                   <button type="button" onClick={() => onOptions({ rules: game.rules })} className="underline">Keep {GAME_RULES_LABEL[game.rules]}</button>
                 </p>
               )}
               {locked && game.hardAgainFrom && (
-                <p className="mt-1.5 text-[11px] text-gray-500">Can be chosen again from {formatCalendarDate(game.hardAgainFrom)}.</p>
+                <p className="mt-1.5 text-sm text-gray-600">Can be chosen again from {formatCalendarDate(game.hardAgainFrom)}.</p>
               )}
             </div>
           );
         })}
       </div>
       {game.rules === 'gentle' && (
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-gray-600">
+        <p className="mt-2 flex items-center gap-1.5 text-sm text-gray-600">
           <Shield size={13} className="text-brand-600" /> {game.shields} of {MAX_SHIELDS} streak shields
         </p>
       )}
       {showBadges && game.badges.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {game.badges.map((b) => (
-            <span key={b.id} className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+            <span key={b.id} className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-sm font-medium text-amber-800">
               <Award size={11} /> {badgeLabel(b.id)}
             </span>
           ))}
         </div>
       )}
 
-      <h3 data-es className="mb-2 mt-4 text-xs font-semibold uppercase tracking-wide text-gray-500">Your theme</h3>
-      <p className="text-[11px] text-gray-500">
+      <h3 data-es className="mb-2 mt-4 text-sm font-semibold uppercase tracking-wide text-gray-600">Your theme</h3>
+      <p className="text-sm text-gray-600">
         {GAME_THEMES[game.theme].label}: the look of this page and the name of every level, up to level 30,{' '}
         {levelTitle(GAME_LEVELS.length, game.theme)}. Changing it keeps your XP and level.
       </p>
-      <p className="mt-1 text-[11px] text-gray-500">
+      <p className="mt-1 text-sm text-gray-600">
         {(() => {
           // The collection (G3): one line saying how much of it is earned and what comes next.
           const have = COSMETICS.filter((c) => hasCosmetic(game, c.id)).length;
@@ -391,7 +391,7 @@ export function GameOptions({
             next ? `. Next at level ${next.level}: ${cosmeticName(game.theme, next.id)}.` : ', all of them.'} Each theme has its own version of every item.`;
         })()}
       </p>
-      <details className="mt-3 text-xs text-gray-500">
+      <details className="mt-3 text-sm text-gray-600">
         <summary data-es className="cursor-pointer">How XP works</summary>
         <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
           <li>Finishing a task, by its difficulty: {TASK_DIFFICULTIES.map((d) => `${TASK_DIFFICULTY_LABEL[d]} ${TASK_XP[d]} XP`).join(', ')}. Priority does not change it. Very hard and Epic tasks count as hard for missions.</li>
@@ -411,7 +411,7 @@ export function GameOptions({
         </ul>
       </details>
       {pending?.to === 'off' ? (
-        <p className="mt-3 text-xs text-amber-800">
+        <p className="mt-3 text-sm text-amber-800">
           Game mode turns off {formatCalendarDate(pending.from)}, after today is settled under Hard.{' '}
           <button type="button" onClick={() => onOptions({ enabled: true })} className="underline">Keep it on</button>
         </p>
@@ -419,7 +419,7 @@ export function GameOptions({
         <button
           type="button"
           onClick={() => onOptions({ enabled: false })}
-          className="mt-3 text-xs text-gray-500 hover:text-red-600"
+          className="mt-3 text-sm text-gray-600 hover:text-red-600"
         >
           {game.rules === 'hard' ? 'Turn game mode off (from the next working day)' : 'Turn game mode off'}
         </button>

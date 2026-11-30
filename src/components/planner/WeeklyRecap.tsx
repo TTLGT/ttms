@@ -41,7 +41,7 @@ export default function WeeklyRecap({ game }: { game: GameState }) {
       <Icon size={16} className="flex-shrink-0 text-amber-600" />
       <div>
         <p className="text-base font-bold leading-tight text-gray-900 tabular-nums">{value}</p>
-        <p className="text-[11px] text-gray-500" data-es>{label}</p>
+        <p className="text-sm text-gray-600" data-es>{label}</p>
       </div>
     </div>
   );
@@ -55,7 +55,7 @@ export default function WeeklyRecap({ game }: { game: GameState }) {
             {best ? <Bi>Your best week yet. Keep it going.</Bi> : week.xp > 0 ? <Bi>Here is how last week went. A fresh set of weekly missions is waiting.</Bi> : <Bi>A quiet week. A fresh set of weekly missions is waiting.</Bi>}
           </p>
         </div>
-        <button type="button" onClick={close} aria-label="Close" className="rounded p-1 text-gray-400 hover:text-gray-700"><X size={16} /></button>
+        <button type="button" onClick={close} aria-label="Close" className="rounded p-1 text-gray-500 hover:text-gray-700"><X size={16} /></button>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {stat(Sparkles, `${week.xp >= 0 ? '+' : ''}${fmt(week.xp)}`, 'XP earned')}

@@ -309,12 +309,12 @@ export function roomCss(skin: TaskSkin): string {
     '--c-border-gray-200': wash(g, 0.16),
     '--c-border-gray-300': wash(g, 0.24),
     '--c-border-gray-400': wash(g, 0.34),
-    '--c-text-gray-300':   wash(g, 0.32),
-    '--c-text-gray-400':   wash(g, 0.46),
-    '--c-text-gray-500':   wash(g, 0.6),
-    '--c-text-gray-600':   wash(g, 0.7),
-    '--c-text-gray-700':   wash(g, 0.8),
-    '--c-text-gray-800':   wash(g, 0.88),
+    '--c-text-gray-300':   wash(g, 0.4),
+    '--c-text-gray-400':   wash(g, 0.62),
+    '--c-text-gray-500':   wash(g, 0.74),
+    '--c-text-gray-600':   wash(g, 0.82),
+    '--c-text-gray-700':   wash(g, 0.88),
+    '--c-text-gray-800':   wash(g, 0.92),
     '--c-text-gray-900':   wash(g, 0.94),
     // The accents are pale (lilac, pink, cyan) because they were picked to
     // glow on a dark ground; as words on a light one they vanish. Halfway
@@ -341,9 +341,9 @@ export function roomCss(skin: TaskSkin): string {
     '--c-border-gray-300': lift(g, 0.36),
     '--c-border-gray-400': lift(g, 0.45),
     '--c-text-gray-300':   lift(g, 0.42),
-    '--c-text-gray-400':   lift(g, 0.55),
-    '--c-text-gray-500':   lift(g, 0.66),
-    '--c-text-gray-600':   lift(g, 0.75),
+    '--c-text-gray-400':   lift(g, 0.62),
+    '--c-text-gray-500':   lift(g, 0.76),
+    '--c-text-gray-600':   lift(g, 0.8),
     '--c-text-gray-700':   lift(g, 0.84),
     // The top inks have to be restated here even though dark has values of
     // its own: the light block above sets them on this same element, and
@@ -370,8 +370,8 @@ export function roomCss(skin: TaskSkin): string {
     '--c-border-gray-300': lift(g, 0.46),
     '--c-border-gray-400': lift(g, 0.55),
     '--c-text-gray-300':   lift(g, 0.52),
-    '--c-text-gray-400':   lift(g, 0.63),
-    '--c-text-gray-500':   lift(g, 0.72),
+    '--c-text-gray-400':   lift(g, 0.68),
+    '--c-text-gray-500':   lift(g, 0.76),
     '--c-text-gray-600':   lift(g, 0.8),
     '--c-text-gray-700':   lift(g, 0.87),
     // Restated for the same reason as in dark; a touch softer, as dim's are.

@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "5c4104b11d15f3b803d2d67f4a79f9da09866237",
+      "date": "2026-11-30T09:08:32-06:00",
+      "author": "erwindank",
+      "subject": "Give role missions only to brokers and Sales Managers, and the daily call buttons only to the people who make calls. Everybody else now gets a Today's 3 mission in place of Your role: finish one, two or all three of the day's picks, plus a weekly Sharp focus mission for finishing ten of them, and an unfinished role mission they already held is replaced without using their swap. The Calls button, today's targets and the team numbers are now for brokers, Sales Managers and admins (Operations), and hidden from dispatch, finance, HR and interns. The +1 buttons say what one tap adds: Cold call, Cold email, Referral asked. The Missions tab, tours, How XP works, the My tasks guide, the Spanish and CLAUDE.md describe the changes",
+      "body": ""
+    },
+    {
       "hash": "e9224698cbbd5ab8b86c1f238b62d6db223c4768",
       "date": "2026-11-30T08:30:16-06:00",
       "author": "erwindank",
