@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef, useState } from 'react';
 import { Flag, Trophy } from 'lucide-react';
 import { Bi } from '@/components/spanish/Es';
 import type { TaskSkin } from '@/components/tasks/taskSkins';
@@ -22,14 +23,23 @@ import {
 
 const fmt = (n: number) => n.toLocaleString('en-US');
 
-const VIEW_W = 800;
-const VIEW_H = 190;
+/**
+ * The route is laid out in real pixels at the card's own width rather than
+ * scaled from a fixed 800-wide picture. Scaled, everything grew with the
+ * window — on a wide screen the stop names came out twice the size of the
+ * page's own text. Now only the spacing of the stops follows the width; the
+ * lettering, the circles and the height stay the same size everywhere.
+ */
+const DEFAULT_W = 800;
+const VIEW_H = 170;
+/** Room at each end so the first and last stop names are not cut off. */
+const EDGE = 60;
 
 /** The start and each stop along a gentle S-curve, left to right. */
-function points(): { x: number; y: number }[] {
+function points(w: number): { x: number; y: number }[] {
   return Array.from({ length: CHAPTER_STOPS + 1 }, (_, i) => ({
-    x: 40 + (i * (VIEW_W - 80)) / CHAPTER_STOPS,
-    y: 96 + Math.sin(i * 1.15 + 0.4) * 42,
+    x: EDGE + (i * (w - EDGE * 2)) / CHAPTER_STOPS,
+    y: 86 + Math.sin(i * 1.15 + 0.4) * 38,
   }));
 }
 
@@ -53,7 +63,18 @@ export default function ChapterMap({ game, skin }: { game: GameState; skin: Task
   const today = calendarToday();
   const ch = chapterOf(game, today);
   const stops = chapterStops(game.theme, ch.month);
-  const pts = points();
+  const box = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(DEFAULT_W);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setW(Math.max(320, Math.round(el.clientWidth)));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const pts = points(w);
   const path = pathThrough(pts);
   const share = Math.min(1, ch.xp / CHAPTER_XP_GOAL);
   // Where the marker sits: between the last stop reached and the next, by XP.
@@ -82,7 +103,8 @@ export default function ChapterMap({ game, skin }: { game: GameState; skin: Task
         </p>
       </div>
 
-      <svg viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} className="block h-auto w-full" role="img"
+      <div ref={box}>
+      <svg viewBox={`0 0 ${w} ${VIEW_H}`} width={w} height={VIEW_H} className="block w-full" role="img"
         aria-label={`${chapterTitle(game.theme, ch.month)}: ${reached} of ${CHAPTER_STOPS} stops reached`}>
         {/* The whole road, then the part already travelled over it. */}
         <path d={path} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="6" strokeLinecap="round" />
@@ -99,7 +121,7 @@ export default function ChapterMap({ game, skin }: { game: GameState; skin: Task
                 stroke={hit ? '#ffffff' : 'rgba(255,255,255,0.45)'} strokeWidth="2" />
               {last && <text x={p.x} y={p.y + 4} textAnchor="middle" fontSize="11" fontWeight="700" fill={hit ? '#111827' : '#e5e7eb'}>★</text>}
               {i > 0 && (
-                <text x={p.x} y={above ? p.y - 16 : p.y + 26} textAnchor="middle" fontSize="12"
+                <text x={p.x} y={above ? p.y - 16 : p.y + 26} textAnchor="middle" fontSize="13"
                   fill={hit ? '#ffffff' : 'rgba(255,255,255,0.6)'} fontWeight={hit ? 600 : 400}>
                   {stops[i - 1]}
                 </text>
@@ -116,6 +138,7 @@ export default function ChapterMap({ game, skin }: { game: GameState; skin: Task
           </g>
         )}
       </svg>
+      </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 pb-4 text-xs text-[rgba(255,255,255,0.7)]">
         <span className="inline-flex items-center gap-1.5">

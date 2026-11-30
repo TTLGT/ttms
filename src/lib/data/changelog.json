@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "a5abccb84b95541826b8f471857c20367f363774",
+      "date": "2026-11-30T09:56:32-06:00",
+      "author": "erwindank",
+      "subject": "Lay out the Missions tab so neither column runs on alone. The Collection now spans the full width under both columns, with its items four to a row and its badges up to eight, instead of one long list in the side column; Recent XP and Rules sit beside the missions in its place, so the two columns end at about the same height",
+      "body": ""
+    },
+    {
       "hash": "a4e8188454b0bf15cacfe290dcc2b06d24161a3d",
       "date": "2026-11-30T09:26:45-06:00",
       "author": "erwindank",
