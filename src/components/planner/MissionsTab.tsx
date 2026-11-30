@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Eye, EyeOff, Flame, Lock, Plus, Shield, X } from 'lucide-react';
+import { Eye, EyeOff, Flame, Lock, Plus, Shield, Volume2, VolumeX, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { usePersonalTasks } from '@/lib/personalTasks';
 import { getPlanSuggestions } from '@/lib/dailyPlan';
@@ -18,6 +18,8 @@ import { THEME_FONT_VARS } from '@/components/tasks/themeFonts';
 import { Bi } from '@/components/spanish/Es';
 import { MissionTile } from './GameStrip';
 import ChapterMap from './ChapterMap';
+import WeeklyRecap from './WeeklyRecap';
+import { useGameSounds } from '@/lib/gameSounds';
 import { calendarToday, type PersonalTaskInput } from '@/types/task';
 import {
   COSMETICS, DAY_BADGES, GAME_LEVELS, GAME_THEMES, HARD_BADGES, MAX_SHIELDS, MILESTONE_BADGES, SUGGESTION_BONUS_XP, TASK_XP,
@@ -63,6 +65,7 @@ export default function MissionsTab() {
         </div>
       )}
 
+      <WeeklyRecap game={game} />
       <MissionsHeader game={game} skin={skin} onTheme={(theme) => saveGameOptions({ theme })} />
       {/* This month's chapter (G4), right under the level: the month's progress at a glance. */}
       <ChapterMap game={game} skin={skin} />
@@ -89,6 +92,7 @@ export default function MissionsTab() {
           </section>
           <section data-tour="missions-rules" className="rounded-xl border border-gray-200 bg-white p-4">
             <GameOptions game={game} onOptions={saveGameOptions} showBadges={false} />
+            <SoundSwitch />
           </section>
         </div>
       </div>
@@ -364,5 +368,19 @@ function Collection({ game, onToggle }: { game: GameState; onToggle: (id: Cosmet
         })}
       </ul>
     </section>
+  );
+}
+
+/** Sounds, per computer (G5) — see src/lib/gameSounds.ts for why it is not on the account. */
+function SoundSwitch() {
+  const [on, set] = useGameSounds();
+  return (
+    <div className="mt-4 flex items-center gap-3 border-t border-gray-100 pt-3">
+      <button type="button" onClick={() => set(!on)} aria-pressed={on}
+        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${on ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-gray-200 text-gray-600 hover:bg-gray-50'}`}>
+        {on ? <Volume2 size={14} /> : <VolumeX size={14} />} <span data-es>{on ? 'Sounds on' : 'Sounds off'}</span>
+      </button>
+      <p className="text-[11px] text-gray-500"><Bi>On this computer only.</Bi></p>
+    </div>
   );
 }

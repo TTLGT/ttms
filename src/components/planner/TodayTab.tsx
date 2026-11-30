@@ -20,6 +20,7 @@ import { taskXp } from '@/types/taskGame';
 import { Bi } from '@/components/spanish/Es';
 import { SalesTargetsCard } from './SalesTargets';
 import { TodayMissions } from './GameStrip';
+import WeeklyRecap from './WeeklyRecap';
 import QuickAdd from './QuickAdd';
 import {
   calendarToday, deadlineDay, duplicateInput, formatTime, isOverdue, occursOn,
@@ -161,6 +162,8 @@ export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => vo
 
         {playing && game && (
           <div>
+            {/* Monday's look back at last week (G5), once, above the scene. */}
+            <WeeklyRecap game={game} />
             <GameScene game={game} skin={skin} today={today} planned={picks.length > 0} reached={doneOfPicks} />
             {onOpenMissions && <TodayMissions game={game} onOpen={onOpenMissions} />}
           </div>

@@ -12,6 +12,7 @@ import TasksTab from '@/components/planner/TasksTab';
 import MissionsTab from '@/components/planner/MissionsTab';
 import GameModeSwitch from '@/components/planner/GameModeSwitch';
 import { GameStrip } from '@/components/planner/GameStrip';
+import GameSetup from '@/components/planner/GameSetup';
 import CalendarScreen from '@/components/calendar/CalendarScreen';
 import PlannerTour, { CALENDAR_TOUR, GAME_TOUR, TASKS_TOUR, TODAY_TOUR, type TourStep } from '@/components/planner/PlannerTour';
 import { BackToOldDialog } from '@/components/planner/PlannerSwitch';
@@ -102,7 +103,7 @@ function PlannerBody({ canSwitch }: { canSwitch: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const { profile } = useAuth();
-  const { tasks, game } = usePersonalTasks();
+  const { tasks, game, saveGameOptions } = usePersonalTasks();
   const playing = !!game?.enabled;
   const asked: Tab = isTab(params.get('tab')) ? (params.get('tab') as Tab) : 'today';
   // Missions exists only while game mode is on. Until the list is in, the
@@ -111,6 +112,8 @@ function PlannerBody({ canSwitch }: { canSwitch: boolean }) {
   const tab: Tab = asked === 'missions' && listLoaded && !playing ? 'today' : asked;
   const [goingBack, setGoingBack] = useState(false);
   const [touring, setTouring] = useState(false);
+  // G5: switching game mode on opens Missions with the three choices over it.
+  const [settingUp, setSettingUp] = useState(false);
 
   const tour = TOURS[tab];
   // The first visit to a tab starts its tour, once the account's record of
@@ -121,11 +124,13 @@ function PlannerBody({ canSwitch }: { canSwitch: boolean }) {
   useEffect(() => {
     if (!profile || autoStarted.current.has(tour.id)) return;
     if (tab === 'missions' && !playing) return;
+    // The setup comes first; the tour starts once it is closed.
+    if (settingUp) return;
     if (!tourSeen(profile.preferences?.toursSeen, tour.id)) {
       autoStarted.current.add(tour.id);
       setTouring(true);
     }
-  }, [tour, tab, playing, profile]);
+  }, [tour, tab, playing, profile, settingUp]);
 
   // The 10:00 line's link is `/dashboard/planner?plan=1`. From another page
   // the pop-up sees the address change by itself; already on this page the
@@ -159,7 +164,7 @@ function PlannerBody({ canSwitch }: { canSwitch: boolean }) {
           </nav>
           {/* Beside the tabs rather than on one of them, so it is found from Today too.
               Turning it on opens Missions, so the first thing seen is what it adds. */}
-          <GameModeSwitch onTurnedOn={() => choose('missions')} />
+          <GameModeSwitch onTurnedOn={() => { setSettingUp(true); choose('missions'); }} />
           <span className="flex-1" />
           <button type="button" onClick={() => setTouring(true)} title="Show me around this tab"
             aria-label="Show me around this tab"
@@ -196,6 +201,9 @@ function PlannerBody({ canSwitch }: { canSwitch: boolean }) {
             if (how !== 'nothing') void recordTour(tour.id, how === 'finished');
           }}
         />
+      )}
+      {settingUp && game?.enabled && (
+        <GameSetup game={game} onSave={saveGameOptions} onClose={() => setSettingUp(false)} />
       )}
       {goingBack && <BackToOldDialog tab={tab === 'missions' ? 'tasks' : tab} onClose={() => setGoingBack(false)} />}
     </>

@@ -1608,7 +1608,7 @@ role — with role missions from the pop-up's suggestion engine replacing
 G3 collection (about eight cosmetic unlocks per theme, badge art, a shorter
 level curve), G4 monthly chapter route maps, G5 feel (setup on switching on,
 level-up reveal, flying XP, weekly recap, sounds off by default, per
-computer). **G1–G4 are built.**
+computer). **G1–G5 are built — the redesign is finished.**
 
 - **The Game mode button is in the Planner's tab bar** (`GameModeSwitch.tsx`),
   and turning it on opens Missions.
@@ -1673,6 +1673,17 @@ computer). **G1–G4 are built.**
   never walks anybody back. The bonus is awarded with `walks = false` so it
   cannot move the chapter it pays for. Like all XP it moves only as a side
   effect of a save — no route sets the chapter.
+- **The feel (G5).** Turning game mode on from the Planner opens
+  `GameSetup` over Missions (theme, Gentle or Hard, sounds); every choice is
+  the ordinary options save, so Hard still waits for the next working day.
+  `GameFeedback` plays one sound per batch of events and flies the XP gained
+  up the screen; the level-up card is a reveal with confetti. **Sounds are
+  per computer** (`src/lib/gameSounds.ts`, localStorage, off by default) —
+  never put the switch on the account: on at home is not on in the office.
+  They are synthesised with Web Audio; no files. `WeeklyRecap` draws
+  `lastWeek`, which `ensureWeek()` closes on the first turn of a new week;
+  it shows only when that is the week just gone, until closed (per
+  browser). Everything that moves stops under `prefers-reduced-motion`.
 
 ### Shipper and consignee addresses — never an address on its own (2026-11-06)
 

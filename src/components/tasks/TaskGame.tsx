@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { PLAIN_SKIN, skinFor, type TaskSkin } from './taskSkins';
 import { artUrl } from './taskSkinArt';
 import { cosmeticName } from './gameSceneArt';
+import { Confetti } from './GameRewards';
+import { playGameSound, type GameSound } from '@/lib/gameSounds';
 import { CHAPTER_BONUS_XP, CHAPTER_STOPS, CHAPTER_XP_GOAL } from '@/types/gameChapters';
 import { LevelArt } from './LevelArt';
 import { Award, ChevronDown, ChevronUp, Plus, Shield, Target, Trophy, X } from 'lucide-react';
@@ -443,6 +445,35 @@ export function GameFeedback({
   const level = notices.find((n) => n.event.kind === 'level');
   const toasts = notices.filter((n) => n.event.kind !== 'level').slice(-4);
 
+  // G5: what is new since the last look gets one sound (the biggest thing in
+  // the batch) and, when XP was gained, one number that flies up the screen.
+  // Both are extras: the toasts below still say everything.
+  const seen = useRef(0);
+  const [flies, setFlies] = useState<{ id: number; amount: number }[]>([]);
+  useEffect(() => {
+    const fresh = notices.filter((n) => n.id > seen.current);
+    if (!fresh.length) return;
+    seen.current = Math.max(...fresh.map((n) => n.id));
+    const evs = fresh.map((n) => n.event);
+    const gained = evs.reduce((sum, e) => sum + (e.kind === 'xp' && e.amount > 0 ? e.amount : e.kind === 'mission' ? e.xp : 0), 0);
+    const pick = (): GameSound | null => {
+      const lv = evs.find((e) => e.kind === 'level');
+      if (lv && lv.kind === 'level') return lv.up ? 'level' : 'down';
+      if (evs.some((e) => e.kind === 'xp' && e.label.startsWith('Chapter complete'))) return 'chapter';
+      if (evs.some((e) => e.kind === 'mission')) return 'mission';
+      if (gained > 0) return 'xp';
+      if (evs.some((e) => e.kind === 'xp' && e.amount < 0)) return 'loss';
+      return null;
+    };
+    const sound = pick();
+    if (sound) playGameSound(sound);
+    if (gained > 0) {
+      const id = seen.current;
+      setFlies((list) => [...list.slice(-2), { id, amount: gained }]);
+      window.setTimeout(() => setFlies((list) => list.filter((f) => f.id !== id)), 1400);
+    }
+  }, [notices]);
+
   // Each toast goes by itself, oldest first; a level change waits for its button.
   const oldest = toasts[0]?.id;
   useEffect(() => {
@@ -453,6 +484,12 @@ export function GameFeedback({
 
   return (
     <>
+      {flies.map((f) => (
+        <div key={f.id} aria-hidden="true"
+          className="tt-xp-fly pointer-events-none fixed bottom-24 left-1/2 z-[65] whitespace-nowrap text-4xl font-black text-amber-500 [text-shadow:0_2px_8px_rgba(0,0,0,0.35)]">
+          +{fmt(f.amount)} XP
+        </div>
+      ))}
       <div className="pointer-events-none fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 flex-col items-center gap-2">
         {toasts.map(({ id, event }) => {
           if (event.kind === 'xp') {
@@ -547,8 +584,13 @@ function LevelMoment({
   }, [onClose]);
 
   const skin = skinFor(theme);
+  // G5: a level up is revealed rather than announced — rays turn behind the
+  // mark, the mark pops in, the title follows, confetti in the theme's
+  // colours. All of it stops under prefers-reduced-motion (globals.css).
+  const [fire] = useState(() => (up ? Date.now() : 0));
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+      {up && <Confetti fire={fire} colors={[skin.accent, '#ffffff', '#fde68a', '#93c5fd']} />}
       <div
         role="dialog"
         aria-modal="true"
@@ -574,8 +616,15 @@ function LevelMoment({
           >
             <X size={18} />
           </button>
-          <LevelArt level={level.level} theme={theme} size={88} color={up ? skin.accent : '#f87171'} className="mx-auto block" />
-          <p className={`mt-4 text-3xl font-bold ${skin.font}`}>{up ? 'Level up' : 'Level down'}</p>
+          <div className="relative mx-auto h-[88px] w-[88px]">
+            {up && (
+              <span aria-hidden="true" className="tt-level-rays absolute -inset-10 rounded-full opacity-60"
+                style={{ background: `repeating-conic-gradient(from 0deg, ${skin.accent}55 0deg 10deg, transparent 10deg 24deg)` }} />
+            )}
+            <LevelArt level={level.level} theme={theme} size={88} color={up ? skin.accent : '#f87171'}
+              className={`relative block ${up ? 'tt-level-pop' : ''}`} />
+          </div>
+          <p className={`mt-4 text-3xl font-bold ${skin.font} ${up ? 'tt-level-title' : ''}`}>{up ? 'Level up' : 'Level down'}</p>
         </div>
         <div className="px-8 pb-7 pt-5">
           <p className="text-sm text-gray-600">

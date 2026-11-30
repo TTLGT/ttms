@@ -715,6 +715,32 @@ export interface GameState {
   chapter: GameChapter | null;
   /** Months whose chapter was finished, 'YYYY-MM', oldest first. */
   chaptersDone: string[];
+  /** This week's totals, for next Monday's recap (G5). Keyed by weekStartOf(). */
+  thisWeek: GameWeek | null;
+  /** The last week that was played, as it closed. The recap shows it only when it is the week just gone. */
+  lastWeek: GameWeek | null;
+  /** The most XP in any one closed week, for "your best week yet". */
+  bestWeekXp: number;
+}
+
+/** One week's totals while game mode was on. */
+export interface GameWeek {
+  /** weekStartOf() of the week. */
+  key: string;
+  /** Net XP, everything included. */
+  xp: number;
+  /** Tasks finished for the first time. */
+  tasks: number;
+  missions: number;
+  /** Working days with something finished — filled in when the week closes. */
+  days: number;
+}
+
+function cleanWeek(raw: unknown): GameWeek | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.key !== 'string') return null;
+  return { key: r.key, xp: num(r.xp), tasks: num(r.tasks), missions: num(r.missions), days: num(r.days) };
 }
 
 export interface GameDay {
@@ -823,6 +849,9 @@ export function cleanGameState(raw: unknown): GameState {
     cosmeticsOff: Array.isArray(r.cosmeticsOff) ? (r.cosmeticsOff as unknown[]).filter(isCosmeticId) : [],
     curve: num(r.curve, 1),
     chapter: cleanChapter(r.chapter),
+    thisWeek: cleanWeek(r.thisWeek),
+    lastWeek: cleanWeek(r.lastWeek),
+    bestWeekXp: num(r.bestWeekXp),
     chaptersDone: Array.isArray(r.chaptersDone)
       ? (r.chaptersDone as unknown[]).filter((v): v is string => typeof v === 'string' && /^\d{4}-\d{2}$/.test(v)).slice(-120)
       : [],
@@ -907,6 +936,25 @@ export class GameTurn {
     day.xp += real;
     if (announce && real !== 0) this.events.push({ kind: 'xp', amount: real, label });
     if (walks && real > 0) this.walkChapter(real);
+    if (real !== 0) this.ensureWeek().xp += real;
+  }
+
+  /**
+   * This week's totals, rolling the last one over when a new week has begun:
+   * it is kept as `lastWeek` (with its working days, from the weekly missions'
+   * record, which is still the old week's at this point) for the recap.
+   */
+  private ensureWeek(): GameWeek {
+    const s = this.state;
+    const key = weekStartOf(this.today);
+    if (s.thisWeek?.key === key) return s.thisWeek;
+    if (s.thisWeek) {
+      const closed = { ...s.thisWeek, days: s.weekly?.key === s.thisWeek.key ? s.weekly.activeDates.length : 0 };
+      s.lastWeek = closed;
+      s.bestWeekXp = Math.max(s.bestWeekXp, closed.xp);
+    }
+    s.thisWeek = { key, xp: 0, tasks: 0, missions: 0, days: 0 };
+    return s.thisWeek;
   }
 
   /**
@@ -1035,6 +1083,8 @@ export class GameTurn {
   /** A new day's and a new week's missions, when the stored ones are for an earlier one. */
   private ensureSets() {
     const s = this.state;
+    // Before the weekly set is replaced: closing last week reads its days.
+    this.ensureWeek();
     if (s.daily?.key !== this.today) {
       s.daily = emptySet(this.today);
       for (const slot of DAILY_SLOTS) this.dealSlot(DAILY_MISSIONS, s.daily, slot);
@@ -1063,6 +1113,7 @@ export class GameTurn {
           m.done = true;
           paid.push(def.slot);
           this.state.missionsDone++;
+          this.ensureWeek().missions++;
           this.events.push({ kind: 'mission', title: def.title, weekly, xp: def.xp });
           this.award(def.xp, `${weekly ? 'Weekly' : 'Daily'} mission: ${def.title}`, false);
         }
@@ -1225,6 +1276,7 @@ export class GameTurn {
 
     if (firstTime) {
       s.tasksDone++;
+      this.ensureWeek().tasks++;
       // Past TRIVIAL_MISSION_CAP Trivial tasks a day still pay their own XP
       // and keep the streak, but stop counting toward missions.
       let counts = true;

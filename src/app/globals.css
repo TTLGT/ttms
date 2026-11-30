@@ -527,6 +527,22 @@ html.dark.dim .chat-ground[data-wallpaper='dots'] {
   .tt-stamp-in { animation: tt-stamp-in 450ms cubic-bezier(0.2, 1.6, 0.4, 1); }
   .tt-xp-rise { animation: tt-xp-rise 320ms ease-out; }
 }
+/* Game mode's feel (G5): the XP that flies up after a save, and the level-up reveal.
+   Without motion the flying number is simply not drawn — the toast still says it. */
+.tt-xp-fly { transform: translateX(-50%); }
+@keyframes tt-xp-fly { 0% { opacity: 0; transform: translate(-50%, 0) scale(0.6); } 15% { opacity: 1; transform: translate(-50%, -30px) scale(1.25); } 70% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -38vh) scale(0.85); } }
+@keyframes tt-level-pop { 0% { opacity: 0; transform: scale(0.3) rotate(-25deg); } 60% { opacity: 1; transform: scale(1.18) rotate(6deg); } 100% { transform: none; } }
+@keyframes tt-level-title { 0%, 35% { opacity: 0; transform: translateY(10px); } 100% { opacity: 1; transform: none; } }
+@keyframes tt-level-rays { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .tt-xp-fly { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tt-xp-fly { animation: tt-xp-fly 1.35s cubic-bezier(0.2, 0.8, 0.3, 1) forwards; }
+  .tt-level-pop { animation: tt-level-pop 700ms cubic-bezier(0.2, 1.4, 0.4, 1); }
+  .tt-level-title { animation: tt-level-title 900ms ease-out; }
+  .tt-level-rays { animation: tt-level-rays 14s linear infinite; }
+}
 /* The Today scene's "stop reached" caption: pops in, holds, fades. */
 .tt-scene-banner { transform: translate(-50%, -50%); }
 @keyframes tt-scene-banner { 0% { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } 15% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); } 25% { transform: translate(-50%, -50%) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
