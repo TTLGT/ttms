@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Columns3, Gamepad2, List, Plus, Search, StickyNote, Table2, X } from 'lucide-react';
+import { Columns3, List, Plus, Search, StickyNote, Table2, X } from 'lucide-react';
 import { usePersonalTasks } from '@/lib/personalTasks';
 import { useReminderEmails } from '@/lib/appSettings';
 import { useTaskDirectory } from '@/lib/taskContacts';
@@ -269,11 +269,7 @@ export default function TasksTab() {
               <span data-es>Show done</span> ({doneCount})
             </label>
           )}
-          <button type="button" aria-pressed={playing} onClick={() => saveGameOptions({ enabled: !playing })}
-            title={!playing ? 'Earn XP and levels for finishing tasks. Only you see it.' : game?.rules === 'hard' ? 'Under Hard rules, turning it off takes effect the next working day' : 'Turn game mode off'}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50">
-            <Gamepad2 size={15} /> <span data-es>{!playing ? 'Game mode' : game?.pendingChange?.to === 'off' ? 'Game mode (turning off)' : 'Game mode on'}</span>
-          </button>
+          {/* The Game mode switch is in the Planner's tab bar (GameModeSwitch), so it is found from every tab. */}
           {doneCount > 0 && (
             <button type="button" data-es
               onClick={() => {

@@ -320,6 +320,7 @@ export function PlannerTodayScreen() {
       <div className="mb-2 flex items-center gap-2">
         <b className="text-[13px] text-gray-900">Planner</b>
         <span className="flex gap-1"><Pill on>Today</Pill><Pill>Tasks</Pill><Pill>Calendar</Pill></span>
+        <Pill>Game mode</Pill>
         <span className="ml-auto h-4 w-4 rounded-full border border-brand-500 text-center text-[9px] font-bold leading-[14px] text-brand-700">?</span>
       </div>
       <div className="relative mb-2 flex items-end gap-3 rounded-lg border border-gray-200 p-2">
@@ -375,6 +376,7 @@ export function PlannerTasksScreen() {
       <div className="mb-2 flex items-center gap-2">
         <b className="text-[13px] text-gray-900">Planner</b>
         <span className="flex gap-1"><Pill>Today</Pill><Pill on>Tasks</Pill><Pill>Calendar</Pill></span>
+        <Pill>Game mode</Pill>
       </div>
       <div className="grid grid-cols-5 gap-2">
         <div className="col-span-3 flex flex-col gap-2">
@@ -423,6 +425,7 @@ export function PlannerCalendarScreen() {
       <div className="mb-2 flex items-center gap-2">
         <b className="text-[13px] text-gray-900">Planner</b>
         <span className="flex gap-1"><Pill>Today</Pill><Pill>Tasks</Pill><Pill on>Calendar</Pill></span>
+        <Pill>Game mode</Pill>
       </div>
       <div className="grid grid-cols-5 gap-2">
         <div className="col-span-3 rounded-lg border border-gray-200 p-2">

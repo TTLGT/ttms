@@ -180,7 +180,7 @@ export const TASKS_GUIDE: Guide = {
     {
       id: 'game',
       title: b('Game mode (optional)', 'Modo juego (opcional)'),
-      intro: b('Turn on game mode if you like a scoreboard. It is private: nobody else ever sees your level or XP, and there is no leaderboard.', 'Activa el modo juego si te gusta un marcador. Es privado: nadie más ve tu nivel ni tu XP, y no hay tabla de posiciones.'),
+      intro: b('Turn on game mode if you like a scoreboard. It is private: nobody else ever sees your level or XP, and there is no leaderboard. On the Planner, the Game mode button is beside the Today, Tasks and Calendar tabs.', 'Activa el modo juego si te gusta un marcador. Es privado: nadie más ve tu nivel ni tu XP, y no hay tabla de posiciones. En el Planner, el botón Modo juego está junto a las pestañas Hoy, Tareas y Calendario.'),
       screen: 'tasks-game',
       steps: [
         { spot: 1, text: b('Your level, title and XP to the next level. Pick a theme: Freight brokerage (Trainee → Freight Hall of Famer), Wizarding, Empires, Fairy worlds, Outer space or Pirates.', 'Tu nivel, título y XP para el siguiente nivel. Elige un tema: Freight brokerage (Trainee → Freight Hall of Famer), Magos, Imperios, Mundos de hadas, Espacio o Piratas.') },

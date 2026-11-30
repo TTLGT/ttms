@@ -9,6 +9,7 @@ import { PersonalTasksProvider } from '@/lib/personalTasks';
 import { choosePlanner, recordTour, tourSeen, usePlanner } from '@/lib/planner';
 import TodayTab from '@/components/planner/TodayTab';
 import TasksTab from '@/components/planner/TasksTab';
+import GameModeSwitch from '@/components/planner/GameModeSwitch';
 import CalendarScreen from '@/components/calendar/CalendarScreen';
 import PlannerTour, { CALENDAR_TOUR, TASKS_TOUR, TODAY_TOUR, type TourStep } from '@/components/planner/PlannerTour';
 import { BackToOldDialog } from '@/components/planner/PlannerSwitch';
@@ -134,6 +135,8 @@ function Planner() {
               </button>
             ))}
           </nav>
+          {/* Beside the tabs rather than on one of them, so it is found from Today too. */}
+          <GameModeSwitch />
           <span className="flex-1" />
           {tour && (
             <button type="button" onClick={() => setTouring(true)} title="Show me around this tab"

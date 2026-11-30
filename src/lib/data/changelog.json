@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "e6a4f8ad16bd99c0323150187d51f9248a5078a0",
+      "date": "2026-11-25T15:07:03-06:00",
+      "author": "erwindank",
+      "subject": "Add the animated scene to the Planner's Today tab, the last part of step 7 of the Planner redesign. With game mode on, each theme has its own moving scene and vehicle: a truck on a night highway, a wizard on a broom past the towers, a horse-drawn carriage at sunset, a dragonfly in a glade, a rocket past the planets and a galleon at sea. A row of four stops along the bottom is the day's route, a start and one stop for each of Today's 3; ticking a pick lights its stop, the vehicle travels to it and the stop's name shows across the scene, and the third says the route is complete. The level, XP, streak, shields and today's XP sit over the top. Reaching level 5 unlocks an extra for the vehicle (a reefer trailer, a golden broom, a royal purple carriage, golden wings, a gold hull, black sails), named on the level-up card and kept for good. The scene pauses when off screen and shows a still picture for anyone who has asked their computer for less motion. The game tour and the My tasks guide describe it",
+      "body": ""
+    },
+    {
       "hash": "744d9c52f3ddf6401830bc08c139e9740ed87ef2",
       "date": "2026-11-25T14:40:41-06:00",
       "author": "erwindank",
