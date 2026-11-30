@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "732e44cb89e5cfca527afd2a6cfc0308d54c2e10",
+      "date": "2026-11-30T10:16:43-06:00",
+      "author": "erwindank",
+      "subject": "Keep the chapter map's lettering a normal size on wide screens. The route was one fixed picture stretched to the card's width, so on a wide screen the stop names, circles and gaps all grew with it. It is now laid out at the card's own width: the stops spread across the card as before, while the names stay at 13 pixels and the card is a little shorter",
+      "body": ""
+    },
+    {
       "hash": "a5abccb84b95541826b8f471857c20367f363774",
       "date": "2026-11-30T09:56:32-06:00",
       "author": "erwindank",

@@ -189,8 +189,11 @@ export const ES_PLANNER: Record<string, string> = {
   'None for today': 'Ninguna para hoy',
   'Add one for today': 'Agregar una para hoy',
   // Planning more than the 3, and from Today (2026-11-30)
-  'Tap up to 3 for Today’s 3. Anything more you tap goes on today too, with its own time. Already done something from an earlier day? Mark it Done':
-    'Toca hasta 3 para tus 3 de hoy. Lo que toques de más también va a hoy, con su propia hora. ¿Ya hiciste algo de un día anterior? Márcalo como Hecho.',
+  'What is Today’s 3?': '¿Qué son tus 3 de hoy?',
+  'The three things today that find clients, move loads or bring in revenue. Choosing them first protects time for them. They go to the top of your Today tab and get the first free times on your calendar, before calls and requests fill the day':
+    'Las tres cosas de hoy que consiguen clientes, mueven cargas o traen ingresos. Elegirlas primero te asegura tiempo para ellas. Van arriba en tu pestaña Hoy y reciben las primeras horas libres de tu calendario, antes de que las llamadas y solicitudes llenen el día.',
+  'Use the suggested 3, or tick your own below — the first 3 you tick become Today’s 3. Anything more you tick goes on today too, with its own time. Already done something from an earlier day? Mark it Done':
+    'Usa las 3 sugeridas, o marca las tuyas abajo: las primeras 3 que marques son tus 3 de hoy. Lo que marques de más también va a hoy, con su propia hora. ¿Ya hiciste algo de un día anterior? Márcalo como Hecho.',
   'Also today': 'También hoy',
   'Already settled?': '¿Ya está resuelta?',
   'Add a task with details': 'Agregar una tarea con detalles',

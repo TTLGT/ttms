@@ -500,6 +500,10 @@ export function PlannerPopupScreen() {
             <div className="mt-1 flex gap-1">{[0, 1, 2].map((i) => <span key={i} className={`h-1 flex-1 rounded-full ${i === 0 ? 'bg-amber-300' : 'bg-white/25'}`} />)}</div>
           </div>
           <div className="space-y-1.5 p-2">
+            <div className="rounded-md border border-brand-200 bg-brand-50 px-1.5 py-1">
+              <b className="text-[9px] text-gray-900">What is Today&rsquo;s 3?</b>
+              <div className="text-[8px] text-gray-600">The three things today that find clients, move loads or bring in revenue…</div>
+            </div>
             <div className="relative rounded-md border-2 border-amber-400 bg-amber-50 p-1.5">
               <div className="flex items-center justify-between"><span className="text-[8px] font-bold uppercase text-amber-800">Suggested 3</span><Btn primary>Use these 3</Btn></div>
               <ol className="mt-0.5 list-decimal pl-3 text-[9px] font-semibold text-gray-900">

@@ -765,6 +765,15 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
       .filter((x) => x.items.length);
     body = loading ? <Spinner /> : (
       <>
+        {/* Said once, up front: the suggested box and every checkbox below
+            only make sense once "Today's 3" means something. People met the
+            term here first and had to guess (2026-11-30). */}
+        <div className="mb-3 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2">
+          <p className="text-sm font-bold text-gray-900"><Bi>What is Today’s 3?</Bi></p>
+          <p className="mt-0.5 text-xs text-gray-700">
+            <Bi>The three things today that find clients, move loads or bring in revenue. Choosing them first protects time for them. They go to the top of your Today tab and get the first free times on your calendar, before calls and requests fill the day.</Bi>
+          </p>
+        </div>
         {suggested.length > 0 && (
           <div data-tour="popup-suggested" className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -784,7 +793,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
           </div>
         )}
         <p className="mt-3 text-xs text-gray-500">
-          <Bi>Tap up to 3 for Today’s 3. Anything more you tap goes on today too, with its own time. Already done something from an earlier day? Mark it Done.</Bi>
+          <Bi>Use the suggested 3, or tick your own below — the first 3 you tick become Today’s 3. Anything more you tick goes on today too, with its own time. Already done something from an earlier day? Mark it Done.</Bi>
         </p>
         {onToday.length > 0 && <Group label="Already on today" Icon={ListChecks} {...groupProps} {...closeProps} items={onToday} />}
         {lateOrDue.length > 0 && <Group label="Late or due" Icon={AlertCircle} {...groupProps} {...closeProps} items={lateOrDue} />}
