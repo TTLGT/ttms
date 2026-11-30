@@ -67,9 +67,11 @@ import {
  * **Inside the Planner (`embedded`, step 6, 2026-11-25)** the same calendar
  * is drawn lighter: the layer chips fold into one Layers menu; the side
  * column is the mini month, a tray of tasks with no time to drag onto the
- * calendar, the chosen day, and (admin, HR) upcoming celebrations; and the
- * other four panels — reminder delivery, planning, my shared plan and the
- * celebration reminder rules — move behind a Settings button, unchanged.
+ * calendar, the chosen day, the planning times (back in the column since
+ * 2026-11-30 — behind Settings nobody saw them) and (admin, HR) upcoming
+ * celebrations; and the other three panels — reminder delivery, my shared
+ * plan and the celebration reminder rules — sit behind a Settings button,
+ * unchanged.
  * Items open in the side-panel editor. The old Calendar page is untouched.
  */
 export default function CalendarScreen({ embedded = false }: {
@@ -413,14 +415,22 @@ export default function CalendarScreen({ embedded = false }: {
               onClose={() => setPicked(null)}
             />
           ) : null}
-          asideBottom={embedded ? (hr && cel ? (
-            <UpcomingCelebrations
-              data={cel}
-              showing={kinds}
-              formatCalendarDate={formatCalendarDate}
-              onPick={(o) => { setSelected(o.date); setPicked(o); }}
-            />
-          ) : null) : (
+          asideBottom={embedded ? (
+            <>
+              {/* Planning times stay in sight (asked 2026-11-30): seeing when
+                  you plan, and setting it in a click, is the panel's whole
+                  job, and tucked into Settings nobody found it. */}
+              <PlanningPanel tasks={tasks} />
+              {hr && cel && (
+                <UpcomingCelebrations
+                  data={cel}
+                  showing={kinds}
+                  formatCalendarDate={formatCalendarDate}
+                  onPick={(o) => { setSelected(o.date); setPicked(o); }}
+                />
+              )}
+            </>
+          ) : (
             <>
               {deliveryPanel}
               <PlanningPanel tasks={tasks} />
@@ -462,7 +472,6 @@ export default function CalendarScreen({ embedded = false }: {
             </header>
             <div className="space-y-4 p-4">
               {deliveryPanel}
-              <PlanningPanel tasks={tasks} />
               <MySharedPlanPanel />
               {hr && cel && (
                 <CelebrationReminderPanel

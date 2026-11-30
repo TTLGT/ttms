@@ -1373,6 +1373,23 @@ on `personalTasks/{uid}.dailyPlan` through `/api/me/planner/day`.
   `PLAN_ITEM_MINUTES` in the next free slot, then Today's 3, then an optional
   share, then the answer. `DAILY_PLAN_CHANGED_EVENT` makes an open task store
   read itself again.
+- **A task is offered as where it already is** (2026-11-30, `planSituation()`
+  and `handlingsFor()` in `dailyPlan.ts`). Booked today keeps its slot, shown
+  and never re-placed; left open on an earlier day is rescheduled through the
+  reschedule route (default) or copied with or without its steps
+  (`copyForToday()`, a one-off); planned later is moved or copied, from the
+  folded Coming up list or by typing its name (`sameTitleTask()`).
+  **Same task on different days** (`dayBoundGroups()`: a planning slot, or one
+  title on two or more dates) is a card: old open copies are closed Done or
+  Not done on their own day, never moved onto today, and "Add one for today"
+  makes a planning slot through `POST /api/me/planning` — only for a group
+  whose copies carry `planning`. The title only groups for drawing; it never
+  links anything to the planning card.
+- **Closing the day uses the same treatment**: each row is Done, Not done or
+  Tomorrow, and Tomorrow is the reschedule route (today's copy stays marked
+  Rescheduled, tomorrow's keeps its steps and progress). Same-task-each-day
+  rows get no Tomorrow. The rows are fixed when the card opens, so a closed
+  one stays on it showing how it ended.
 - **Snoozing is the server's count**: 15 minutes, then 5, then only "Just one
   thing" (`SNOOZE_MINUTES`). The length comes from `snoozes`, never the
   request. An orange bar counts down across every page while snoozed; after
@@ -1535,10 +1552,12 @@ leads (`LeadsBoard`, `?tab=leads`). Counted goals: `GOAL_COUNTERS` in
 `/dashboard/calendar`) nothing changed.
 
 - **Layers** is one menu holding the same layer switches. **Settings** is a
-  side panel holding the four panels the side column used to carry —
-  reminder delivery, `PlanningPanel`, `MySharedPlanPanel`, the celebration
-  reminder rules — unchanged. The side column is the mini month, the tray,
-  the chosen day and (admin, HR) upcoming celebrations.
+  side panel holding three panels the side column used to carry — reminder
+  delivery, `MySharedPlanPanel`, the celebration reminder rules — unchanged.
+  The side column is the mini month, the tray, the chosen day,
+  `PlanningPanel` and (admin, HR) upcoming celebrations. **Keep the planning
+  times in the column**: moved behind Settings they went unseen, and seeing
+  and setting them in a click is the panel's whole point (2026-11-30).
 - **The tray** (`ScheduleTray.tsx`) lists open tasks with no time, in queue
   order, and only starts a drag in the calendar's own format
   (`TASK_DRAG_TYPE` + `OCCURRENCE_DRAG_TYPE`). The drop is the calendar's

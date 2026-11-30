@@ -466,6 +466,12 @@ export function PlannerCalendarScreen() {
             <div className="text-[9px] text-gray-600">10:00 Send rates</div>
             <Spot n={4} at="tr" />
           </div>
+          {/* The planning times, in the column since 2026-11-30. */}
+          <div className="rounded-lg border border-gray-200 p-2">
+            <div className="font-semibold text-gray-900">Planning</div>
+            <div className="text-[9px] text-gray-600">Morning review · 7:15 AM</div>
+            <div className="text-[9px] text-gray-600">Plan for tomorrow · 3:45 PM</div>
+          </div>
         </div>
       </div>
     </Frame>

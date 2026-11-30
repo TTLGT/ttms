@@ -4,11 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  ArrowLeft, Building2, CalendarClock, Check, CheckCircle2, Circle, Clock, Coffee, GraduationCap, Inbox, ListChecks, Plus, Sparkles, Sun, Truck, X,
+  AlertCircle, ArrowLeft, Building2, CalendarClock, CalendarDays, Check, ChevronDown, Clock, Coffee, Copy,
+  GraduationCap, Inbox, ListChecks, Plus, Sparkles, Sun, Truck, X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { createMyTask, listMyTasks, saveMyTodayPicks, updateMyTask } from '@/lib/personalTasks';
-import { getMyPlanningDay } from '@/lib/planning';
+import { createMyTask, listMyTasks, rescheduleMyTask, saveMyTodayPicks, updateMyTask } from '@/lib/personalTasks';
+import { getMyPlanningDay, scheduleMyPlanning } from '@/lib/planning';
 import { answerDayPlan, answerDayPlanWithGame, cachedDayPlan, getDayPlan, getPlanSuggestions, shareDayPlan, type DayPlanReply } from '@/lib/dailyPlan';
 import { recordTour, tourSeen } from '@/lib/planner';
 import { useDateFormatters } from '@/lib/useDateFormatters';
@@ -17,16 +18,19 @@ import { SalesTargetsCard, TargetSteppers } from './SalesTargets';
 import { setTodayTargets, useMySalesDay } from '@/lib/salesDay';
 import type { SalesTargets } from '@/types/salesDay';
 import { Bi } from '@/components/spanish/Es';
-import { MAX_TASK_TITLE, formatTime, isOverdue, occursOn, type PersonalTask } from '@/types/task';
+import { MAX_TASK_TITLE, formatTime, isOverdue, occursOn, outcomeOf, timeRange, type PersonalTask, type TaskOutcome } from '@/types/task';
 import { MAX_TODAY_PICKS, canPickForToday, picksIn, tasksForToday } from '@/types/planner';
-import { PLANNING_ASK_EVENT, addMinutes, freeStarts, officeNowTime, shiftQuarterHours, type DayItem, type PlanningDay } from '@/types/planning';
+import {
+  MORNING_ASK_UNTIL, PLANNING_CHANGED_EVENT, PLANNING_COPY, PLANNING_DEFAULT_DURATION, PLANNING_DEFAULT_TIME,
+  PLANNING_ASK_EVENT, addMinutes, freeStarts, officeNowTime, shiftQuarterHours, type DayItem, type PlanningDay,
+} from '@/types/planning';
 import { nextWorkingDay } from '@/types/dayPlan';
 import { dayOf, levelFor, levelTitle, type GameState } from '@/types/taskGame';
 import {
-  DAILY_PLAN_CHANGED_EVENT, DAILY_PLAN_OPEN_EVENT, PLAN_ITEM_MINUTES, PLAN_NOW_PARAM,
-  SUGGESTION_GROUPS, SUGGESTION_GROUP_LABEL, closeDayAt, nextSnoozeMinutes, popupMode, questionsFor,
-  roleSuggestionId,
-  type PlanSuggestion, type PopupMode, type SuggestionGroup,
+  COMING_UP_DAYS, DAILY_PLAN_CHANGED_EVENT, DAILY_PLAN_OPEN_EVENT, MAX_COMING_UP, PLAN_HANDLING_LABEL, PLAN_ITEM_MINUTES, PLAN_NOW_PARAM,
+  SUGGESTION_GROUPS, SUGGESTION_GROUP_LABEL, closeDayAt, copyForToday, dayBoundGroups, handlingsFor, minusMinutes,
+  nextSnoozeMinutes, offersAddToday, planSituation, popupMode, questionsFor, roleSuggestionId, sameTitleTask, stepsLine,
+  type DayBoundGroup, type PlanHandling, type PlanSuggestion, type PopupMode, type SuggestionGroup,
 } from '@/types/dailyPlan';
 
 /**
@@ -250,19 +254,47 @@ type Step = 'pick' | 'think' | 'targets' | 'times' | 'share' | 'done' | 'off';
 
 const GROUP_ICON: Record<SuggestionGroup, typeof Truck> = { queues: Inbox, loads: Truck, clients: Building2, learning: GraduationCap };
 
-function choiceFromTask(t: PersonalTask, today: string): Choice {
+/**
+ * A task from the list, saying where it already is — booked today at a time,
+ * left open on an earlier day, planned for a later one — and how far its
+ * steps have got, so nobody picks it without knowing what it is.
+ */
+function choiceFromTask(t: PersonalTask, today: string, day: (d: string) => string): Choice {
   const late = isOverdue(t, today);
   const urgent = t.priority === 'high';
+  const where = planSituation(t, today);
+  const when = where === 'today' ? (t.time ? `Today ${timeRange(t)}` : 'Today, no set time')
+    : where === 'earlier' ? `Left open on ${day(t.date!)}`
+      : where === 'later' ? `Planned for ${day(t.date!)}`
+        : t.dueDate ? `Due ${day(t.dueDate)}` : 'No day yet';
   return {
     key: `t:${t.id}`,
     title: t.title,
-    why: late ? 'Late' : urgent ? 'Urgent' : t.time && t.date === today ? `Today at ${formatTime(t.time)}` : 'On your list for today',
+    why: [late ? 'Late' : urgent ? 'Urgent' : '', when, stepsLine(t)].filter(Boolean).join(' · '),
     task: t,
     suggestion: null,
     // Late and urgent work comes before most of what TTMS finds; an ordinary
-    // task for today sits between a load moving today and the paperwork.
-    score: late ? 0.5 : urgent ? 1.5 : 3.5,
+    // task for today sits between a load moving today and the paperwork; one
+    // planned for another day comes after all of it.
+    score: late ? 0.5 : urgent ? 1.5 : where === 'later' ? 7 : 3.5,
   };
+}
+
+/** What each choice does, in a line, under the chips. */
+function handlingHint(h: PlanHandling, t: PersonalTask, day: (d: string) => string): string {
+  const on = t.date ? day(t.date) : '';
+  switch (h) {
+    case 'keep': return '';
+    case 'reschedule': return `Stays on ${on} marked Rescheduled. Today’s copy carries its steps and how far they got.`;
+    case 'move': return on ? `Moves from ${on} to today, steps and all.` : 'Gets today as its day.';
+    case 'copySteps': return `A new task for today with the same steps, unticked. The original stays${on ? ` on ${on}` : ''}.`;
+    case 'copyBare': return `A new task for today${t.steps.length ? ' without the steps' : ''}. The original stays${on ? ` on ${on}` : ''}.`;
+  }
+}
+
+function plusDays(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 function choiceFromSuggestion(s: PlanSuggestion): Choice {
@@ -328,7 +360,48 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     if (!tourSeen(profile.preferences?.toursSeen, 'popup')) setTouring(true);
   }, [step, profile, tasks, suggestions]);
 
-  const mine = useMemo(() => (tasks ? tasksForToday(tasks, today).filter(canPickForToday).map((t) => choiceFromTask(t, today)) : []), [tasks, today]);
+  /** What planning each picked task for today does to it; absent means the first offered. */
+  const [handling, setHandling] = useState<Record<string, PlanHandling>>({});
+  /** Tasks brought in from Coming up or by typing their name. */
+  const [pulled, setPulled] = useState<string[]>([]);
+  const [showLater, setShowLater] = useState(false);
+  /** A typed title already on the list, waiting on "Use that one" or "Add a new one". */
+  const [match, setMatch] = useState<{ title: string; task: PersonalTask } | null>(null);
+  const [groupBusy, setGroupBusy] = useState<string | null>(null);
+
+  // The same task on different days ("Review my plan for today", "Plan for
+  // tomorrow"): each copy is for its own day, so an old open one is closed
+  // as Done or Not done on its card rather than offered for today.
+  const dayGroups = useMemo(() => (tasks ? dayBoundGroups(tasks, today) : []), [tasks, today]);
+  const inGroups = useMemo(() => new Set(dayGroups.flatMap((g) => g.ids)), [dayGroups]);
+  const earlierInGroups = useMemo(() => new Set(dayGroups.flatMap((g) => g.earlier.map((t) => t.id))), [dayGroups]);
+  const nowTime = officeNowTime();
+  const groupCards = dayGroups.filter((g) => g.earlier.length > 0
+    || (g.planning !== null && offersAddToday(g, nowTime, MORNING_ASK_UNTIL)));
+
+  const mine = useMemo(
+    () => (tasks
+      ? tasksForToday(tasks, today).filter(canPickForToday).filter((t) => !earlierInGroups.has(t.id))
+        .map((t) => choiceFromTask(t, today, formatCalendarDate))
+      : []),
+    [tasks, today, earlierInGroups, formatCalendarDate],
+  );
+  const onToday = mine.filter((c) => c.task && planSituation(c.task, today) === 'today');
+  const lateOrDue = mine.filter((c) => !onToday.includes(c));
+
+  // Open tasks planned for the next two weeks, folded away: anything here can
+  // be brought forward to today (or copied), which is what "move it" means.
+  const later = useMemo(() => {
+    if (!tasks) return [];
+    const until = plusDays(today, COMING_UP_DAYS);
+    const shown = new Set(mine.map((c) => c.key));
+    return tasks
+      .filter((t) => canPickForToday(t) && !!t.date && t.date > today && t.date <= until
+        && !inGroups.has(t.id) && !shown.has(`t:${t.id}`))
+      .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '') || (a.time ?? '99').localeCompare(b.time ?? '99'))
+      .slice(0, MAX_COMING_UP)
+      .map((t) => choiceFromTask(t, today, formatCalendarDate));
+  }, [tasks, today, mine, inGroups, formatCalendarDate]);
 
   // A suggestion for a load already on one of their open tasks is on their list already.
   const found = useMemo(() => {
@@ -339,22 +412,106 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
 
   const all = useMemo(() => {
     const map = new Map<string, Choice>();
-    for (const c of [...mine, ...found, ...own]) map.set(c.key, c);
-    // A pick from Today's 3 that is not due today still has to be drawn.
-    for (const t of tasks ?? []) if (picked.includes(`t:${t.id}`) && !map.has(`t:${t.id}`)) map.set(`t:${t.id}`, choiceFromTask(t, today));
+    for (const c of [...mine, ...later, ...found, ...own]) map.set(c.key, c);
+    // A pick from Today's 3 that is not due today, or a task brought in by
+    // name, still has to be drawn.
+    for (const t of tasks ?? []) {
+      const key = `t:${t.id}`;
+      if ((picked.includes(key) || pulled.includes(t.id)) && !map.has(key)) map.set(key, choiceFromTask(t, today, formatCalendarDate));
+    }
     return map;
-  }, [mine, found, own, tasks, picked, today]);
+  }, [mine, later, found, own, tasks, picked, pulled, today, formatCalendarDate]);
+  const pulledChoices = pulled.map((id) => all.get(`t:${id}`)).filter((c): c is Choice => !!c && !mine.includes(c) && !later.includes(c));
 
+  // A planning slot ("Review my plan for today") is how the day is planned,
+  // not one of the three things that matter most in it.
   const suggested = useMemo(
-    () => [...mine, ...found].sort((a, b) => a.score - b.score).slice(0, MAX_TODAY_PICKS),
+    () => [...mine.filter((c) => !c.task?.planning), ...found].sort((a, b) => a.score - b.score).slice(0, MAX_TODAY_PICKS),
     [mine, found],
   );
 
   const toggle = (key: string) => setPicked((p) => (p.includes(key) ? p.filter((k) => k !== key) : p.length < MAX_TODAY_PICKS ? [...p, key] : p));
 
-  const addOwn = (title: string) => {
+  /** What planning this pick does to its task: the person's choice, or the first offered. */
+  const howOf = (key: string): PlanHandling => {
+    const t = all.get(key)?.task;
+    if (!t) return 'keep';
+    const offered = handlingsFor(planSituation(t, today), t.steps.length > 0);
+    const chosen = handling[key];
+    return chosen && offered.includes(chosen) ? chosen : offered[0];
+  };
+
+  const replaceTask = (t: PersonalTask, extra?: PersonalTask | null) => setTasks((list) => {
+    const rest = (list ?? []).map((x) => (x.id === t.id ? t : x));
+    return extra && !rest.some((x) => x.id === extra.id) ? [...rest, extra] : rest;
+  });
+
+  /** Done or Not done on an old copy, closed on its own day. A repeating one makes its next copy as usual. */
+  const closeCopy = async (t: PersonalTask, outcome: Extract<TaskOutcome, 'done' | 'notdone'>) => {
+    setGroupBusy(t.id); setError('');
+    try {
+      const r = await updateMyTask(t.id, { status: 'done', outcome });
+      replaceTask(r.task, r.next);
+      setPicked((p) => p.filter((k) => k !== `t:${t.id}`));
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not save that.'); }
+    finally { setGroupBusy(null); }
+  };
+
+  /**
+   * "Add one for today". A planning slot goes through the planning card's own
+   * route, so it is the card's slot — pointer, reminder, steps and all — and
+   * the card stops asking. Anything else is a fresh copy of the newest one.
+   */
+  const addTodayCopy = async (g: DayBoundGroup) => {
+    setGroupBusy(g.key); setError('');
+    try {
+      if (g.planning) {
+        const kind = g.planning;
+        const minutes = PLANNING_DEFAULT_DURATION[kind];
+        const now = officeNowTime();
+        const free = day?.shift ? freeStarts(day, minutes, now) : [];
+        // The morning review as soon as there is room; tomorrow's plan just
+        // before the day ends, the way the planning card places it.
+        const time = kind === 'evening'
+          ? (day?.shift ? free.filter((f) => f <= minusMinutes(day.shift!.end, minutes)).pop() : null) ?? free[free.length - 1]
+          : free[0] ?? (PLANNING_DEFAULT_TIME[kind] > now ? PLANNING_DEFAULT_TIME[kind] : undefined);
+        if (!time) { setError(`No free time is left today for ${PLANNING_COPY[kind].label.toLowerCase()}.`); return; }
+        const status = await scheduleMyPlanning({ kind, time, minutes, repeat: false });
+        window.dispatchEvent(new Event(PLANNING_CHANGED_EVENT));
+        const d = await listMyTasks();
+        setTasks(d.tasks);
+        if (status.scheduled?.date && status.scheduled.date !== today) {
+          setError(`Your ${PLANNING_COPY[kind].label.toLowerCase()} is already on ${formatCalendarDate(status.scheduled.date)}. Move it on the Calendar to have it today.`);
+        }
+      } else {
+        const newest = [...g.earlier, ...(tasks ?? []).filter((t) => g.ids.includes(t.id))]
+          .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0];
+        if (!newest) return;
+        const made = await createMyTask(copyForToday(newest, today, true));
+        setTasks((list) => [...(list ?? []), made.task]);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not add it.');
+    } finally {
+      setGroupBusy(null);
+    }
+  };
+
+  /** Bring a task already on the list into the plan, by name or from Coming up. */
+  const bringIn = (t: PersonalTask) => {
+    setMatch(null);
+    setPulled((p) => (p.includes(t.id) ? p : [...p, t.id]));
+    setPicked((p) => (p.includes(`t:${t.id}`) || p.length >= MAX_TODAY_PICKS ? p : [...p, `t:${t.id}`]));
+  };
+
+  const addOwn = (title: string, anyway = false) => {
     const t = title.trim().slice(0, MAX_TASK_TITLE);
     if (!t) return;
+    // Typed the name of something already on the list: offer that one first,
+    // so planning it does not leave two of the same task.
+    const existing = !anyway && tasks ? sameTitleTask(tasks, t, today) : null;
+    if (existing) { setMatch({ title: t, task: existing }); return; }
+    setMatch(null);
     const key = `o:${own.length + 1}:${t}`;
     setOwn((o) => [...o, { key, title: t, why: 'Added by you', task: null, suggestion: null, score: 9 }]);
     setPicked((p) => (p.length < MAX_TODAY_PICKS ? [...p, key] : p));
@@ -386,9 +543,22 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
       for (const key of picked) {
         const c = all.get(key);
         if (!c) continue;
+        // Saved on an earlier try that then failed further on: a second
+        // reschedule or copy would be refused, or make a second copy.
+        const already = savedKeys.current[key];
+        if (already) { ids.push(already); continue; }
         const time = times[key] ?? null;
         const slot = { time, endTime: time ? addMinutes(time, PLAN_ITEM_MINUTES) : null };
-        if (c.task) {
+        const how = howOf(key);
+        if (c.task && how === 'reschedule') {
+          // Closed on its own day as Rescheduled; the copy carries on today
+          // with its steps and their progress (the reschedule route).
+          const r = await rescheduleMyTask(c.task.id, { date: today, time });
+          ids.push(r.copy.id);
+        } else if (c.task && (how === 'copySteps' || how === 'copyBare')) {
+          const made = await createMyTask({ ...copyForToday(c.task, today, how === 'copySteps'), ...slot });
+          ids.push(made.task.id);
+        } else if (c.task) {
           const t = c.task;
           const keepTime = t.time && t.date === today && t.time === time;
           const patch = {
@@ -409,8 +579,12 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
           });
           ids.push(made.task.id);
         }
+        savedKeys.current[key] = ids[ids.length - 1];
       }
-      for (const title of extras) await createMyTask({ kind: 'task', title, date: today });
+      for (const title of extras) {
+        if (savedKeys.current[`x:${title}`]) continue;
+        savedKeys.current[`x:${title}`] = (await createMyTask({ kind: 'task', title, date: today })).task.id;
+      }
       if (full && salesDay && targets && JSON.stringify(targets) !== JSON.stringify(salesDay.targets)) {
         await setTodayTargets(targets);
       }
@@ -431,6 +605,8 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     }
   };
   const doneState = useRef<{ state: DayPlanReply['state']; picks: number } | null>(null);
+  /** Each pick's saved task id, by key, so a retry after a failure saves nothing twice. */
+  const savedKeys = useRef<Record<string, string>>({});
   const [planGame, setPlanGame] = useState<GameState | null>(null);
 
   const snoozeLeft = nextSnoozeMinutes(reply.state.snoozes);
@@ -472,6 +648,10 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
 
   let body: React.ReactNode;
   let foot: React.ReactNode = null;
+  const groupProps = {
+    picked, onToggle: toggle, howOf, today, day: formatCalendarDate,
+    onHandle: (key: string, h: PlanHandling) => setHandling((x) => ({ ...x, [key]: h })),
+  };
 
   if (step === 'pick') {
     const groups = SUGGESTION_GROUPS
@@ -493,18 +673,62 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
             </ol>
           </div>
         )}
-        {mine.length > 0 && <Group label="On your list" Icon={ListChecks} items={mine} picked={picked} onToggle={toggle} />}
+        {onToday.length > 0 && <Group label="Already on today" Icon={ListChecks} {...groupProps} items={onToday} />}
+        {lateOrDue.length > 0 && <Group label="Late or due" Icon={AlertCircle} {...groupProps} items={lateOrDue} />}
+        {groupCards.length > 0 && (
+          <>
+            <p className="mb-1.5 mt-4 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-gray-400" data-es>
+              <CalendarDays size={12} /> One for each day
+            </p>
+            <ul className="space-y-1.5">
+              {groupCards.map((g) => (
+                <DayBoundCard key={g.key} group={g} day={formatCalendarDate} busy={groupBusy}
+                  canAdd={offersAddToday(g, nowTime, MORNING_ASK_UNTIL)}
+                  onClose={(t, outcome) => void closeCopy(t, outcome)} onAdd={() => void addTodayCopy(g)} />
+              ))}
+            </ul>
+          </>
+        )}
         {groups.map(({ g, items }) => (
-          <Group key={g} label={SUGGESTION_GROUP_LABEL[g]} Icon={GROUP_ICON[g]} items={items} picked={picked} onToggle={toggle} />
+          <Group key={g} label={SUGGESTION_GROUP_LABEL[g]} Icon={GROUP_ICON[g]} {...groupProps} items={items} />
         ))}
-        {own.length > 0 && <Group label="Your own" Icon={Plus} items={own} picked={picked} onToggle={toggle} />}
-        {mine.length === 0 && found.length === 0 && (
+        {pulledChoices.length > 0 && <Group label="From later on your list" Icon={CalendarClock} {...groupProps} items={pulledChoices} />}
+        {own.length > 0 && <Group label="Your own" Icon={Plus} {...groupProps} items={own} />}
+        {later.length > 0 && (
+          <>
+            <button type="button" onClick={() => setShowLater((v) => !v)} aria-expanded={showLater}
+              className="mt-4 flex w-full items-center gap-1 text-left text-[11px] font-bold uppercase tracking-wider text-gray-400 hover:text-gray-600">
+              <CalendarClock size={12} /> <span data-es>Coming up</span> · {later.length}
+              <ChevronDown size={13} className={`ml-auto transition-transform ${showLater ? 'rotate-180' : ''}`} />
+            </button>
+            {showLater && <Group Icon={CalendarClock} {...groupProps} items={later} />}
+          </>
+        )}
+        {mine.length === 0 && found.length === 0 && groupCards.length === 0 && (
           <p className="mt-1 rounded-lg bg-gray-50 px-3 py-3 text-sm text-gray-600">
             <Bi>Nothing is due today on your list, and TTMS found nothing waiting on you. What are the three things that matter most today?</Bi>
           </p>
         )}
         <p className="mb-1.5 mt-4 text-[11px] font-bold uppercase tracking-wider text-gray-400" data-es>Something else?</p>
         <AddBox placeholder="Type it and press Add" onAdd={(t) => { setError(''); addOwn(t); }} disabled={picked.length >= MAX_TODAY_PICKS} />
+        {match && (
+          <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm">
+            <p className="text-gray-800">
+              <span data-es>You already have this one</span>: <b>{match.task.title}</b>
+              <span className="block text-xs text-gray-600">{choiceFromTask(match.task, today, formatCalendarDate).why}</span>
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              <button type="button" onClick={() => bringIn(match.task)} data-es
+                className="rounded-lg bg-brand-600 px-3 py-1 text-xs font-bold text-white hover:bg-brand-700">
+                Use that one
+              </button>
+              <button type="button" onClick={() => addOwn(match.title, true)} data-es
+                className="rounded-lg border border-gray-300 bg-white px-3 py-1 text-xs font-semibold text-gray-700 hover:bg-gray-50">
+                Add a new one
+              </button>
+            </div>
+          </div>
+        )}
         {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
       </>
     );
@@ -633,15 +857,31 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
           {picked.map((key) => {
             const c = all.get(key);
             const time = times[key] ?? null;
+            const how = howOf(key);
+            // Already booked today: that is its slot. Shown, not offered again —
+            // it is moved on the Calendar, where its length can change too.
+            const booked = how === 'keep' && c?.task?.date === today && c.task.time ? c.task : null;
             return (
               <li key={key} className="grid grid-cols-[7.5rem_1fr] items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900">
-                <select value={time ?? ''} aria-label={`When for ${c?.title ?? ''}`}
-                  onChange={(e) => setTimes((t) => ({ ...t, [key]: e.target.value || null }))}
-                  className="rounded border border-amber-300 bg-white px-1.5 py-0.5 text-xs font-medium text-gray-800">
-                  <option value="">No set time</option>
-                  {[...new Set([...(time ? [time] : []), ...options])].sort().map((o) => <option key={o} value={o}>{formatTime(o)}</option>)}
-                </select>
-                <span className="truncate">{c?.title}</span>
+                {booked ? (
+                  <span className="text-xs font-medium tabular-nums text-gray-800">
+                    {timeRange(booked)}
+                    <span className="block text-[10px] font-bold uppercase tracking-wider text-green-700" data-es>Booked</span>
+                  </span>
+                ) : (
+                  <select value={time ?? ''} aria-label={`When for ${c?.title ?? ''}`}
+                    onChange={(e) => setTimes((t) => ({ ...t, [key]: e.target.value || null }))}
+                    className="rounded border border-amber-300 bg-white px-1.5 py-0.5 text-xs font-medium text-gray-800">
+                    <option value="">No set time</option>
+                    {[...new Set([...(time ? [time] : []), ...options])].sort().map((o) => <option key={o} value={o}>{formatTime(o)}</option>)}
+                  </select>
+                )}
+                <span className="min-w-0">
+                  <span className="block truncate">{c?.title}</span>
+                  {c?.task && how !== 'keep' && (
+                    <span className="block text-xs font-normal text-amber-800" data-es>{PLAN_HANDLING_LABEL[how]}</span>
+                  )}
+                </span>
               </li>
             );
           })}
@@ -793,18 +1033,26 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
   );
 }
 
-function Group({ label, Icon, items, picked, onToggle }: {
-  label: string; Icon: typeof Truck; items: Choice[]; picked: string[]; onToggle: (key: string) => void;
+function Group({ label, Icon, items, picked, onToggle, howOf, onHandle, today, day }: {
+  label?: string; Icon: typeof Truck; items: Choice[]; picked: string[]; onToggle: (key: string) => void;
+  howOf: (key: string) => PlanHandling; onHandle: (key: string, h: PlanHandling) => void;
+  today: string; day: (d: string) => string;
 }) {
   return (
     <>
-      <p className="mb-1.5 mt-4 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-gray-400" data-es>
-        <Icon size={12} /> {label}
-      </p>
-      <ul className="space-y-1.5">
+      {label && (
+        <p className="mb-1.5 mt-4 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-gray-400" data-es>
+          <Icon size={12} /> {label}
+        </p>
+      )}
+      <ul className={`space-y-1.5 ${label ? '' : 'mt-1.5'}`}>
         {items.map((c) => {
           const n = picked.indexOf(c.key) + 1;
           const on = n > 0;
+          // A task from another day, once picked, says what planning it for
+          // today will do to it — and offers the other ways.
+          const offered = on && c.task ? handlingsFor(planSituation(c.task, today), c.task.steps.length > 0) : [];
+          const how = on ? howOf(c.key) : 'keep';
           return (
             <li key={c.key}>
               <button type="button" onClick={() => onToggle(c.key)} disabled={!on && picked.length >= MAX_TODAY_PICKS}
@@ -819,11 +1067,79 @@ function Group({ label, Icon, items, picked, onToggle }: {
                   <span className="block text-xs text-gray-500">{c.why}</span>
                 </span>
               </button>
+              {c.task && offered.length > 0 && how !== 'keep' && (
+                <div className="ml-7 mt-1 border-l-2 border-brand-200 pl-3">
+                  {offered.length > 1 && (
+                    <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={`What to do with ${c.title}`}>
+                      {offered.map((h) => (
+                        <button key={h} type="button" role="radio" aria-checked={how === h} onClick={() => onHandle(c.key, h)} data-es
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                            how === h ? 'border-brand-600 bg-brand-600 text-white' : 'border-gray-300 bg-white text-gray-600 hover:border-brand-500'
+                          }`}>
+                          {h === 'copySteps' || h === 'copyBare' ? <Copy size={11} /> : <CalendarClock size={11} />}
+                          {PLAN_HANDLING_LABEL[h]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <p className="mt-1 text-xs text-gray-500">{handlingHint(how, c.task, day)}</p>
+                </div>
+              )}
             </li>
           );
         })}
       </ul>
     </>
+  );
+}
+
+/**
+ * One task that belongs to a day — the morning review, tomorrow's plan, the
+ * same title on several dates. Its open copies from days gone by are closed
+ * here, each on its own day, as Done or Not done; it is never moved onto
+ * today, where it would sit beside today's own copy. When today has none it
+ * offers one.
+ */
+function DayBoundCard({ group, day, busy, canAdd, onClose, onAdd }: {
+  group: DayBoundGroup; day: (d: string) => string; busy: string | null; canAdd: boolean;
+  onClose: (t: PersonalTask, outcome: 'done' | 'notdone') => void; onAdd: () => void;
+}) {
+  const todays = group.todays[0] ?? null;
+  return (
+    <li className="rounded-lg border border-gray-200 bg-white px-3 py-2">
+      <p className="text-sm font-semibold text-gray-900">{group.title}</p>
+      {todays && (
+        <p className="text-xs text-gray-500">
+          <span data-es>Today</span>{todays.time ? ` ${timeRange(todays)}` : ''}
+          {todays.kind === 'task' && todays.status === 'done' ? ' · done' : ''}
+        </p>
+      )}
+      {group.earlier.map((t) => (
+        <div key={t.id} className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+          <span className="min-w-0 flex-1 text-gray-600">
+            {day(t.date!)}{t.time ? ` ${formatTime(t.time)}` : ''} · <span data-es>still open</span>
+            {stepsLine(t) ? ` · ${stepsLine(t)}` : ''}
+          </span>
+          <button type="button" disabled={busy === t.id} onClick={() => onClose(t, 'done')} data-es
+            className="inline-flex items-center gap-1 rounded-full border border-green-600 px-2.5 py-0.5 font-semibold text-green-700 hover:bg-green-50 disabled:opacity-50">
+            <Check size={11} /> Done
+          </button>
+          <button type="button" disabled={busy === t.id} onClick={() => onClose(t, 'notdone')} data-es
+            className="inline-flex items-center gap-1 rounded-full border border-gray-300 px-2.5 py-0.5 font-semibold text-gray-600 hover:border-red-400 hover:text-red-700 disabled:opacity-50">
+            <X size={11} /> Not done
+          </button>
+        </div>
+      ))}
+      {canAdd && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+          <span className="flex-1 text-gray-500" data-es>None for today</span>
+          <button type="button" disabled={busy === group.key} onClick={onAdd} data-es
+            className="inline-flex items-center gap-1 rounded-full bg-brand-600 px-2.5 py-0.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50">
+            <Plus size={11} /> {busy === group.key ? 'Adding…' : 'Add one for today'}
+          </button>
+        </div>
+      )}
+    </li>
   );
 }
 
@@ -862,7 +1178,8 @@ function Spinner() {
 
 /**
  * The same pop-up at the end of the shift: Today's 3 and everything else for
- * today, each one tap from done or from tomorrow, then a receipt. Ticking is
+ * today, each one tap from Done, Not done or tomorrow (a reschedule that
+ * carries its steps), then a receipt. Closing one is
  * an ordinary save, so game mode, streaks and repeats all behave as they do
  * anywhere else.
  *
@@ -888,6 +1205,12 @@ function CloseDay({ today, onDone }: { today: string; onDone: (state: DayPlanRep
   const finish = useCallback(async (skipped: boolean) => { onDone(await record(skipped)); }, [onDone, record]);
   const [tasks, setTasks] = useState<PersonalTask[] | null>(null);
   const [pickIds, setPickIds] = useState<string[]>([]);
+  /**
+   * The rows, fixed when the card opens: Today's 3, then everything open for
+   * today. Worked out once rather than from the live list, so a task closed
+   * here stays on the card saying how it ended instead of dropping off it.
+   */
+  const [rowIds, setRowIds] = useState<string[]>([]);
   const [moved, setMoved] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -899,45 +1222,66 @@ function CloseDay({ today, onDone }: { today: string; onDone: (state: DayPlanRep
     let live = true;
     listMyTasks().then((d) => {
       if (!live) return;
+      const picks = picksIn(d.tasks, d.todayPicks, today).map((t) => t.id);
       setTasks(d.tasks);
-      setPickIds(picksIn(d.tasks, d.todayPicks, today).map((t) => t.id));
+      setPickIds(picks);
+      setRowIds([...picks, ...tasksForToday(d.tasks, today).map((t) => t.id).filter((id) => !picks.includes(id))]);
     }).catch(() => { if (live) setTasks([]); });
     return () => { live = false; };
   }, [today]);
 
   const rows = useMemo(() => {
     if (!tasks) return [];
-    const picks = pickIds.map((id) => tasks.find((t) => t.id === id)).filter((t): t is PersonalTask => !!t);
-    const rest = tasksForToday(tasks, today).filter((t) => !pickIds.includes(t.id));
-    return [...picks, ...rest];
-  }, [tasks, pickIds, today]);
+    const byId = new Map(tasks.map((t) => [t.id, t]));
+    return rowIds.map((id) => byId.get(id)).filter((t): t is PersonalTask => !!t);
+  }, [tasks, rowIds]);
+
+  // "Review my plan for today", "Plan for tomorrow": a copy belongs to its own
+  // day, so it is Done or Not done, never carried to tomorrow — tomorrow has
+  // its own (the same rule as the planning pop-up's "One for each day").
+  const dayBound = useMemo(() => new Set(tasks ? dayBoundGroups(tasks, today).flatMap((g) => g.ids) : []), [tasks, today]);
 
   // Nothing to look back on: close quietly rather than show an empty card.
   useEffect(() => {
     if (tasks && rows.length === 0 && moved.size === 0) void finish(true);
   }, [tasks, rows.length, moved.size, finish]);
 
-  const replace = (t: PersonalTask) => setTasks((list) => (list ?? []).map((x) => (x.id === t.id ? t : x)));
+  const replace = (t: PersonalTask, extra?: PersonalTask | null) => setTasks((list) => {
+    const rest = (list ?? []).map((x) => (x.id === t.id ? t : x));
+    return extra && !rest.some((x) => x.id === extra.id) ? [...rest, extra] : rest;
+  });
 
-  const tick = async (t: PersonalTask) => {
+  /** Done or Not done; pressing the one it already is opens it again. */
+  const close = async (t: PersonalTask, outcome: 'done' | 'notdone') => {
     setBusy(t.id); setError('');
-    try { replace((await updateMyTask(t.id, { status: t.status === 'done' ? 'todo' : 'done' })).task); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Could not save that.'); }
+    try {
+      const again = outcomeOf(t) === outcome;
+      const r = await updateMyTask(t.id, again ? { status: 'todo' } : { status: 'done', outcome });
+      replace(r.task, r.next);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not save that.'); }
     finally { setBusy(null); }
   };
 
+  /**
+   * Tomorrow is a reschedule: today's stays on today marked Rescheduled, and
+   * a copy carries on tomorrow at the same time with its steps and how far
+   * they got (POST /api/me/tasks/{id}/reschedule). So today can be looked
+   * back on, and nothing done on the way is lost.
+   */
   const moveOn = async (t: PersonalTask) => {
     setBusy(t.id); setError('');
     try {
-      replace((await updateMyTask(t.id, { date: tomorrow }, t.repeat !== 'none' ? 'this' : undefined)).task);
+      const r = await rescheduleMyTask(t.id, { date: tomorrow });
+      replace(r.task, r.copy);
       setMoved((m) => new Set(m).add(t.id));
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not move that.'); }
     finally { setBusy(null); }
   };
 
-  const done = rows.filter((t) => t.status === 'done').length;
-  const open = rows.filter((t) => t.status !== 'done' && !moved.has(t.id)).length;
-  const picksDone = rows.filter((t) => pickIds.includes(t.id) && t.status === 'done').length;
+  const done = rows.filter((t) => outcomeOf(t) === 'done').length;
+  const notDone = rows.filter((t) => outcomeOf(t) === 'notdone').length;
+  const open = rows.filter((t) => t.status !== 'done').length;
+  const picksDone = rows.filter((t) => pickIds.includes(t.id) && outcomeOf(t) === 'done').length;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(6,12,28,.58)] p-3 sm:p-4" role="dialog" aria-modal="true" aria-labelledby="close-day-title">
@@ -946,7 +1290,7 @@ function CloseDay({ today, onDone }: { today: string; onDone: (state: DayPlanRep
           <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300" data-es>Close the day</p>
           <h2 id="close-day-title" className="mt-0.5 text-2xl font-bold leading-tight">{receipt ? 'Day closed' : 'How did today go?'}</h2>
           <p className="mt-0.5 text-sm text-brand-100">
-            {receipt ? 'See you tomorrow.' : 'Tick what got done and move the rest, so tomorrow starts clean.'}
+            {receipt ? 'See you tomorrow.' : 'Say what got done and what did not, and move the rest, so tomorrow starts clean.'}
           </p>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
@@ -955,7 +1299,8 @@ function CloseDay({ today, onDone }: { today: string; onDone: (state: DayPlanRep
               <div className="flex justify-between bg-brand-800 px-4 py-3 text-white"><b className="text-lg" data-es>Today</b><span className="text-sm opacity-80">{formatCalendarDate(today)}</span></div>
               <Receipt label="Today’s 3 done" value={`${picksDone} of ${pickIds.length}`} />
               <Receipt label="Done today" value={String(done)} />
-              <Receipt label="Moved to tomorrow" value={String(moved.size)} />
+              <Receipt label="Not done" value={String(notDone)} />
+              <Receipt label={friday ? 'Moved to Monday' : 'Moved to tomorrow'} value={String(moved.size)} />
               <Receipt label="Still open" value={String(open)} />
               {/* Game mode's line on the receipt: what today paid, the level, the streak. */}
               {game?.enabled && (
@@ -970,24 +1315,47 @@ function CloseDay({ today, onDone }: { today: string; onDone: (state: DayPlanRep
             <>
               <ul className="space-y-1.5">
                 {rows.map((t) => {
-                  const isDone = t.status === 'done';
-                  const wasMoved = moved.has(t.id);
+                  const how = outcomeOf(t);
+                  const wasMoved = moved.has(t.id) || how === 'rescheduled';
+                  const steps = stepsLine(t);
                   return (
-                    <li key={t.id} className={`flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 ${isDone ? 'border-transparent bg-green-50' : 'border-gray-200'}`}>
-                      <button type="button" disabled={busy === t.id || wasMoved} onClick={() => void tick(t)} aria-label={isDone ? 'Mark not done' : 'Mark done'}
-                        className={isDone ? 'text-green-600' : 'text-gray-400 hover:text-green-600'}>
-                        {isDone ? <CheckCircle2 size={22} /> : <Circle size={22} />}
-                      </button>
-                      <span className={`min-w-0 flex-1 truncate text-sm font-medium ${isDone ? 'text-gray-500 line-through' : 'text-gray-900'}`}>
-                        {pickIds.includes(t.id) && <Sun size={12} className="mr-1 inline text-amber-500" />}{t.title}
+                    <li key={t.id} className={`flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 ${
+                      how === 'done' ? 'border-transparent bg-green-50' : how === 'notdone' ? 'border-transparent bg-gray-50' : 'border-gray-200'
+                    }`}>
+                      <span className="min-w-0 flex-1">
+                        <span className={`block truncate text-sm font-medium ${how && how !== 'rescheduled' ? 'text-gray-500 line-through' : 'text-gray-900'}`}>
+                          {pickIds.includes(t.id) && <Sun size={12} className="mr-1 inline text-amber-500" />}{t.title}
+                        </span>
+                        {(t.time || steps || (t.date && t.date < today)) && (
+                          <span className="block text-xs text-gray-500">
+                            {[t.date && t.date < today ? `From ${formatCalendarDate(t.date)}` : '', t.time ? timeRange(t) : '', steps].filter(Boolean).join(' · ')}
+                          </span>
+                        )}
                       </span>
                       {wasMoved ? (
                         <span className="text-xs font-semibold text-brand-700">{friday ? 'Moved to Monday' : 'Moved to tomorrow'}</span>
-                      ) : !isDone && (
-                        <button type="button" disabled={busy === t.id} onClick={() => void moveOn(t)}
-                          className="rounded-full border border-gray-300 px-2.5 py-0.5 text-xs font-medium text-gray-600 hover:border-brand-500 hover:text-brand-700">
-                          {friday ? 'Monday' : 'Tomorrow'}
-                        </button>
+                      ) : (
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <button type="button" disabled={busy === t.id} onClick={() => void close(t, 'done')} aria-pressed={how === 'done'} data-es
+                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold disabled:opacity-50 ${
+                              how === 'done' ? 'border-green-600 bg-green-600 text-white' : 'border-green-600 text-green-700 hover:bg-green-50'
+                            }`}>
+                            <Check size={11} /> Done
+                          </button>
+                          <button type="button" disabled={busy === t.id} onClick={() => void close(t, 'notdone')} aria-pressed={how === 'notdone'} data-es
+                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold disabled:opacity-50 ${
+                              how === 'notdone' ? 'border-gray-600 bg-gray-600 text-white' : 'border-gray-300 text-gray-600 hover:border-red-400 hover:text-red-700'
+                            }`}>
+                            <X size={11} /> Not done
+                          </button>
+                          {!how && !dayBound.has(t.id) && (
+                            <button type="button" disabled={busy === t.id} onClick={() => void moveOn(t)}
+                              title="Stays on today marked Rescheduled; tomorrow’s copy keeps its steps and how far they got"
+                              className="inline-flex items-center gap-1 rounded-full border border-gray-300 px-2.5 py-0.5 text-xs font-medium text-gray-600 hover:border-brand-500 hover:text-brand-700 disabled:opacity-50">
+                              <CalendarClock size={11} /> {friday ? 'Monday' : 'Tomorrow'}
+                            </button>
+                          )}
+                        </span>
                       )}
                     </li>
                   );

@@ -25,6 +25,9 @@
  * count. An answer from an earlier day reads as no answer.
  */
 
+import { duplicateInput, occursOn, type PersonalTask, type PersonalTaskInput } from './task';
+import type { PlanningKind } from './planning';
+
 /** What the person has done about today's plan so far. */
 export type DailyPlanStatus =
   /** Nothing yet: the pop-up opens. */
@@ -524,6 +527,184 @@ export function questionsFor(roles: {
 
 /** How long each of the 3 is given when the pop-up places it on the day, unless changed. */
 export const PLAN_ITEM_MINUTES = 30;
+
+// ── Where a task already is (2026-11-30) ─────────────────────────────────────
+
+/**
+ * Asked for after the pop-up moved a past "Review my plan for today" onto
+ * today beside today's own one, and picked a task already booked at 7:05 into
+ * a fresh half hour. A task the pop-up offers is somewhere already, and what
+ * putting it in today's plan should do depends on where:
+ *
+ * - `today`   — already on today. It stays as it is; a booked time is shown,
+ *               never re-placed.
+ * - `earlier` — left open on a day that has gone. Rescheduled (the record
+ *               stays on its day, marked Rescheduled, and a copy carries on
+ *               today with its steps and their progress), or copied.
+ * - `later`   — planned for a day still to come. Moved, or copied.
+ * - `undated` — no planned day, only a deadline. Given today.
+ */
+export type PlanSituation = 'today' | 'earlier' | 'later' | 'undated';
+
+export function planSituation(t: Pick<PersonalTask, 'date'>, today: string): PlanSituation {
+  if (!t.date) return 'undated';
+  if (t.date === today) return 'today';
+  return t.date < today ? 'earlier' : 'later';
+}
+
+/**
+ * What planning it for today does to it. A copy leaves the original exactly
+ * where it is — open, on its own day — which is the point of choosing one.
+ */
+export type PlanHandling = 'keep' | 'reschedule' | 'move' | 'copySteps' | 'copyBare';
+
+/** The choices offered for a task in this situation, the default first. */
+export function handlingsFor(situation: PlanSituation, hasSteps: boolean): PlanHandling[] {
+  // Without steps the two copies are the same copy: offer it once.
+  const copies: PlanHandling[] = hasSteps ? ['copySteps', 'copyBare'] : ['copyBare'];
+  switch (situation) {
+    case 'today': return ['keep'];
+    case 'earlier': return ['reschedule', ...copies];
+    case 'later': return ['move', ...copies];
+    case 'undated': return ['move'];
+  }
+}
+
+export const PLAN_HANDLING_LABEL: Record<PlanHandling, string> = {
+  keep: 'Keep as it is',
+  reschedule: 'Reschedule to today',
+  move: 'Move to today',
+  copySteps: 'Copy with its steps',
+  copyBare: 'Copy without steps',
+};
+
+/**
+ * The starting values for a copy of `t` planned for today: what it says,
+ * never how far it got (`duplicateInput()`), as a one-off — copying one date
+ * of a repeating task must not start a second series beside it. A deadline
+ * already gone is left behind, or the copy would be late the moment it was
+ * made.
+ */
+export function copyForToday(t: PersonalTask, today: string, withSteps: boolean): PersonalTaskInput {
+  const base = duplicateInput(t);
+  const keepDue = !!t.dueDate && t.dueDate >= today;
+  return {
+    ...base,
+    kind: 'task',
+    status: 'todo',
+    date: today,
+    time: null,
+    endTime: null,
+    dueDate: keepDue ? t.dueDate : null,
+    dueTime: keepDue ? t.dueTime : null,
+    repeat: 'none',
+    repeatWeekday: null,
+    repeatNths: [],
+    repeatUntil: null,
+    workFor: null,
+    steps: withSteps ? base.steps : [],
+  };
+}
+
+/** How far a task's steps have got, for the line under it: "3 steps · 1 done". */
+export function stepsLine(t: Pick<PersonalTask, 'steps'>): string {
+  const n = t.steps.length;
+  if (!n) return '';
+  const done = t.steps.filter((s) => s.done).length;
+  return `${n} ${n === 1 ? 'step' : 'steps'}${done ? ` · ${done} done` : ''}`;
+}
+
+/**
+ * The same task on different days: "Review my plan for today", "Plan for
+ * tomorrow", a weekly report. Each copy belongs to its own day, so a copy
+ * left open yesterday is not work to move onto today — it is a day to say
+ * Done or Not done about — and what today needs is today's own copy.
+ *
+ * Grouped by the planning slot it is (`planning`) when it is one, and
+ * otherwise by its title, spelled the same. The title only *groups* what is
+ * already on the list, so it can be drawn together; it never links anything
+ * to the planning card, which still knows a slot only by `planning` (see
+ * `canBePlanningSlot()`). "Add one for today" makes a planning slot only for
+ * a group that is one.
+ */
+export interface DayBoundGroup {
+  key: string;
+  title: string;
+  /** The planning slot every copy is, when the group is one. */
+  planning: PlanningKind | null;
+  /** Copies on today, done or not. */
+  todays: PersonalTask[];
+  /** Copies still open on days that have gone, newest first. */
+  earlier: PersonalTask[];
+  /** Every copy in the group, any day — so nothing else offers one of them as a task of its own. */
+  ids: string[];
+}
+
+/** Lower case, single spaces, no closing full stop — so "Plan for tomorrow." is "plan for tomorrow". */
+export function titleKey(title: string): string {
+  return title.trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.!]+$/, '');
+}
+
+/**
+ * Every group of copies on two or more days, and every planning slot. A task
+ * closed as Rescheduled is the record a move left behind, not another day's
+ * copy, so it never makes a group on its own.
+ */
+export function dayBoundGroups(tasks: PersonalTask[], today: string): DayBoundGroup[] {
+  const by = new Map<string, PersonalTask[]>();
+  for (const t of tasks) {
+    if (!t.date || t.archived || t.fromHistory || t.invitedBy) continue;
+    if (t.kind !== 'task' && !t.planning) continue;
+    if (t.kind === 'task' && t.outcome === 'rescheduled') continue;
+    const key = t.planning ? `p:${t.planning}` : `t:${titleKey(t.title)}`;
+    by.set(key, [...(by.get(key) ?? []), t]);
+  }
+  const out: DayBoundGroup[] = [];
+  for (const [key, list] of by) {
+    const planning = list.find((t) => t.planning)?.planning ?? null;
+    if (!planning && new Set(list.map((t) => t.date)).size < 2) continue;
+    const onToday = (t: PersonalTask) => (t.kind === 'event' ? occursOn(t, today) : t.date === today);
+    const todays = list.filter(onToday);
+    const earlier = list
+      .filter((t) => t.kind === 'task' && t.status !== 'done' && !!t.date && t.date < today)
+      .sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
+    // The newest copy names the group, so a renamed slot reads as it is now.
+    const newest = [...list].sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''))[0];
+    out.push({ key, title: newest.title, planning, todays, earlier, ids: list.map((t) => t.id) });
+  }
+  return out;
+}
+
+/**
+ * Whether a group's card offers "Add one for today". Only the two daily
+ * planning slots and same-title tasks are "one a day"; a week's or a month's
+ * plan covers a period, so a missing one today is nothing missing. The
+ * morning review is not offered once the morning is over (the planning
+ * card's own MORNING_ASK_UNTIL).
+ */
+export function offersAddToday(group: DayBoundGroup, nowTime: string, morningUntil: string): boolean {
+  if (group.todays.length) return false;
+  if (group.planning === 'weekly' || group.planning === 'monthly') return false;
+  if (group.planning === 'morning' && nowTime >= morningUntil) return false;
+  return true;
+}
+
+/** The open task with this title nearest today — today's, then the next one ahead, then the latest behind. */
+export function sameTitleTask(tasks: PersonalTask[], title: string, today: string): PersonalTask | null {
+  const key = titleKey(title);
+  const open = tasks.filter((t) => t.kind === 'task' && t.status !== 'done' && !t.archived && !t.invitedBy && titleKey(t.title) === key);
+  const rank = (t: PersonalTask) => {
+    const s = planSituation(t, today);
+    return s === 'today' ? 0 : s === 'later' ? 1 : s === 'undated' ? 2 : 3;
+  };
+  return open.sort((a, b) => rank(a) - rank(b)
+    || (rank(a) === 3 ? (b.date ?? '').localeCompare(a.date ?? '') : (a.date ?? '').localeCompare(b.date ?? '')))[0] ?? null;
+}
+
+/** How far ahead "Coming up" looks for tasks that could be brought forward. */
+export const COMING_UP_DAYS = 14;
+/** And at most how many it lists. */
+export const MAX_COMING_UP = 8;
 
 /** Fired by anything that changes the day's plan, so the bar and the pop-up re-read it. */
 export const DAILY_PLAN_CHANGED_EVENT = 'ttms:daily-plan-changed';
