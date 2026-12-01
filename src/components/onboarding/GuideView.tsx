@@ -72,7 +72,7 @@ function Section({ s, index }: { s: GuideSection; index: number }) {
                   } ${st.spot ? 'cursor-pointer' : 'cursor-default'}`}
                 >
                   <span className={`flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                    lit ? 'bg-amber-400 text-gray-900' : st.spot ? 'bg-brand-600 text-white' : 'bg-gray-200 text-gray-700'
+                    lit ? 'bg-amber-400 text-black' : st.spot ? 'bg-brand-600 text-white' : 'bg-gray-200 text-gray-700'
                   }`}>
                     {st.spot ?? i + 1}
                   </span>

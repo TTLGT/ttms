@@ -81,7 +81,7 @@ export default function GameSetup({ game, onSave, onClose }: {
                       <span className={`block font-semibold ${s.font}`}>{GAME_THEMES[t].label}</span>
                       <span className="block text-[11px] text-[rgba(255,255,255,0.75)]">{levelTitle(1, t)} → {levelTitle(30, t)}</span>
                     </span>
-                    {on && <Check size={16} className="absolute right-2 top-2 rounded-full bg-amber-400 p-0.5 text-gray-900" />}
+                    {on && <Check size={16} className="absolute right-2 top-2 rounded-full bg-amber-400 p-0.5 text-black" />}
                   </button>
                 );
               })}

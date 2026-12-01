@@ -316,7 +316,7 @@ function PrizeCard({ program, progress, myUid, showHow = false }: {
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-5">
       <div className="flex flex-wrap items-start gap-4">
-        <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-amber-400 text-gray-900">
+        <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-amber-400 text-black">
           <Gift className="w-6 h-6" aria-hidden />
         </div>
         <div className="min-w-0 flex-1">

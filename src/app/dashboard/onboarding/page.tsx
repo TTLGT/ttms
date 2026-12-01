@@ -137,7 +137,7 @@ export default function JourneyPage() {
                 >
                   <span className="flex items-center justify-between">
                     <span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold ${
-                      doneN === inStage.length && inStage.length ? 'bg-green-600 text-white' : isNow ? 'bg-brand-600 text-white' : past ? 'bg-amber-400 text-gray-900' : 'bg-gray-200 text-gray-600'
+                      doneN === inStage.length && inStage.length ? 'bg-green-600 text-white' : isNow ? 'bg-brand-600 text-white' : past ? 'bg-amber-400 text-black' : 'bg-gray-200 text-gray-600'
                     }`}>{doneN === inStage.length && inStage.length ? '✓' : i + 1}</span>
                     {isNow && <span className="rounded-full bg-brand-600 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">{bi({ en: 'Now', es: 'Ahora' })}</span>}
                   </span>

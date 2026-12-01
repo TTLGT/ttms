@@ -47,7 +47,7 @@ export function Spot({ n, at = 'tl' }: { n: number; at?: Corner }) {
       title={labels[n]}
       aria-label={labels[n] ? `${n}: ${labels[n]}` : String(n)}
       className={`absolute z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white text-[11px] font-bold shadow-md transition ${CORNER[at]} ${
-        lit ? 'scale-125 bg-amber-400 text-gray-900 ring-4 ring-amber-300/60' : 'bg-brand-600 text-white hover:scale-110'
+        lit ? 'scale-125 bg-amber-400 text-black ring-4 ring-amber-300/60' : 'bg-brand-600 text-white hover:scale-110'
       }`}
     >
       {lit && <span className="absolute inset-0 animate-ping rounded-full bg-amber-400 opacity-60" />}
