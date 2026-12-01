@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "3e4e53842e2fca98106818df9ccb0d5d3033ce82",
+      "date": "2026-11-30T17:00:13-06:00",
+      "author": "erwindank",
+      "subject": "Let the monthly planning slot move to another day in its own month. \"Plan next month\" left open can now go to tomorrow from Close the day, or to today from the Today tab and the planning pop-up, as long as the new day is still in the same month as the slot; past that month it stays Done or Not done, and the server refuses the move too. The daily and weekly planning slots are unchanged",
+      "body": ""
+    },
+    {
       "hash": "f5f798baa71cabd2cedb42e0b600fb5c431a8e8d",
       "date": "2026-11-30T15:44:45-06:00",
       "author": "erwindank",

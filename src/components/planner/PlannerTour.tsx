@@ -248,9 +248,9 @@ export const TODAY_TOUR: TourStep[] = [
   },
   {
     target: 'timeline',
-    title: 'The timeline',
-    text: 'Your working hours with every meeting and timed task on them, and a red line for now. Anything with a time shows up here by itself.',
-    es: { title: 'La línea del tiempo', text: 'Tu horario con cada reunión y tarea con hora, y una línea roja para ahora. Todo lo que tenga hora aparece aquí solo.' },
+    title: 'Your day',
+    text: 'Today on the calendar, your working hours shaded. Click an empty hour to add an event, drag a block to move it, pull its bottom edge to change how long it lasts. Drag a task here from the left to give it a time.',
+    es: { title: 'Tu día', text: 'Hoy en el calendario, con tu horario sombreado. Haz clic en una hora vacía para agregar un evento, arrastra un bloque para moverlo, jala su borde de abajo para cambiar cuánto dura. Arrastra una tarea aquí desde la izquierda para darle hora.' },
   },
   {
     target: 'quick-add',

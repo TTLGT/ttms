@@ -1337,6 +1337,12 @@ browser side `src/lib/planner.ts`.
   `PersonalTasksProvider`, and `usePersonalTasks()` uses that copy when there
   is one, so switching tabs reads nothing again. Only the open tab is mounted,
   so a game notice shows once.
+- **Your day on the Today tab is the Calendar's own grid** (2026-12-01):
+  `TaskWeekGrid` with one column (`onPhones`, `workHours`, `firstHour`), the
+  editor save and the series question shared with the Calendar tab through
+  `editAsk()` / `editedSeriesStart()` in `SeriesChoice.tsx`. Rows on the tab
+  drag onto it in the tray's format. **Do not give it drop or stretch logic
+  of its own** — a rule fixed in one copy would be missing from the other.
 - **Today's 3** is `personalTasks/{uid}.todayPicks` (`PUT /api/me/tasks/today`,
   which reads each id from the caller's own list first). A pick from another
   day reads as none.

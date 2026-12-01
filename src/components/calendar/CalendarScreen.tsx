@@ -15,7 +15,7 @@ import TeamPlans from '@/components/calendar/TeamPlans';
 import ScheduleTray from '@/components/calendar/ScheduleTray';
 import { PLANNING_CHANGED_EVENT } from '@/types/planning';
 import TaskEditor from '@/components/tasks/TaskEditor';
-import SeriesChoice, { asksSeries, type SeriesAsk, type SeriesMove } from '@/components/tasks/SeriesChoice';
+import SeriesChoice, { asksSeries, editAsk, editedSeriesStart, type SeriesAsk } from '@/components/tasks/SeriesChoice';
 import { TaskDirectoryProvider } from '@/components/tasks/TaskContacts';
 import { useTaskDirectory } from '@/lib/taskContacts';
 import { GameFeedback } from '@/components/tasks/TaskGame';
@@ -542,46 +542,3 @@ export default function CalendarScreen({ embedded = false }: {
   );
 }
 
-/** What the editor's save changes on a date of a series, and the question to ask about it. */
-const WHEN_KEYS = ['date', 'time', 'endTime'] as const;
-const REPEAT_KEYS = ['repeat', 'repeatWeekday', 'repeatNths', 'repeatUntil'] as const;
-
-/**
- * The editor saves the whole form; only what differs from the date that was
- * opened is a change. Null when nothing changed; 'plain' when the save needs
- * no question (a repeating task saved without moving it); otherwise the
- * question, with the move and the rest of the changes split apart.
- */
-function editAsk(task: PersonalTask, on: string, input: PersonalTaskInput): SeriesAsk | 'plain' | null {
-  const opened: Record<string, unknown> = { ...task, date: on };
-  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-  const changed = (Object.keys(input) as (keyof PersonalTaskInput)[]).filter((k) => !same(input[k], opened[k]));
-  if (!changed.length) return null;
-  const moves = changed.filter((k) => (WHEN_KEYS as readonly string[]).includes(k));
-  // A task is one copy at a time: only a move reaches beyond it.
-  if (task.kind === 'task' && !moves.length) return 'plain';
-  const move: SeriesMove = { date: on };
-  if (moves.includes('date')) move.newDate = input.date ?? on;
-  if (moves.includes('time')) move.time = input.time ?? null;
-  if (moves.includes('endTime')) move.endTime = input.endTime ?? null;
-  const rest: PersonalTaskInput = {};
-  for (const k of changed) {
-    if (!(WHEN_KEYS as readonly string[]).includes(k)) (rest as Record<string, unknown>)[k] = input[k];
-  }
-  // A change to the repeat itself is a change to the series: there is no
-  // "this one" of a pattern.
-  const repeatChanged = changed.some((k) => (REPEAT_KEYS as readonly string[]).includes(k));
-  const scopes: SeriesScope[] = task.kind === 'task'
-    ? ['this', 'following']
-    : repeatChanged ? ['following', 'all'] : ['this', 'following', 'all'];
-  return { kind: moves.length && changed.length === moves.length ? 'move' : 'edit', task, date: on, move, rest, scopes };
-}
-
-/**
- * A save that asks nothing — an event turned into a task, say — still must
- * not make the date it was opened on the series' new start.
- */
-function editedSeriesStart(task: PersonalTask, on: string | undefined, input: PersonalTaskInput): PersonalTaskInput {
-  if (!on || task.kind !== 'event' || !asksSeries(task) || input.date !== on) return input;
-  return { ...input, date: task.date };
-}

@@ -116,12 +116,12 @@ export function plannerState(access: PlannerAccess | null, choice: PlannerChoice
  * person as `preferences.toursSeen.<id>`, so it follows the account rather
  * than the browser.
  */
-// today: 2 since 2026-11-25 (the Today's targets step), so people who saw version 1 are shown it again.
+// today: 2 since 2026-11-25 (the Today's targets step), so people who saw version 1 are shown it again; 3 on 2026-12-01, when Your day became an editable day grid.
 // leads: the Clients → My leads board (step 4b), not a Planner tab, but the same tour and the same record.
 // tasks: the Tasks tab (step 5, 2026-11-25).
 // calendar: the Calendar tab (step 6, 2026-11-25).
 // game: game mode (step 7, 2026-11-25). 2 since 2026-11-29: it moved to the Missions tab (G1 of the game mode redesign); 3 the same day for G2's new missions and side missions; 4 on 2026-11-30 for G4's monthly chapter step.
-export const PLANNER_TOURS = { today: 2, popup: 1, leads: 1, tasks: 1, calendar: 1, game: 4 } as const;
+export const PLANNER_TOURS = { today: 3, popup: 1, leads: 1, tasks: 1, calendar: 1, game: 4 } as const;
 export type PlannerTourId = keyof typeof PLANNER_TOURS;
 
 export function isPlannerTourId(v: unknown): v is PlannerTourId {

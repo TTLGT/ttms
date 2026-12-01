@@ -40,6 +40,8 @@ import { asksSeries, seriesAsk, type SeriesAsk } from './SeriesChoice';
  * edge to pull.
  *
  * Desktop only. Seven hour-columns do not fit a phone, which keeps the list.
+ * The one exception is `onPhones`: the Today tab draws a single day, and one
+ * column fits any screen.
  */
 
 /**
@@ -119,7 +121,7 @@ function layOut(items: PersonalTask[], endOf: (t: PersonalTask) => number): Plac
 
 export default function TaskWeekGrid({
   days, today, selected, items, itemsOn, extrasOn, untimedChip, onSelect, onOpen, onUpdate, onAdd, onAskSeries, nowMinutes,
-  zoom = 0, forText,
+  zoom = 0, forText, onPhones = false, firstHour = FIRST_HOUR_SHOWN, workHours = null, windowClass,
 }: {
   days: string[];
   today: string;
@@ -143,6 +145,14 @@ export default function TaskWeekGrid({
   zoom?: number;
   /** What a work block is for, as words for its hover title; '' for anything else. */
   forText?: (t: PersonalTask) => string;
+  /** Drawn on phones too. Only for a grid of one day or two — a week does not fit. */
+  onPhones?: boolean;
+  /** The hour the window opens scrolled to. The Today tab passes the start of the person's shift. */
+  firstHour?: number;
+  /** The working hours, in minutes, tinted on every column. Null draws no band. */
+  workHours?: { start: number; end: number } | null;
+  /** The scrolling window's height classes, in place of the calendar's. */
+  windowClass?: string;
 }) {
   const step = ZOOM_STEPS[Math.max(0, Math.min(zoom, MAX_ZOOM))];
   const HOUR_PX = step.hourPx;
@@ -178,8 +188,23 @@ export default function TaskWeekGrid({
     if (!el) return;
     const before = shownPx.current;
     shownPx.current = HOUR_PX;
-    el.scrollTo({ top: before === null ? FIRST_HOUR_SHOWN * HOUR_PX - 8 : (el.scrollTop * HOUR_PX) / before });
+    el.scrollTo({ top: before === null ? firstHour * HOUR_PX - 8 : (el.scrollTop * HOUR_PX) / before });
+    // Only a zoom: `firstHour` is where it opens, handled below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [HOUR_PX]);
+
+  // The start of the shift can arrive after the grid has drawn (the Today tab
+  // reads it from the server). Move to it once, when it does — unless the
+  // person has already scrolled, which says where they want to be.
+  const openedAt = useRef(firstHour);
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || firstHour === openedAt.current) return;
+    const untouched = Math.abs(el.scrollTop - (openedAt.current * HOUR_PX - 8)) < 4;
+    openedAt.current = firstHour;
+    if (untouched) el.scrollTo({ top: firstHour * HOUR_PX - 8 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstHour]);
 
   const endOf = (t: PersonalTask, date: string) =>
     (stretch?.id === t.id && stretch.date === date ? stretch.end : endMinutes(t));
@@ -278,7 +303,7 @@ export default function TaskWeekGrid({
   const blockText = step.text;
 
   return (
-    <div className="hidden md:block"
+    <div className={onPhones ? '' : 'hidden md:block'}
       // Every drag in the grid passes through here: the blocks below and the
       // untimed chips the calendar draws in the top row. Capture runs before
       // the block's own handler sets its offset; the bubble runs after the
@@ -332,7 +357,7 @@ export default function TaskWeekGrid({
         ))}
       </div>
 
-      <div ref={scroller} className={`overflow-y-auto ${zoom > 0 ? 'h-[calc(100vh-16rem)] min-h-[34rem]' : 'h-[34rem]'}`}>
+      <div ref={scroller} className={`overflow-y-auto ${windowClass ?? (zoom > 0 ? 'h-[calc(100vh-16rem)] min-h-[34rem]' : 'h-[34rem]')}`}>
         <div className={`${cols} relative`} style={{ ...colStyle, height: 24 * HOUR_PX }}>
           <div className="relative">
             {Array.from({ length: 24 }, (_, h) => (
@@ -383,6 +408,10 @@ export default function TaskWeekGrid({
                 // drag clear it.
                 onDrop={(e) => dropOn(date, e, true)}
               >
+                {workHours && workHours.end > workHours.start && (
+                  <div aria-hidden className="pointer-events-none absolute inset-x-0 bg-brand-50/50"
+                    style={{ top: (workHours.start / 60) * HOUR_PX, height: ((workHours.end - workHours.start) / 60) * HOUR_PX }} />
+                )}
                 {Array.from({ length: 24 }, (_, h) => (
                   <div key={h} className="pointer-events-none absolute inset-x-0 border-t border-gray-100" style={{ top: h * HOUR_PX }} />
                 ))}

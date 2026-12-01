@@ -371,13 +371,19 @@ export function PlannerTodayScreen() {
         </div>
         <div className="relative col-span-2 rounded-lg border border-gray-200 p-2">
           <div className="mb-1 font-semibold text-gray-900">Your day</div>
-          {[['9:00', 'Team huddle', 'bg-brand-50 text-brand-800 border-brand-600'], ['10:30', 'Send rate con', 'bg-green-50 text-green-700 border-green-600'], ['2:00', 'Call Blue Mesa', 'bg-amber-50 text-amber-800 border-amber-500']].map(([h, t, c]) => (
+          {/* The Calendar's day grid since 2026-12-01: blocks in each item's
+              colour, an empty hour outlined where a click adds an event, and
+              the pull-edge at the foot of a block. */}
+          {[['9:00', 'Team huddle', 'bg-brand-50 text-brand-700'], ['10:30', 'Send rate con', 'bg-cyan-100 text-cyan-800'], ['11:00', '+ 11:00 AM – 12:00 PM', 'border border-dashed border-brand-400 bg-brand-50/70 text-brand-700'], ['2:00', 'Call Blue Mesa', 'bg-yellow-100 text-yellow-800']].map(([h, t, c]) => (
             <div key={h} className="mb-1 flex items-center gap-1.5">
               <span className="w-6 text-[8px] text-gray-400">{h}</span>
-              <span className={`flex-1 truncate rounded border-l-2 px-1 py-0.5 text-[9px] font-semibold ${c}`}>{t}</span>
+              <span className={`relative flex-1 truncate rounded px-1 py-0.5 text-[9px] font-semibold ${c}`}>
+                {t}
+                {!t.startsWith('+') && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-black/10" />}
+              </span>
             </div>
           ))}
-          <div className="mt-1 h-px bg-red-500" />
+          <div className="mt-1 h-0.5 bg-red-500" />
           <Spot n={4} at="tr" />
         </div>
       </div>

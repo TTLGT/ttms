@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   CalendarCheck, CalendarClock, CalendarPlus, Check, CheckCircle2, Circle, Clock, Flag, Hash, History, Inbox, ListTodo, Plus, Search, Sun, X,
+  ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { usePersonalTasks } from '@/lib/personalTasks';
@@ -12,6 +13,9 @@ import { useTaskDirectory } from '@/lib/taskContacts';
 import { getMyPlanningDay } from '@/lib/planning';
 import { useDateFormatters } from '@/lib/useDateFormatters';
 import TaskEditor from '@/components/tasks/TaskEditor';
+import TaskWeekGrid, { MAX_ZOOM, ZOOM_STEPS } from '@/components/tasks/TaskWeekGrid';
+import SeriesChoice, { asksSeries, editAsk, editedSeriesStart, type SeriesAsk } from '@/components/tasks/SeriesChoice';
+import { EVENT_ICON, NOTE_STYLE, OCCURRENCE_DRAG_TYPE, TASK_DRAG_TYPE } from '@/components/tasks/taskStyle';
 import { TaskDirectoryProvider } from '@/components/tasks/TaskContacts';
 import { GameFeedback } from '@/components/tasks/TaskGame';
 import { Confetti, DoneStamp, GameScene } from '@/components/tasks/GameRewards';
@@ -23,13 +27,13 @@ import { TodayMissions } from './GameStrip';
 import WeeklyRecap from './WeeklyRecap';
 import QuickAdd from './QuickAdd';
 import {
-  calendarToday, deadlineDay, duplicateInput, formatTime, isOverdue, occursOn,
-  type PersonalTask, type PersonalTaskInput,
+  byTime, calendarToday, deadlineDay, duplicateInput, formatTime, isOverdue, newBlockInput, occurrencesBetween, occursOn,
+  type PersonalTask, type PersonalTaskInput, type SeriesScope,
 } from '@/types/task';
 import {
   MAX_TODAY_PICKS, canPickForToday, inboxTasks, picksIn, tasksForToday,
 } from '@/types/planner';
-import type { PlanningDay } from '@/types/planning';
+import { officeNowTime, type PlanningDay } from '@/types/planning';
 import { DAILY_PLAN_OPEN_EVENT, dayBoundGroups, mayMoveDayBound } from '@/types/dailyPlan';
 
 /**
@@ -40,9 +44,16 @@ import { DAILY_PLAN_OPEN_EVENT, dayBoundGroups, mayMoveDayBound } from '@/types/
  *    (src/types/planner.ts). Ticking one off finishes the task itself.
  *  - **Quick add** (QuickAdd.tsx, shared with the Tasks tab) — one line of plain words, read by parseQuickAdd(), with
  *    chips showing what was understood before anything is saved.
- *  - **The timeline** — working hours (the same shift the planning card
- *    uses) with every timed item on them and a line for now. Worked out from
- *    the list already on screen, so it moves the moment a task does.
+ *  - **Your day** — the Calendar tab's own hour grid (TaskWeekGrid), one
+ *    column for today, with the working hours (the same shift the planning
+ *    card uses) tinted. Everything the Calendar does works here for today:
+ *    click an empty hour to add an event, drag a block to another time, pull
+ *    its bottom edge to change its length, and a date of a series asks how
+ *    far the change reaches (SeriesChoice). Rows in Today's 3, Also today and
+ *    the inbox can be dragged onto it to give them a time, in the drag format
+ *    the Calendar's tray uses, so the drop is the grid's own handler.
+ *    (2026-12-01: it was a read-only timeline that sent people to the
+ *    Calendar tab to move anything; planning the day belongs where the day is.)
  *  - **The rest of today** — open tasks for today beyond the 3, each one
  *    tick from done and one tap from joining the 3.
  *  - **Left open** — tasks from days gone by that nobody closed: Done or Not
@@ -65,12 +76,16 @@ import { DAILY_PLAN_OPEN_EVENT, dayBoundGroups, mayMoveDayBound } from '@/types/
  */
 export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => void }) {
   const store = usePersonalTasks();
-  const { tasks, columns, colorLabels, settings, game, notices, dismissNotice, error, setError, create, update, remove, reschedule, todayPicks, saveTodayPicks } = store;
+  const { tasks, columns, colorLabels, settings, game, notices, dismissNotice, error, setError, create, update, changeSeries, remove, reschedule, todayPicks, saveTodayPicks } = store;
   const { profile } = useAuth();
   const emailsAllowed = useReminderEmails();
   const { formatCalendarDate } = useDateFormatters();
   const [today, setToday] = useState('');
-  const [editing, setEditing] = useState<{ task: PersonalTask | null; initial?: PersonalTaskInput; copyOf?: PersonalTask } | null>(null);
+  // `on` is the date it was opened from: which date of a series is being edited.
+  const [editing, setEditing] = useState<{ task: PersonalTask | null; on?: string; initial?: PersonalTaskInput; copyOf?: PersonalTask } | null>(null);
+  // The "this one, the ones after, or all?" question, from the day grid or
+  // the editor: the Calendar tab's arrangement, so both ask the same thing.
+  const [seriesQ, setSeriesQ] = useState<{ ask: SeriesAsk; answered?: (saved: boolean) => void } | null>(null);
   const [picking, setPicking] = useState(false);
   const [day, setDay] = useState<PlanningDay | null>(null);
   const [mentionsWanted, setMentionsWanted] = useState(false);
@@ -141,12 +156,40 @@ export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => vo
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
+  // The Calendar tab's save: a date of a series asks how far the change
+  // reaches before anything is written (editAsk() in SeriesChoice.tsx).
+  const save = async (input: PersonalTaskInput) => {
+    const task = editing?.task;
+    if (task && asksSeries(task) && input.kind === task.kind) {
+      const ask = editAsk(task, editing?.on ?? task.date ?? '', input);
+      if (!ask) { setEditing(null); return; }
+      if (ask !== 'plain') {
+        const saved = await new Promise<boolean>((answered) => setSeriesQ({ ask, answered }));
+        if (saved) setEditing(null);
+        return;
+      }
+    }
+    if (task) await update(task.id, editedSeriesStart(task, editing?.on, input));
+    else await create(input);
+    setEditing(null);
+  };
+  const answerSeries = async (scope: SeriesScope) => {
+    const asked = seriesQ;
+    if (!asked) return;
+    setSeriesQ(null);
+    await changeSeries(asked.ask.task, scope, asked.ask.move, asked.ask.rest);
+    asked.answered?.(true);
+  };
+
   const editor = editing && (
     <TaskEditor
       // The Planner's side panel (step 5), the same one the Tasks tab opens.
       layout="panel"
       key={editing.task?.id ?? (editing.copyOf ? `copy-${editing.copyOf.id}` : 'new')}
-      task={editing.task}
+      // A date of a series opens on that date, as on the Calendar tab.
+      task={editing.task && editing.on && editing.task.kind === 'event' && asksSeries(editing.task)
+        ? { ...editing.task, date: editing.on }
+        : editing.task}
       initial={editing.initial}
       copyOf={editing.copyOf?.title}
       columns={columns}
@@ -154,14 +197,19 @@ export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => vo
       noChannel={!(settings.email && emailsAllowed !== false) && !settings.chat}
       playing={!!game?.enabled}
       items={list}
-      onSave={async (input) => {
-        if (editing.task) await update(editing.task.id, input);
-        else await create(input);
-        setEditing(null);
-      }}
+      onSave={save}
       onDelete={editing.task ? () => { remove(editing.task!.id); setEditing(null); } : undefined}
       onDuplicate={editing.task ? () => setEditing({ task: null, initial: duplicateInput(editing.task!), copyOf: editing.task! }) : undefined}
       onReschedule={editing.task ? async (date, time) => { await reschedule(editing.task!.id, { date, time }); setEditing(null); } : undefined}
+      // Work blocks, as from the Calendar tab: swap the panel to a new block
+      // for this task (or one of its steps), dated today.
+      onScheduleBlock={editing.task?.kind === 'task'
+        ? (stepId) => setEditing({ task: null, initial: newBlockInput(editing.task!, stepId, today) })
+        : undefined}
+      onAddAndScheduleBlock={editing.task ? undefined : async (input, _place, stepId) => {
+        const made = await create(input);
+        if (made && made.kind === 'task') setEditing({ task: null, initial: newBlockInput(made, stepId, today) });
+      }}
       onOpenItem={(t) => setEditing({ task: t })}
       onClose={() => setEditing(null)}
     />
@@ -292,7 +340,7 @@ export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => vo
                   {restOfToday.map((t) => {
                     const when = whenOf(t, today, formatCalendarDate);
                     return (
-                      <li key={t.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 px-3 py-2">
+                      <li key={t.id} {...dragToDay(t)} className="flex cursor-grab flex-wrap items-center gap-2 rounded-lg border border-gray-200 px-3 py-2">
                         <button type="button" disabled={busyId === t.id} onClick={() => void settle(t, 'done')} aria-label="Mark done"
                           className="shrink-0 text-gray-400 hover:text-green-600 disabled:opacity-50"><Circle size={20} /></button>
                         <button type="button" onClick={() => setEditing({ task: t })} className="min-w-0 flex-1 text-left">
@@ -373,7 +421,7 @@ export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => vo
               ) : (
                 <ul className="space-y-1.5">
                   {inbox.slice(0, 30).map((t) => (
-                    <li key={t.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 px-3 py-2">
+                    <li key={t.id} {...dragToDay(t)} className="flex cursor-grab flex-wrap items-center gap-2 rounded-lg border border-gray-200 px-3 py-2">
                       <button type="button" onClick={() => setEditing({ task: t })} className="min-w-0 flex-1 truncate text-left text-sm font-medium text-gray-800 hover:underline">
                         {t.title}
                       </button>
@@ -397,7 +445,11 @@ export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => vo
           </div>
 
           <div className="min-w-0 space-y-5 self-start">
-            <Timeline today={today} day={day} items={list} onOpen={(t) => setEditing({ task: t })} />
+            <DayGrid today={today} day={day} items={list}
+              onOpen={(t, on) => setEditing({ task: t, on })}
+              onAdd={(initial) => setEditing({ task: null, initial })}
+              onUpdate={(id, input) => { void update(id, input); }}
+              onAskSeries={(ask) => setSeriesQ({ ask })} />
             {/* Brokers and Sales Managers only — it draws nothing for anybody else. */}
             <SalesTargetsCard />
           </div>
@@ -420,6 +472,13 @@ export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => vo
         <GameFeedback notices={notices} theme={game?.theme ?? 'freight'} onDismiss={dismissNotice} />
         <Confetti fire={burst} colors={[skin.accent, '#22c55e', '#3b82f6', '#f59e0b', '#ef4444']} />
         {editor}
+        {seriesQ && (
+          <SeriesChoice
+            ask={seriesQ.ask}
+            onPick={answerSeries}
+            onCancel={() => { seriesQ.answered?.(false); setSeriesQ(null); }}
+          />
+        )}
       </div>
     </TaskDirectoryProvider>
   );
@@ -472,7 +531,8 @@ function PickRow({ n, task, today, game, onToggle, onOpen, onRemove }: {
   const done = task.status === 'done';
   const when = whenOf(task, today, formatCalendarDate);
   return (
-    <li className={`relative flex items-center gap-3 overflow-hidden rounded-lg border px-3 py-2.5 ${done ? 'border-transparent bg-green-50' : 'border-gray-200 bg-white'}`}>
+    <li {...(done ? {} : dragToDay(task))}
+      className={`relative flex items-center gap-3 overflow-hidden rounded-lg border px-3 py-2.5 ${done ? 'border-transparent bg-green-50' : 'cursor-grab border-gray-200 bg-white'}`}>
       <span className="w-4 text-sm font-semibold text-gray-400">{n}</span>
       <button type="button" onClick={onToggle} aria-label={done ? 'Mark not done' : 'Mark done'}
         className={`shrink-0 ${done ? 'text-green-600' : 'text-gray-400 hover:text-green-600'}`}>
@@ -572,104 +632,149 @@ function PickDialog({ today, tasks, picked, onPick, onClose }: {
   );
 }
 
-// ── Timeline ─────────────────────────────────────────────────────────────────
+// ── Your day ─────────────────────────────────────────────────────────────────
 
-const HOUR_PX = 52;
+/**
+ * Lets a row on this tab be dragged onto Your day, in the format the
+ * Calendar's tray and chips use — so the drop is the grid's own handler,
+ * repeating tasks included (they ask how far the move reaches).
+ */
+function dragToDay(t: PersonalTask) {
+  return {
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => {
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData(TASK_DRAG_TYPE, t.id);
+      if (t.date) e.dataTransfer.setData(OCCURRENCE_DRAG_TYPE, t.date);
+      e.dataTransfer.setData('text/plain', t.title);
+    },
+  };
+}
 
 const toMin = (hhmm: string) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
 
-function Timeline({ today, day, items, onOpen }: {
-  today: string; day: PlanningDay | null; items: PersonalTask[]; onOpen: (t: PersonalTask) => void;
+/** Its own key: zooming the day here should not zoom the Calendar tab's week. */
+const DAY_ZOOM_KEY = 'ttms.today.zoom';
+
+/**
+ * Today as the Calendar tab draws a day: the same TaskWeekGrid with one
+ * column, so adding, dragging and stretching behave exactly as they do there.
+ * Only the window differs — it opens at the start of the person's shift, with
+ * the shift tinted, and is drawn on phones too, since one column fits.
+ */
+function DayGrid({ today, day, items, onOpen, onAdd, onUpdate, onAskSeries }: {
+  today: string; day: PlanningDay | null; items: PersonalTask[];
+  onOpen: (t: PersonalTask, on?: string) => void;
+  onAdd: (initial: PersonalTaskInput) => void;
+  onUpdate: (id: string, input: PersonalTaskInput) => void;
+  onAskSeries: (ask: SeriesAsk) => void;
 }) {
-  const [now, setNow] = useState(() => new Date());
+  // The office clock, as on the Calendar tab, for the red line.
+  const [nowMinutes, setNowMinutes] = useState<number | null>(null);
   useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    const tick = () => { const t = officeNowTime(); setNowMinutes(Number(t.slice(0, 2)) * 60 + Number(t.slice(3))); };
+    tick();
+    const id = window.setInterval(tick, 60_000);
     return () => window.clearInterval(id);
   }, []);
 
-  // Everything with a time today: events on their date (repeats included),
-  // tasks planned for today. Worked out from the list on screen, so a task
-  // moved on another tab moves here at once.
-  const blocks = useMemo(() => items
-    .filter((t) => !t.archived && !!t.time && t.inviteResponse !== 'declined'
-      && (t.kind === 'event' ? occursOn(t, today) : t.date === today))
-    .map((t) => {
-      const start = toMin(t.time!);
-      const end = t.endTime && toMin(t.endTime) > start ? toMin(t.endTime) : start + 30;
-      return { t, start, end };
-    })
-    .sort((a, b) => a.start - b.start), [items, today]);
+  const [zoom, setZoom] = useState(0);
+  useEffect(() => {
+    try {
+      const z = Number(window.localStorage.getItem(DAY_ZOOM_KEY));
+      if (Number.isInteger(z) && z > 0 && z <= MAX_ZOOM) setZoom(z);
+    } catch { /* private window: 100% it is */ }
+  }, []);
+  const zoomBy = (by: number) => {
+    const next = Math.max(0, Math.min(zoom + by, MAX_ZOOM));
+    setZoom(next);
+    try { window.localStorage.setItem(DAY_ZOOM_KEY, String(next)); } catch { /* not worth telling anyone */ }
+  };
+
+  // Everything on today, repeats included — the Calendar's own rule
+  // (occurrencesBetween), so the two never disagree about what is on a day.
+  const onToday = useMemo(
+    () => items.filter((t) => occurrencesBetween(t, today, today).length > 0).sort(byTime),
+    [items, today],
+  );
+  const timed = onToday.filter((t) => !!t.time).length;
 
   const shift = day?.shift ?? null;
-  const from = Math.floor(Math.min(shift ? toMin(shift.start) : 9 * 60, ...blocks.map((b) => b.start)) / 60) * 60;
-  const to = Math.ceil(Math.max(shift ? toMin(shift.end) : 17 * 60, ...blocks.map((b) => b.end)) / 60) * 60;
-  const hours = Array.from({ length: (to - from) / 60 + 1 }, (_, i) => from + i * 60);
-  const y = (min: number) => ((min - from) / 60) * HOUR_PX;
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-
-  // Side by side when two things overlap, rather than one hiding the other.
-  const lanes: number[] = [];
-  const placed = blocks.map((b) => {
-    let lane = lanes.findIndex((endAt) => endAt <= b.start);
-    if (lane < 0) { lane = lanes.length; lanes.push(b.end); } else lanes[lane] = b.end;
-    return { ...b, lane };
-  });
-  const laneCount = Math.max(1, lanes.length);
+  const workHours = shift ? { start: toMin(shift.start), end: toMin(shift.end) } : null;
+  // Opens an hour before the shift, so the first thing of the day is not on the edge.
+  const firstHour = Math.max(0, Math.floor((workHours?.start ?? 8 * 60) / 60) - 1);
 
   return (
-    <section data-tour="timeline" className="rounded-xl border border-gray-200 bg-white p-4">
-      <div className="mb-3 flex items-center gap-2">
+    <section data-tour="timeline" className="rounded-xl border border-gray-200 bg-white">
+      <div className="flex items-center gap-2 px-4 pb-2 pt-4">
         <Clock size={16} className="text-brand-600" />
         <h3 className="flex-1 text-base font-semibold text-gray-900"><Bi>Your day</Bi></h3>
         <span className="text-sm text-gray-500">
           {shift ? `${formatTime(shift.start)} – ${formatTime(shift.end)}` : day ? 'Not a working day' : ''}
         </span>
+        <div className="flex items-center rounded-lg border border-gray-200">
+          <button type="button" onClick={() => zoomBy(-1)} disabled={zoom === 0} aria-label="Zoom out" title="Zoom out"
+            className="p-1 text-gray-500 hover:text-gray-800 disabled:opacity-30"><ZoomOut size={14} /></button>
+          <span className="w-10 text-center text-[11px] tabular-nums text-gray-500">{ZOOM_STEPS[zoom].label}</span>
+          <button type="button" onClick={() => zoomBy(1)} disabled={zoom === MAX_ZOOM} aria-label="Zoom in" title="Zoom in"
+            className="p-1 text-gray-500 hover:text-gray-800 disabled:opacity-30"><ZoomIn size={14} /></button>
+        </div>
       </div>
-      {blocks.length === 0 && (
-        <p className="mb-2 text-sm text-gray-500"><Bi>Nothing with a time today. Give a task a time and it shows here.</Bi></p>
+      {timed === 0 && (
+        <p className="px-4 pb-2 text-sm text-gray-500"><Bi>Nothing with a time today. Click an hour to add an event, or drag a task here from the left.</Bi></p>
       )}
-      <div className="relative" style={{ height: y(to) + 8 }}>
-        {shift && (
-          <div className="absolute left-12 right-0 rounded-md bg-brand-50/60"
-            style={{ top: y(toMin(shift.start)), height: y(toMin(shift.end)) - y(toMin(shift.start)) }} />
-        )}
-        {hours.map((h) => (
-          <div key={h} className="absolute left-0 right-0 border-t border-gray-100" style={{ top: y(h) }}>
-            <span className="absolute -top-2 left-0 bg-white pr-1 text-[11px] tabular-nums text-gray-400">{formatTime(`${String(h / 60).padStart(2, '0')}:00`).replace(':00 ', ' ')}</span>
-          </div>
-        ))}
-        {placed.map(({ t, start, end, lane }) => {
-          const done = t.kind === 'task' && t.status === 'done';
-          const width = `calc((100% - 3.25rem) / ${laneCount})`;
-          return (
-            <button
-              key={`${t.id}-${start}`}
-              type="button"
-              onClick={() => onOpen(t)}
-              className={`absolute overflow-hidden rounded-md border-l-[3px] px-2 py-0.5 text-left text-xs font-semibold ${
-                t.kind === 'event'
-                  ? 'border-brand-600 bg-brand-50 text-brand-800'
-                  : done ? 'border-green-600 bg-green-50 text-green-700 line-through' : 'border-amber-500 bg-amber-50 text-amber-800'
-              }`}
-              style={{ top: y(start) + 1, height: Math.max(20, y(end) - y(start) - 2), left: `calc(3.25rem + ${width} * ${lane})`, width }}
-              title={`${t.title} · ${formatTime(t.time)}${t.endTime ? ` – ${formatTime(t.endTime)}` : ''}`}
-            >
-              <span className="block truncate">{t.title}</span>
-              {y(end) - y(start) > 34 && (
-                <span className="block truncate font-normal opacity-80">{formatTime(t.time)}{t.endTime ? ` – ${formatTime(t.endTime)}` : ''}</span>
-              )}
-            </button>
-          );
-        })}
-        {nowMin >= from && nowMin <= to && (
-          <div className="pointer-events-none absolute left-11 right-0 z-10 h-0.5 bg-red-500" style={{ top: y(nowMin) }}>
-            <span className="absolute -left-1 -top-[3px] h-2 w-2 rounded-full bg-red-500" />
-          </div>
-        )}
+      <div className="border-t border-gray-100">
+        <TaskWeekGrid
+          days={[today]}
+          today={today}
+          selected=""
+          items={items}
+          itemsOn={(d) => (d === today ? onToday : [])}
+          extrasOn={() => []}
+          untimedChip={(t) => <UntimedChip key={t.id} task={t} today={today} onOpen={onOpen} />}
+          onSelect={() => { /* one day: nothing to select */ }}
+          onOpen={onOpen}
+          onUpdate={onUpdate}
+          onAdd={onAdd}
+          onAskSeries={onAskSeries}
+          nowMinutes={nowMinutes}
+          zoom={zoom}
+          onPhones
+          firstHour={firstHour}
+          workHours={workHours}
+          windowClass={zoom > 0 ? 'h-[calc(100vh-16rem)] min-h-[30rem]' : 'h-[30rem]'}
+        />
       </div>
-      <p className="mt-3 text-xs text-gray-500">
-        Meetings in blue, tasks in amber. Drag and resize them on the <Link href="/dashboard/planner?tab=calendar" className="text-brand-700 hover:underline">Calendar tab</Link>.
+      <p className="px-4 pb-3 pt-2 text-xs text-gray-500">
+        <Bi>Click an empty hour to add an event. Drag to move, pull the bottom edge to make it longer or shorter. Drag tasks here from the left to give them a time.</Bi>
       </p>
     </section>
+  );
+}
+
+/** Something on today with no time, in the grid's top row. Draggable onto an hour. */
+function UntimedChip({ task: t, today, onOpen }: { task: PersonalTask; today: string; onOpen: (t: PersonalTask, on?: string) => void }) {
+  const Icon = t.kind === 'event' ? EVENT_ICON[t.eventType] : null;
+  const done = t.kind === 'task' && t.status === 'done';
+  // As on the Calendar: history and invitations are opened, never moved.
+  const movable = !t.fromHistory && !t.invitedBy;
+  return (
+    <button
+      type="button"
+      draggable={movable}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData(TASK_DRAG_TYPE, t.id);
+        e.dataTransfer.setData(OCCURRENCE_DRAG_TYPE, today);
+        e.dataTransfer.setData('text/plain', t.title);
+      }}
+      onClick={(e) => { e.stopPropagation(); onOpen(t, today); }}
+      title={t.title}
+      className={`flex w-full items-center gap-1 truncate rounded px-1.5 py-0.5 text-left text-[11px] font-medium ${
+        movable ? 'cursor-grab' : 'cursor-pointer'} ${NOTE_STYLE[t.color].chip} ${done ? 'line-through opacity-60' : ''}`}
+    >
+      {Icon && <Icon size={10} className="flex-shrink-0" />}
+      <span className="truncate">{t.title}</span>
+    </button>
   );
 }
