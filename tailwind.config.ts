@@ -185,7 +185,11 @@ const config: Config = {
       // DEFAULT is what a bare `border` draws with (preflight reads it), so it
       // has to follow gray-200 into the dark or every unstyled hairline glows.
       borderColor: { DEFAULT: (mapped.border.gray as Scale)[200], ...mapped.border },
-      gradientColorStops: { white: surface },
+      // A gradient stop stands in for a background, so it takes the background
+      // mapping: a pale `from-brand-50` left unmapped stayed pale in dark mode
+      // and put light text on a near-white fade (the guide header, the clock
+      // change banner).
+      gradientColorStops: { white: surface, ...mapped.bg },
       ringColor: { white: surface },
       ringOffsetColor: { white: surface },
       fontFamily: {

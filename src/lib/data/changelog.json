@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "41bcee76ccd7dc330607db6bde7473d6335b5dca",
+      "date": "2026-12-01T11:10:36-06:00",
+      "author": "erwindank",
+      "subject": "Let onboarding steps be unticked. Unticking a step on My journey or on a person's onboarding page now sticks; before, the tick came back on reload. Marking a finished guide to read again had the same problem and is fixed too",
+      "body": ""
+    },
+    {
       "hash": "916b36dc43775680b184a3f980234c83ff1f0c54",
       "date": "2026-12-01T10:35:10-06:00",
       "author": "erwindank",
