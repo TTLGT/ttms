@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "916b36dc43775680b184a3f980234c83ff1f0c54",
+      "date": "2026-12-01T10:35:10-06:00",
+      "author": "erwindank",
+      "subject": "Let a person's other phone be a US number. United States is now in the country picker beside Guatemala, Mexico and the United Kingdom, on Invite people, a person's page and the My profile change request. Spreadsheets get an \"Other US phone\" column, so a second US number is never exported under the work phone's heading and cannot overwrite it on re-import. A refused number on a profile change request now names the right country instead of calling a UK number a Mexico one. The handbook matches",
+      "body": ""
+    },
+    {
       "hash": "ea4e5ba4a2d4800ea9f4690ba6d2b6133bccc21d",
       "date": "2026-12-01T08:17:22-06:00",
       "author": "erwindank",

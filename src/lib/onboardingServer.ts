@@ -289,7 +289,11 @@ export async function setStep(
     const done0 = (snap.data()?.done ?? {}) as Record<string, unknown>;
     const next = { ...done0 };
     if (done) next[stepId] = mark; else delete next[stepId];
-    tx.set(ref, { ...base, done: next, updatedAt: nowIso() }, { merge: true });
+    // `mergeFields`, not `merge: true`: a merge folds maps key by key, so a
+    // key deleted from `next` was simply left in place and no untick ever
+    // took. Naming the field replaces the whole `done` map.
+    tx.set(ref, { ...base, done: next, updatedAt: nowIso() },
+      { mergeFields: [...Object.keys(base), 'done', 'updatedAt'] });
   });
 }
 
@@ -327,7 +331,8 @@ export async function unmarkGuide(caller: OnboardingCaller, guideId: unknown): P
     if (!snap.exists) return;
     const guides = { ...((snap.data()?.guides ?? {}) as Record<string, GuideMark>) };
     delete guides[guideId];
-    tx.set(ref, { guides, updatedAt: nowIso() }, { merge: true });
+    // Replace the map, not merge into it — see setStep().
+    tx.set(ref, { guides, updatedAt: nowIso() }, { mergeFields: ['guides', 'updatedAt'] });
   });
 }
 
