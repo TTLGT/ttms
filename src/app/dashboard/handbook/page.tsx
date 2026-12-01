@@ -479,8 +479,8 @@ const CHAPTERS: Chapter[] = [
             you like and it is saved as <Mono>{PHONE_EXAMPLE.US}</Mono>.
           </li>
           <li>
-            <strong data-es>Other phone</strong> is their number in their home country. Pick the country
-            from the dropdown beside the box — Guatemala saves as{' '}
+            <strong data-es>Other phone</strong> is their second number — a personal US line or their
+            number back home. Pick the country from the dropdown beside the box — Guatemala saves as{' '}
             <Mono>{PHONE_EXAMPLE.GT}</Mono>, Mexico as <Mono>{PHONE_EXAMPLE.MX}</Mono>. Each
             person has one of these, so pick the country that applies to them.
           </li>
@@ -661,7 +661,7 @@ const CHAPTERS: Chapter[] = [
             <Row cells={['First name, Last name', 'As you want them shown.']} />
             <Row cells={['Personal email', 'Any address. Admin-only.']} />
             <Row cells={['Work phone (US)', <>Typed however you like — all of <Mono key="a">4699354100</Mono>, <Mono>(469) 935-4100</Mono> and <Mono>+1 469-935-4100</Mono> save as <Mono>{PHONE_EXAMPLE.US}</Mono>. Needs 10 digits.</>]} />
-            <Row cells={['Guatemala phone, Mexico phone, UK phone', <>Their home-country number. A spreadsheet has no dropdown, so there is a column per country and the <strong key="h">heading</strong> is what says which country the digits are. Fill in the one that applies and leave the others blank — a row with more than one is refused. Guatemala needs 8 digits, Mexico 10, the UK 10 (a leading 0 is fine).</>]} />
+            <Row cells={['Other US phone, Guatemala phone, Mexico phone, UK phone', <>Their other number — a second US line or their home-country one. A spreadsheet has no dropdown, so there is a column per country and the <strong key="h">heading</strong> is what says which country the digits are. Fill in the one that applies and leave the others blank — a row with more than one is refused. Guatemala needs 8 digits, the US and Mexico 10, the UK 10 (a leading 0 is fine).</>]} />
             <Row cells={['Extension', <>Typed however you like. Keep it out of the phone columns — a number with an extension on the end has too many digits and is left out.</>]} />
             <Row cells={['Site', <>The site&rsquo;s <strong key="n">name</strong>, as it appears under Sites. Write <Mono>None</Mono> to clear it.</>]} />
             <Row cells={['Date of birth, Start date', <>Best as <Mono>1990-03-04</Mono>. <Mono>3/4/2020</Mono> and <Mono>Mar 4, 2020</Mono> also work.</>]} />

@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { listManageableUsers } from '@/lib/allowedUsers';
 import { isBootstrapAdmin, isBroker, normalizeEmail } from '@/lib/accessControl';
-import { PHONE_LABEL, otherPhone } from '@/lib/phone';
+import { OTHER_PHONE_COLUMN, PHONE_LABEL, otherPhone } from '@/lib/phone';
 import { listSites } from '@/lib/sites';
 import { listTeams } from '@/lib/teams';
 import { useAuth } from '@/context/AuthContext';
@@ -227,7 +227,7 @@ export default function SettingsPeoplePage() {
     // edited in Excel and uploaded again — see COLUMNS in lib/userImportColumns.
     const header = [
       'First name', 'Last name', 'Full legal name', 'Email', 'Personal email',
-      PHONE_LABEL.US, PHONE_LABEL.GT, PHONE_LABEL.MX, PHONE_LABEL.GB, 'Extension', 'Site', 'Team',
+      PHONE_LABEL.US, OTHER_PHONE_COLUMN.US, PHONE_LABEL.GT, PHONE_LABEL.MX, PHONE_LABEL.GB, 'Extension', 'Site', 'Team',
       'Date of birth', 'Start date',
       'Roles', 'Status', 'Added', 'Added by', 'Last sign-in',
     ];
@@ -245,6 +245,7 @@ export default function SettingsPeoplePage() {
         p.email,
         p.personalEmail ?? '',
         p.phone ?? '',
+        other.region === 'US' ? other.value : '',
         other.region === 'GT' ? other.value : '',
         other.region === 'MX' ? other.value : '',
         other.region === 'GB' ? other.value : '',

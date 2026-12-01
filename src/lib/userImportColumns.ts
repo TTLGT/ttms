@@ -11,7 +11,7 @@ import { headerKey } from './csv';
 
 export type ColumnKey =
   | 'email' | 'firstName' | 'lastName' | 'legalName' | 'personalEmail'
-  | 'phone' | 'phoneGt' | 'phoneMx' | 'phoneGb' | 'extension' | 'site' | 'team'
+  | 'phone' | 'phoneOtherUs' | 'phoneGt' | 'phoneMx' | 'phoneGb' | 'extension' | 'site' | 'team'
   | 'dateOfBirth' | 'startDate' | 'roles';
 
 /**
@@ -37,6 +37,10 @@ export const COLUMNS: { key: ColumnKey; label: string; aliases: string[] }[] = [
   // and the heading is what says which country the digits are — which matters
   // most for Mexico, whose numbers are the same length as US ones. A row that
   // fills both is refused rather than guessed at.
+  // A second US number. Its aliases stay clear of "us phone" and "phone",
+  // which are the work line's — a payroll file's only phone column must keep
+  // landing on the work number.
+  { key: 'phoneOtherUs',  label: 'Other US phone',  aliases: ['us phone 2', 'second us phone', 'personal us phone', 'other phone us', 'us personal phone'] },
   { key: 'phoneGt',       label: 'Guatemala phone', aliases: ['gt phone', 'phone gt', 'guatemala', 'phone guatemala'] },
   { key: 'phoneMx',       label: 'Mexico phone',    aliases: ['mx phone', 'phone mx', 'mexico', 'phone mexico', 'mexican phone'] },
   { key: 'phoneGb',       label: 'UK phone',        aliases: ['gb phone', 'phone gb', 'phone uk', 'uk', 'united kingdom', 'united kingdom phone', 'british phone'] },

@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "ea4e5ba4a2d4800ea9f4690ba6d2b6133bccc21d",
+      "date": "2026-12-01T08:17:22-06:00",
+      "author": "erwindank",
+      "subject": "Make Your day on the Today tab a working calendar for today. It is now the Calendar tab's own day grid, one column: click an empty hour to add an event, drag a block to another time, pull its bottom edge to change how long it lasts, zoom in and out, and a repeating item asks how far the change reaches. Tasks in Today's 3, Also today and the Inbox can be dragged onto an hour to give them a time. It opens at the start of the shift with the working hours shaded, and shows on phones too. The Today tour, the onboarding guide and its drawing, and the Spanish match; the Today tour shows once more",
+      "body": ""
+    },
+    {
       "hash": "3e4e53842e2fca98106818df9ccb0d5d3033ce82",
       "date": "2026-11-30T17:00:13-06:00",
       "author": "erwindank",

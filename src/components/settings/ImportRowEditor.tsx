@@ -32,7 +32,7 @@ import { Bi } from '@/components/spanish/Es';
 /** The columns, in the order they read on a person rather than in file order. */
 const FIELD_ORDER: ColumnKey[] = [
   'email', 'firstName', 'lastName', 'legalName', 'personalEmail',
-  'phone', 'phoneGt', 'phoneMx', 'phoneGb', 'extension', 'site', 'team',
+  'phone', 'phoneOtherUs', 'phoneGt', 'phoneMx', 'phoneGb', 'extension', 'site', 'team',
   'startDate', 'dateOfBirth', 'roles',
 ];
 
@@ -41,6 +41,7 @@ const FIELD_ORDER: ColumnKey[] = [
 // with something in each. See the phone handling in lib/userImport.
 const PHONE_REGION: Partial<Record<ColumnKey, PhoneRegion>> = {
   phone: 'US',
+  phoneOtherUs: 'US',
   phoneGt: 'GT',
   phoneMx: 'MX',
   phoneGb: 'GB',

@@ -26,6 +26,7 @@ import { personName, recordPeopleEvent, rolesHeld } from '@/lib/peopleEvents';
 import {
   DEFAULT_OTHER_REGION,
   PHONE_LABEL,
+  OTHER_PHONE_COLUMN,
   isOtherPhoneRegion,
   normalizePhone,
   otherPhone,
@@ -387,7 +388,7 @@ function phones(d: Record<string, unknown>): {
       ...(us.rejected ? [PHONE_LABEL.US] : []),
       // Named by country, not as "Other phone": the admin needs to know which
       // number to re-enter, and the country is the half that identifies it.
-      ...(other.rejected ? [PHONE_LABEL[region]] : []),
+      ...(other.rejected ? [OTHER_PHONE_COLUMN[region]] : []),
     ],
   };
 }

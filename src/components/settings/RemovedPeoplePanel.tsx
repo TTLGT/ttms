@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, RotateCcw } from 'lucide-react';
 import { listRemovedUsers, restoreRemovedUser } from '@/lib/allowedUsers';
 import { downloadCsv, toCsv } from '@/lib/csv';
-import { PHONE_LABEL, otherPhone } from '@/lib/phone';
+import { OTHER_PHONE_COLUMN, PHONE_LABEL, otherPhone } from '@/lib/phone';
 import { useDateFormatters } from '@/lib/useDateFormatters';
 import { isRestored, removedUserName, removedUserRoles } from '@/types/removedUser';
 import type { RemovedUser } from '@/types/removedUser';
@@ -131,7 +131,7 @@ export default function RemovedPeoplePanel({
 
     const header = [
       'Name', 'Full legal name', 'Email', 'Personal email', PHONE_LABEL.US,
-      PHONE_LABEL.GT, PHONE_LABEL.MX, PHONE_LABEL.GB, 'Extension', 'Site', 'Team',
+      OTHER_PHONE_COLUMN.US, PHONE_LABEL.GT, PHONE_LABEL.MX, PHONE_LABEL.GB, 'Extension', 'Site', 'Team',
       'Date of birth', 'Start date',
       'Roles held',
       'Was suspended', 'Added', 'Added by', 'Last sign-in', 'Removed', 'Removed by',
@@ -149,6 +149,7 @@ export default function RemovedPeoplePanel({
         u.email,
         u.personalEmail ?? '',
         u.phone ?? '',
+        other.region === 'US' ? other.value : '',
         other.region === 'GT' ? other.value : '',
         other.region === 'MX' ? other.value : '',
         other.region === 'GB' ? other.value : '',

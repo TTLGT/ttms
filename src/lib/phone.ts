@@ -83,10 +83,32 @@ export function phoneRegionOf(value: unknown): PhoneRegion {
  * one field per country: a field per country would grow with every hire from
  * somewhere new, and would leave everyone else with a row of empty boxes.
  */
-export type OtherPhoneRegion = 'GT' | 'MX' | 'GB';
+export type OtherPhoneRegion = 'US' | 'GT' | 'MX' | 'GB';
 
-/** The order the picker offers them in. */
-export const OTHER_PHONE_REGIONS: OtherPhoneRegion[] = ['GT', 'MX', 'GB'];
+/**
+ * The order the picker offers them in.
+ *
+ * The US is here (2026-12-01) for a colleague with a second US line — a
+ * personal mobile beside the work number, or a remote hire who lives in the
+ * States. It is still "the other number", not a second work line: the work
+ * phone keeps its own field and its own column.
+ */
+export const OTHER_PHONE_REGIONS: OtherPhoneRegion[] = ['US', 'GT', 'MX', 'GB'];
+
+/**
+ * The spreadsheet column each country's second number is written under.
+ *
+ * The same as PHONE_LABEL for every country but the US, whose PHONE_LABEL is
+ * the *work* line's column. A second US number needs a heading of its own, or
+ * an export would put it under "Work phone (US)" and a re-import would
+ * overwrite the work number with it.
+ */
+export const OTHER_PHONE_COLUMN: Record<OtherPhoneRegion, string> = {
+  US: 'Other US phone',
+  GT: 'Guatemala phone',
+  MX: 'Mexico phone',
+  GB: 'UK phone',
+};
 
 /**
  * What the picker starts on for someone who has no second number yet.
@@ -338,7 +360,7 @@ export const PHONE_NATIONAL_LENGTH: Record<PhoneRegion, number> = {
 
 /** Narrow an unknown — a Firestore field, a request body — to a real region. */
 export function isOtherPhoneRegion(value: unknown): value is OtherPhoneRegion {
-  return value === 'GT' || value === 'MX' || value === 'GB';
+  return value === 'US' || value === 'GT' || value === 'MX' || value === 'GB';
 }
 
 /**
@@ -377,6 +399,11 @@ export function otherPhone(record: {
  * will not be saved, or '' when there is nothing to say. Shared so the add
  * form and the row editor cannot drift into wording it two different ways.
  */
+/** "a 10-digit US number" and the like, for a message about one that was refused. */
+export function phoneShape(region: PhoneRegion): string {
+  return REGIONS[region].label;
+}
+
 export function phoneHint(value: unknown, region: PhoneRegion): string {
   const { rejected } = normalizePhone(value, region);
   if (!rejected) return '';
@@ -388,11 +415,15 @@ export function phoneHint(value: unknown, region: PhoneRegion): string {
  * person already has a number on file: a bad cell never overwrites one, so
  * "left blank" would be a lie on an update.
  */
-export function phoneSkipMessage(raw: string, region: PhoneRegion, kept: boolean): string {
+export function phoneSkipMessage(
+  raw: string, region: PhoneRegion, kept: boolean,
+  /** The column it came from, when that is not PHONE_LABEL[region] — see OTHER_PHONE_COLUMN. */
+  column: string = PHONE_LABEL[region],
+): string {
   const tail = kept
     ? 'so their existing number was kept'
     : 'so it was left blank';
-  return `${PHONE_LABEL[region]} “${raw}” is not ${REGIONS[region].label}, ${tail}.`;
+  return `${column} “${raw}” is not ${REGIONS[region].label}, ${tail}.`;
 }
 
 /**

@@ -7,7 +7,7 @@ import {
 } from './accessControl';
 import { MIRRORED_FIELDS } from './userImport';
 import { syncManagedScopes } from './teamScope';
-import { isOtherPhoneRegion, normalizePhone, type OtherPhoneRegion } from './phone';
+import { isOtherPhoneRegion, normalizePhone, phoneShape, type OtherPhoneRegion } from './phone';
 import { normalizeCalendarDate } from '@/types/allowedUser';
 import type { ProfileField } from '@/types/profileUpdateRequest';
 
@@ -96,8 +96,9 @@ export async function planProfileField(
       const country = isOtherPhoneRegion(region) ? region : 'GT';
       const { value: normalized, rejected, raw } = normalizePhone(value, country);
       if (rejected) {
-        const shape = country === 'GT' ? 'an 8-digit Guatemala number' : 'a 10-digit Mexico number';
-        return { patch: {}, error: `${raw} is not ${shape}.` };
+        // From the phone module, not written out here: a hand-kept copy named
+        // only Guatemala and Mexico and called a UK or US number "Mexico".
+        return { patch: {}, error: `${raw} is not ${phoneShape(country)}.` };
       }
       // `phoneGt` is cleared in the same write for the reason lib/phone.ts
       // gives: a record must never hold the number in two places, or a
