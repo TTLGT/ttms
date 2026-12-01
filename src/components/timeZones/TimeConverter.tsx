@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
-import { clockText, dayShift } from '@/types/clockChange';
+import { clockText, dayShift, wallClock } from '@/types/clockChange';
 import type { ZoneGap } from '@/types/clockChange';
 import { Bi } from '@/components/spanish/Es';
 
@@ -19,9 +19,12 @@ const PRESETS: Array<[number, string]> = [[7, '7 am'], [8, '8 am'], [12, 'Noon']
 
 export default function TimeConverter({
   zone,
+  viewerTz,
   changeLabel,
 }: {
   zone: ZoneGap;
+  /** The reader's zone, for "Now" when converting from their own time. */
+  viewerTz: string;
   /** The change's date as shown elsewhere on the card, or null when no change is near. */
   changeLabel: string | null;
 }) {
@@ -81,6 +84,16 @@ export default function TimeConverter({
       </div>
 
       <div className="flex flex-wrap gap-1.5">
+        {/* The time right now on whichever side the conversion starts from,
+            down to the half hour the slider moves in. */}
+        <button
+          type="button"
+          data-es="Now"
+          onClick={() => setHour(Math.floor(wallClock(fromThem ? zone.tz : viewerTz, viewerTz, Date.now()).hours * 2) / 2)}
+          className="rounded-full border border-gray-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-brand-600 transition hover:border-brand-500"
+        >
+          Now
+        </button>
         {PRESETS.map(([h, label]) => (
           <button
             key={h}

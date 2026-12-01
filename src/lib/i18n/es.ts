@@ -1356,6 +1356,12 @@ const BASE: Record<string, string> = {
   'US time zones': 'Zonas horarias de EE. UU.',
   'Change your time zone': 'Cambiar tu zona horaria',
   'Your time difference with the US': 'Tu diferencia de hora con EE. UU.',
+  'The time right now across the US': 'La hora en este momento en EE. UU.',
+  'Time difference': 'Diferencia de hora',
+  'Live time': 'Hora en vivo',
+  'Your time': 'Tu hora',
+  'Live from this computer’s clock. A clock change shows the moment it happens':
+    'En vivo, con el reloj de esta computadora. Un cambio de hora se ve en el momento en que ocurre.',
   'Point at a state to see its time zone. Click it to convert a time':
     'Pasa el cursor sobre un estado para ver su zona horaria. Haz clic para convertir una hora.',
   'Striped: your time difference with that zone does not change': 'Con rayas: tu diferencia de hora con esa zona no cambia.',

@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "2f48154cdef194a7eb9a58c928502379fea01a3b",
+      "date": "2026-12-01T12:20:26-06:00",
+      "author": "erwindank",
+      "subject": "Make faded headers readable in dark mode. The guide header in Learn, the clock change banner, the top of the Learn page and the onboarding drawings faded from a pale colour that stayed pale in dark mode, putting light text on a near-white background. Those fades now darken with the theme like any other background; light mode is unchanged",
+      "body": ""
+    },
+    {
       "hash": "41bcee76ccd7dc330607db6bde7473d6335b5dca",
       "date": "2026-12-01T11:10:36-06:00",
       "author": "erwindank",

@@ -2161,6 +2161,12 @@ pieces in `src/components/timeZones/`, the two dashboard parts in
   picked zone. Closing, snoozing and folding are per browser (localStorage),
   like the birthday banner. Attendance, celebrations and task reminders stay
   on office time whatever anybody picks.
+- **The map has a Live time view** (2026-12-01), switched above it and
+  remembered per browser: every zone's clock ticking, from the computer's
+  clock and `Intl` (`wallClock()`, `useNow()`, which stops in a hidden tab).
+  Still no read. "Use this computer's time" on the dashboard section measures
+  from the detected zone over the profile pick, per browser; the pick and the
+  banner are untouched.
 - The map is `src/lib/data/usStates.json` (US Census shapes via us-atlas,
   public domain, ~100 KB), fetched only when a map is on screen. How it was
   made is in the header of `UsTimeZoneMap.tsx`. Split states are coloured by

@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useMemo, useState } from 'react';
 import { ZONE_OF_STATE, ZONE_STATES, gapText } from '@/types/clockChange';
-import type { ZoneGap, ZoneId } from '@/types/clockChange';
+import type { WallClock, ZoneGap, ZoneId } from '@/types/clockChange';
 
 /*
  * The US drawn state by state, each filled by its time zone and labelled with
@@ -38,10 +38,17 @@ export default function UsTimeZoneMap({
   gaps,
   selected,
   onSelect,
+  clocks,
 }: {
   gaps: ZoneGap[];
   selected: ZoneId;
   onSelect: (id: ZoneId) => void;
+  /**
+   * The live view: each zone's clock right now. Given, the labels show the
+   * time there with the gap under it; absent, the gap alone (and the
+   * before/after around a clock change).
+   */
+  clocks?: Partial<Record<ZoneId, WallClock>>;
 }) {
   const [shapes, setShapes] = useState<Shape[] | null>(loaded);
   const [hover, setHover] = useState<string | null>(null);
@@ -92,7 +99,7 @@ export default function UsTimeZoneMap({
         viewBox="0 0 975 610"
         className="tz-map block h-auto w-full"
         role="img"
-        aria-label="Map of US time zones with your time difference to each"
+        aria-label={clocks ? 'Map of US time zones with the time right now in each' : 'Map of US time zones with your time difference to each'}
         data-learn-skip
       >
         <defs>
@@ -128,6 +135,18 @@ export default function UsTimeZoneMap({
         {Object.entries(labelAt).map(([id, [x, y]]) => {
           const g = byId.get(id as ZoneId);
           if (!g) return null;
+          const c = clocks?.[id as ZoneId];
+          if (c) {
+            return (
+              <g key={id} className={`tz-label live${id === selected ? ' sel' : ''}`}>
+                <text className="nm" x={x.toFixed(0)} y={(y - 22).toFixed(0)}>{g.name}</text>
+                <text className="tm" x={x.toFixed(0)} y={(y + 4).toFixed(0)}>{c.time}</text>
+                <text className="gp" x={x.toFixed(0)} y={(y + 24).toFixed(0)}>
+                  {c.day !== 0 ? (c.day > 0 ? 'tomorrow · ' : 'yesterday · ') : ''}{gapText(g.after)}
+                </text>
+              </g>
+            );
+          }
           return (
             <g key={id} className={`tz-label${g.moved ? ' moved' : ''}${id === selected ? ' sel' : ''}`}>
               <text className="nm" x={x.toFixed(0)} y={(y - 8).toFixed(0)}>{g.name}</text>
@@ -145,7 +164,9 @@ export default function UsTimeZoneMap({
           <>
             <span className="font-semibold text-gray-800">{hover}</span>
             {` · ${hoveredZone.name} time · `}
-            {hoveredZone.moved
+            {clocks?.[hoveredZone.id] && <span className="font-semibold text-gray-800">{clocks[hoveredZone.id]!.time}</span>}
+            {clocks?.[hoveredZone.id] && ' · '}
+            {hoveredZone.moved && !clocks
               ? <>{gapText(hoveredZone.before)} → <span className="font-semibold text-gray-800">{gapText(hoveredZone.after)}</span></>
               : gapText(hoveredZone.after)}
             {' of you'}

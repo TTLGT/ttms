@@ -473,6 +473,11 @@ html.dark.dim .chat-ground[data-wallpaper='dots'] {
 .tz-map .tz-label .gp { font-size: 17px; font-weight: 600; fill: rgb(var(--c-text-gray-600)); font-variant-numeric: tabular-nums; }
 .tz-map .tz-label.moved .gp { fill: rgb(var(--c-text-amber-700)); }
 .tz-map .tz-label .was { font-size: 14px; fill: rgb(var(--c-text-gray-400)); }
+/* The live view: the clock is the answer, so it is the biggest line; the gap moves down a size. */
+.tz-map .tz-label.live .nm { font-size: 17px; font-weight: 600; fill: rgb(var(--c-text-gray-600)); }
+.tz-map .tz-label .tm { font-size: 24px; font-weight: 700; fill: rgb(var(--c-text-gray-900)); font-variant-numeric: tabular-nums; }
+.tz-map .tz-label.live .gp { font-size: 14px; font-weight: 500; }
+.tz-map .tz-label.live.sel text { fill: #ffffff; }
 .tz-map .tz-label.sel text { stroke: #2563eb; fill: #ffffff; }
 
 .tz-clock .face { fill: rgb(var(--c-surface)); stroke: #2563eb; stroke-width: 2.5; }

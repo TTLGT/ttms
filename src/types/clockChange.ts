@@ -302,6 +302,40 @@ export function clockText(hours: number): string {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
 }
 
+/** One zone's clock at an instant, for the map's live view. */
+export interface WallClock {
+  /** "3:42 pm" */
+  time: string;
+  /** Hours since midnight there, 15.7 for 3:42 pm — what the converter's slider takes. */
+  hours: number;
+  /** "3:42:07 pm" — only the reader's own clock shows seconds; on the map they would be noise. */
+  withSeconds: string;
+  /** −1, 0 or +1: that zone's date against the reader's — "tomorrow" there at 11pm Pacific from London. */
+  day: number;
+}
+
+const clockFormatters = new Map<string, Intl.DateTimeFormat>();
+
+/**
+ * What the clock on the wall reads in `tz` right now, from the browser's own
+ * zone data — so a clock change shows the moment it happens, with no table.
+ */
+export function wallClock(tz: string, viewerTz: string, ms: number): WallClock {
+  let f = clockFormatters.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+    clockFormatters.set(tz, f);
+  }
+  const parts = f.formatToParts(new Date(ms));
+  const n = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const h = n('hour') % 24;
+  const m = n('minute');
+  const s = n('second');
+  const time = clockText(h + m / 60);
+  const withSeconds = time.replace(/ (am|pm)$/, `:${String(s).padStart(2, '0')} $1`);
+  return { time, hours: h + m / 60, withSeconds, day: Math.sign(daysBetween(todayIn(viewerTz, ms), todayIn(tz, ms))) };
+}
+
 /** −1, 0 or +1: whether a converted time fell on the day before or after. */
 export const dayShift = (hours: number) => Math.floor(hours / 24);
 

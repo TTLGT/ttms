@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ChevronDown, ChevronUp, Globe2 } from 'lucide-react';
-import { daysBetween, gapText, nearChange, nextChange, todayIn, zoneGaps } from '@/types/clockChange';
+import { cityOfZone, daysBetween, gapText, nearChange, nextChange, todayIn, zoneGaps } from '@/types/clockChange';
 import { useMyTimeZone } from '@/lib/useMyTimeZone';
 import { useDateFormatters } from '@/lib/useDateFormatters';
 import TimeZoneTool from '@/components/timeZones/TimeZoneTool';
@@ -26,17 +26,39 @@ import { Bi } from '@/components/spanish/Es';
  */
 
 const OPEN_KEY = 'ttms.timeZones.open';
+/**
+ * "Use this computer's time": measure from the zone the computer is set to,
+ * for this view only, over the city picked on My profile — for somebody
+ * travelling, or at a computer in another office. Per browser, like the fold,
+ * because it is about this computer; the pick on the account is untouched and
+ * the clock change banner still follows it.
+ */
+const COMPUTER_KEY = 'ttms.timeZones.fromComputer';
 const SUMMARY_ZONES = new Set(['et', 'ct', 'mt', 'pt']);
 
 export default function TimeZonesSection() {
-  const me = useMyTimeZone();
+  const mine = useMyTimeZone();
   const { formatCalendarDate } = useDateFormatters();
   const [open, setOpen] = useState(false);
+  const [fromComputer, setFromComputer] = useState(false);
   const [today, setToday] = useState('');
 
   useEffect(() => {
-    try { setOpen(localStorage.getItem(OPEN_KEY) === 'open'); } catch { /* private window */ }
+    try {
+      setOpen(localStorage.getItem(OPEN_KEY) === 'open');
+      setFromComputer(localStorage.getItem(COMPUTER_KEY) === 'yes');
+    } catch { /* private window */ }
   }, []);
+
+  // Only a real choice when a city is picked and the computer says otherwise;
+  // with Automatic the two are already the same zone.
+  const differs = mine.ready && mine.picked && mine.detected !== '' && mine.detected !== mine.tz;
+  const useComputer = differs && fromComputer;
+  const me = useComputer ? { ...mine, tz: mine.detected, name: cityOfZone(mine.detected) } : mine;
+  const chooseComputer = (v: boolean) => {
+    setFromComputer(v);
+    try { localStorage.setItem(COMPUTER_KEY, v ? 'yes' : 'no'); } catch { /* private window */ }
+  };
   useEffect(() => { if (me.ready) setToday(todayIn(me.tz)); }, [me.ready, me.tz]);
 
   const now = useMemo(() => (me.ready ? zoneGaps(me.tz, null) : []), [me.ready, me.tz]);
@@ -96,11 +118,25 @@ export default function TimeZonesSection() {
           )}
           <TimeZoneTool
             viewerTz={me.tz}
+            viewerName={me.name}
             change={change}
             changeLabel={change ? formatCalendarDate(change.date) : null}
           />
           <p className="text-[11px] text-gray-400">
-            Measured from {me.name}.{' '}
+            Measured from {me.name}
+            {useComputer ? ', the time zone this computer is set to' : mine.picked ? ', picked on My profile' : ', detected from this computer'}.{' '}
+            {differs && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => chooseComputer(!useComputer)}
+                  className="text-brand-600 hover:underline"
+                >
+                  {useComputer ? `Go back to ${mine.name}` : `Use this computer’s time (${cityOfZone(mine.detected)})`}
+                </button>
+                {' · '}
+              </>
+            )}
             <Link href="/dashboard/profile#time-zone" className="text-brand-600 hover:underline" data-es="Change your time zone">
               Change your time zone
             </Link>

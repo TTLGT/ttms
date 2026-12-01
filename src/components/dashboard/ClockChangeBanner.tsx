@@ -194,7 +194,7 @@ export default function ClockChangeBanner() {
               </div>
             </div>
 
-            <TimeZoneTool viewerTz={me.tz} change={change} changeLabel={formatCalendarDate(change.date)} />
+            <TimeZoneTool viewerTz={me.tz} viewerName={me.name} change={change} changeLabel={formatCalendarDate(change.date)} />
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-gray-100 bg-gray-50 px-4 py-3">
