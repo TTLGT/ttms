@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ChevronLeft, ChevronRight, Crown, Gift, Trophy, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Crown, Gift, Trophy, Wallet, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Bi, EsLine } from '@/components/spanish/Es';
 import { useDateFormatters } from '@/lib/useDateFormatters';
@@ -18,6 +18,7 @@ import {
   maxReward,
   monthLabel,
   prizeRanking,
+  programPayout,
   shiftMonth,
   summarize,
   type IncentiveProgram,
@@ -229,6 +230,7 @@ function IncentivesScreen() {
           {/* ── Everyone ───────────────────────────────────────────── */}
           {tab === 'everyone' && program && (
             <div className="space-y-5">
+              {ranked.length > 0 && <PayoutTotal program={program} progress={progress} />}
               {program.prize && <PrizeCard program={program} progress={progress} myUid={user?.uid} />}
               {ranked.length === 0 ? (
                 <NothingYet>Nobody is taking part this month yet.</NothingYet>
@@ -297,6 +299,39 @@ function IncentivesScreen() {
             </div>
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What TTL pays out this month, everybody together. Shown to everybody, like
+ * the tiles below it: each person's amount is already public, so the sum
+ * discloses nothing new. It moves as marks are recorded, so until the month is
+ * closed out it is "earned so far", and says so.
+ */
+function PayoutTotal({ program, progress }: { program: IncentiveProgram; progress: IncentiveProgress[] }) {
+  const t = programPayout(program, progress);
+  return (
+    <div className="flex flex-wrap items-center gap-4 rounded-xl border border-green-200 bg-green-50/60 p-5">
+      <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-green-600 text-white">
+        <Wallet className="w-6 h-6" aria-hidden />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p data-es className="text-xs font-semibold uppercase tracking-wide text-green-800">Total to pay out</p>
+        <p className="text-3xl font-bold text-gray-900 tabular-nums">{formatReward(t.earned, program.currency)}</p>
+        <p className="text-sm text-gray-600">
+          <Bi vars={{ n: t.earners, of: t.participants }}>
+            {t.participants === 1 ? 'Earned so far by {n} of {of} person' : 'Earned so far by {n} of {of} people'}
+          </Bi>
+        </p>
+      </div>
+      <div className="rounded-lg bg-white px-4 py-3 text-right">
+        <p data-es className="text-[11px] uppercase tracking-wide text-gray-500">Still open</p>
+        <p className="text-lg font-semibold text-gray-700 tabular-nums">{formatReward(t.open, program.currency)}</p>
+      </div>
+      {program.prize && (
+        <p className="w-full text-xs text-gray-500"><Bi>The prize is not included in the total.</Bi></p>
       )}
     </div>
   );

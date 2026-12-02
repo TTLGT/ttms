@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "f464ece8d38ae46beec102460ca6d7d7c25a07d5",
+      "date": "2026-12-02T12:22:16-06:00",
+      "author": "erwindank",
+      "subject": "Show admins how often each person shares a day plan. Team plans has a new Month view: for each person, how many of their working days that month had a plan shared, as a percentage with a colour bar, a team total, and the days not shared, each opening that day's plans. Working days follow the person's schedule (or the standard week), leaving out holidays, time off and days before they started, and today counts once it is shared. It counts days shared, not days planned, and says so; what people are told when they share now mentions it. The Spanish, the Calendar guide, CLAUDE.md and the Schema Guide match",
+      "body": ""
+    },
+    {
       "hash": "e18980d0e763c31c17b79c2dbf8e6a4043c05491",
       "date": "2026-12-02T12:13:32-06:00",
       "author": "erwindank",

@@ -508,6 +508,34 @@ export function summarize(program: IncentiveProgram, participant: IncentiveParti
   return { earned, possible, met, counted };
 }
 
+export interface ProgramPayout {
+  /** What TTL owes, added up over everybody: the sum of each person's `earned`. */
+  earned: number;
+  /** Everything still on the table: goals that apply and are not yet met. */
+  open: number;
+  /** People who have earned something. */
+  earners: number;
+  participants: number;
+}
+
+/**
+ * The month's payout, all participants together. Built from summarize() so the
+ * total is always the sum of the amounts on the tiles — a second definition of
+ * "earned" here could disagree with the cards it sits above. The prize is not
+ * in it: it may not be money (see IncentivePrize).
+ */
+export function programPayout(program: IncentiveProgram, progress: IncentiveProgress[]): ProgramPayout {
+  const byUid = new Map(progress.map((p) => [p.uid, p]));
+  let earned = 0, open = 0, earners = 0;
+  for (const participant of program.participants) {
+    const s = summarize(program, participant, byUid.get(participant.uid));
+    earned += s.earned;
+    open += s.possible - s.earned;
+    if (s.earned > 0) earners += 1;
+  }
+  return { earned, open, earners, participants: program.participants.length };
+}
+
 /** The most one person can earn from the goals: the "up to" on the banner. */
 export function maxReward(program: IncentiveProgram): number {
   return program.goals.reduce((sum, g) => sum + g.reward, 0);
