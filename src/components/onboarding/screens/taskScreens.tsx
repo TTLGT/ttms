@@ -358,6 +358,18 @@ export function PlannerTodayScreen() {
             ))}
             <Spot n={2} at="tl" />
           </div>
+          {/* Added 2026-12-01: the week's and month's priorities. */}
+          <div className="relative rounded-lg border border-gray-200 p-2">
+            <div className="mb-1 flex font-semibold text-gray-900">This week&rsquo;s priorities<span className="ml-auto font-normal text-brand-700">Change</span></div>
+            {[['Win two new reefer clients', false], ['Clear every open POD', true]].map(([t, done]) => (
+              <div key={String(t)} className="flex items-center gap-1.5 px-1 py-0.5">
+                {done ? <CheckCircle2 size={11} className="text-green-600" /> : <Circle size={11} className="text-gray-400" />}
+                <span className={done ? 'text-gray-500 line-through' : 'text-gray-800'}>{t}</span>
+              </div>
+            ))}
+            <div className="mt-1 border-t border-gray-100 pt-1 text-[8px] font-bold uppercase text-gray-400">December 2026</div>
+            <Spot n={8} at="tl" />
+          </div>
           <div className="relative rounded-lg border border-amber-200 p-2">
             <div className="mb-1 font-semibold text-gray-900">Left open on earlier days</div>
             <div className="flex items-center gap-1 text-gray-700">Follow up with Sunbelt Steel <span className="ml-auto flex gap-1"><Btn>Done</Btn><Btn>Not done</Btn><Btn>To today</Btn></span></div>
@@ -510,6 +522,7 @@ export function PlannerPopupScreen() {
               <b className="text-[9px] text-gray-900">What is Today&rsquo;s 3?</b>
               <div className="text-[8px] text-gray-600">The three things today that find clients, move loads or bring in revenue…</div>
             </div>
+            <div className="rounded-md bg-gray-50 px-1.5 py-0.5 text-[8px] text-gray-700"><b>Mon, Nov 30:</b> 4 of 5 done.</div>
             <div className="relative rounded-md border-2 border-amber-400 bg-amber-50 p-1.5">
               <div className="flex items-center justify-between"><span className="text-[8px] font-bold uppercase text-amber-800">Suggested 3</span><Btn primary>Use these 3</Btn></div>
               <ol className="mt-0.5 list-decimal pl-3 text-[9px] font-semibold text-gray-900">
@@ -517,11 +530,14 @@ export function PlannerPopupScreen() {
               </ol>
               <Spot n={1} at="tr" />
             </div>
+            {/* 2026-12-01: the week's priorities and what is on today stay on
+                the first screen; everything else TTMS found is behind Show more. */}
             <div className="relative">
-              <div className="text-[8px] font-bold uppercase text-gray-400">Found in your loads</div>
-              {['Get the POD for load 10488', 'Follow up on the quote for Patel Farms'].map((t) => (
+              <div className="text-[8px] font-bold uppercase text-gray-400">This week&rsquo;s priorities</div>
+              {['Win two new reefer clients'].map((t) => (
                 <div key={t} className="mt-0.5 flex items-center gap-1 rounded border border-gray-200 px-1.5 py-0.5 text-[9px] text-gray-800"><span className="h-2 w-2 rounded-sm border border-gray-400" />{t}</div>
               ))}
+              <div className="mt-1 rounded border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-[9px] font-semibold text-gray-700">Show more from TTMS and your list · 7</div>
               <Spot n={2} at="tr" />
             </div>
           </div>

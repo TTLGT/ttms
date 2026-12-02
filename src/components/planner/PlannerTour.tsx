@@ -247,6 +247,13 @@ export const TODAY_TOUR: TourStep[] = [
     es: { title: 'Tus 3 de hoy', text: 'Las tres cosas más importantes de hoy. Elígelas temprano y termínalas primero. Al marcarlas quedan aquí como hechas.' },
   },
   {
+    // Added 2026-12-01 with weekly and monthly planning.
+    target: 'priorities',
+    title: 'This week’s priorities',
+    text: 'Three things for the week, and three for the month, from Plan my week and Plan my month. Each morning’s plan offers them; tick them off here as they get done. Only you see them.',
+    es: { title: 'Prioridades de esta semana', text: 'Tres cosas para la semana y tres para el mes, de Planear mi semana y Planear mi mes. El plan de cada mañana te las ofrece; márcalas aquí a medida que queden hechas. Solo tú las ves.' },
+  },
+  {
     target: 'timeline',
     title: 'Your day',
     text: 'Today on the calendar, your working hours shaded. Click an empty hour to add an event, drag a block to move it, pull its bottom edge to change how long it lasts. Drag a task here from the left to give it a time.',
@@ -282,8 +289,8 @@ export const POPUP_TOUR: TourStep[] = [
   {
     target: 'popup-suggested',
     title: 'A plan, ready to accept',
-    text: 'Three things picked from your list and from what is waiting on you in TTMS: unsigned SAs, loads moving today, quotes with no answer, clients gone quiet. Use them as they are, or pick your own below.',
-    es: { title: 'Un plan listo para aceptar', text: 'Tres cosas elegidas de tu lista y de lo que te espera en TTMS: SA sin firmar, cargas que se mueven hoy, cotizaciones sin respuesta, clientes que se enfriaron. Úsalas tal cual o elige las tuyas abajo.' },
+    text: 'Three things picked from your list, one of this week’s priorities, and what is waiting on you in TTMS: unsigned SAs, loads moving today, quotes with no answer. Use them as they are, or pick your own below. Show more lists everything else TTMS found.',
+    es: { title: 'Un plan listo para aceptar', text: 'Tres cosas elegidas de tu lista, una de las prioridades de esta semana y lo que te espera en TTMS: SA sin firmar, cargas que se mueven hoy, cotizaciones sin respuesta. Úsalas tal cual o elige las tuyas abajo. Mostrar más enseña todo lo demás que encontró TTMS.' },
   },
   {
     target: 'popup-full',

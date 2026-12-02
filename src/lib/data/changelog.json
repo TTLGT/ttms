@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "0b98e4c8e5926953e6764f303091bc6c350b7048",
+      "date": "2026-12-01T13:29:52-06:00",
+      "author": "erwindank",
+      "subject": "Make numbers on gold circles readable in dark mode. The stage numbers on My journey, the lit step in a guide, the markers on the guide drawings, the gold badge on Incentives and the tick in game mode setup now print in black, which stays dark in both themes; before, dark mode turned them light grey on gold",
+      "body": ""
+    },
+    {
       "hash": "7c944c648e7bc40366791f34f4ffd827b8bfbd02",
       "date": "2026-12-01T12:37:37-06:00",
       "author": "erwindank",

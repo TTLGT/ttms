@@ -23,6 +23,9 @@ import type { CosmeticId, GameEvent, GameRules, GameState, GameTheme } from '@/t
 import { DAY_PLAN_SHARED_EVENT } from '@/types/dayPlan';
 import { EMPTY_TASK_STREAK, type TaskStreak } from '@/types/taskStreak';
 import type { TodayPicks } from '@/types/planner';
+import {
+  EMPTY_PERIOD_PLANS, PERIOD_PLAN_CHANGED_EVENT, type PeriodKind, type PeriodPlans, type PeriodPriority,
+} from '@/types/periodPlan';
 
 /**
  * Browser side of the personal task list, which lives behind /api/me/tasks —
@@ -74,10 +77,11 @@ export function announceGame(reply: GameReply | null | undefined) {
 export async function listMyTasks(): Promise<{
   tasks: PersonalTask[]; settings: TaskReminderSettings; columns: BoardColumn[]; colorLabels: ColorLabels;
   todayPicks: TodayPicks | null;
+  periodPlans: PeriodPlans;
 } & GameReply> {
   const data = await authedFetch<{
     tasks?: PersonalTask[]; settings?: TaskReminderSettings; columns?: BoardColumn[]; colorLabels?: ColorLabels;
-    todayPicks?: TodayPicks | null;
+    todayPicks?: TodayPicks | null; periodPlans?: PeriodPlans;
   } & GameReply>('/api/me/tasks');
   return {
     tasks: data.tasks ?? [],
@@ -85,6 +89,7 @@ export async function listMyTasks(): Promise<{
     columns: data.columns ?? DEFAULT_BOARD_COLUMNS,
     colorLabels: data.colorLabels ?? {},
     todayPicks: data.todayPicks ?? null,
+    periodPlans: data.periodPlans ?? EMPTY_PERIOD_PLANS,
     game: data.game ?? null,
     events: data.events ?? [],
     streak: data.streak ?? EMPTY_TASK_STREAK,
@@ -98,6 +103,27 @@ export async function saveMyTodayPicks(picks: TodayPicks): Promise<TodayPicks> {
     body: JSON.stringify(picks),
   });
   return data.picks;
+}
+
+/**
+ * A week or month plan, saved whole (see /api/me/planner/period). Announced,
+ * so an open Today tab and the pop-up take the new plans without a reload.
+ */
+export async function saveMyPeriodPlan(plan: {
+  kind: PeriodKind; start: string; priorities: (Pick<PeriodPriority, 'title' | 'done'> & { id?: string })[]; success: string; wentWell: string; inTheWay: string;
+}): Promise<PeriodPlans> {
+  const data = await authedFetch<{ plans: PeriodPlans }>('/api/me/planner/period', { method: 'PUT', body: JSON.stringify(plan) });
+  window.dispatchEvent(new CustomEvent(PERIOD_PLAN_CHANGED_EVENT, { detail: data.plans }));
+  return data.plans;
+}
+
+/** Tick one priority done, or open it again. */
+export async function tickMyPriority(kind: PeriodKind, start: string, id: string, done: boolean): Promise<PeriodPlans> {
+  const data = await authedFetch<{ plans: PeriodPlans }>('/api/me/planner/period', {
+    method: 'PATCH', body: JSON.stringify({ kind, start, id, done }),
+  });
+  window.dispatchEvent(new CustomEvent(PERIOD_PLAN_CHANGED_EVENT, { detail: data.plans }));
+  return data.plans;
 }
 
 /** Save the board's columns. `moved` is how many tasks a hide or a delete stepped back. */
@@ -283,6 +309,7 @@ function usePersonalTasksStore(enabled: boolean) {
   const [notices, setNotices] = useState<GameNotice[]>([]);
   const [streak, setStreak] = useState<TaskStreak>(EMPTY_TASK_STREAK);
   const [todayPicks, setTodayPicks] = useState<TodayPicks | null>(null);
+  const [periodPlans, setPeriodPlans] = useState<PeriodPlans>(EMPTY_PERIOD_PLANS);
   const noticeId = useRef(0);
 
   const takeGame = useCallback((reply: GameReply) => {
@@ -306,6 +333,7 @@ function usePersonalTasksStore(enabled: boolean) {
       setColumns(data.columns);
       setColorLabels(data.colorLabels);
       setTodayPicks(data.todayPicks);
+      setPeriodPlans(data.periodPlans);
       takeGame(data);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load your list');
@@ -336,6 +364,15 @@ function usePersonalTasksStore(enabled: boolean) {
     window.addEventListener(DAILY_PLAN_CHANGED_EVENT, onChange);
     return () => window.removeEventListener(DAILY_PLAN_CHANGED_EVENT, onChange);
   }, [reload, enabled]);
+
+  // A week or month plan saved anywhere carries the new plans with it: taken
+  // as they are, with no second read of the list.
+  useEffect(() => {
+    if (!enabled) return;
+    const onPlans = (e: Event) => { const d = (e as CustomEvent<PeriodPlans>).detail; if (d) setPeriodPlans(d); };
+    window.addEventListener(PERIOD_PLAN_CHANGED_EVENT, onPlans);
+    return () => window.removeEventListener(PERIOD_PLAN_CHANGED_EVENT, onPlans);
+  }, [enabled]);
 
   const fail = useCallback((e: unknown, what: string) => {
     setError(e instanceof Error ? e.message : what);
@@ -595,7 +632,7 @@ function usePersonalTasksStore(enabled: boolean) {
   }, [fail]);
 
   return {
-    todayPicks, saveTodayPicks,
+    todayPicks, saveTodayPicks, periodPlans,
     tasks, settings, columns, colorLabels, game, streak, notices, error, setError, reload,
     create, update, detach, changeSeries, reschedule, remove, clearDone, move, rankQueue, saveSettings, saveColumns, saveColorLabels, saveGameOptions, dismissNotice,
   };

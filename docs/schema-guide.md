@@ -3212,6 +3212,16 @@ personalTasks/{uid}
     plannedAt, full,                          // when the plan was made; whole-day rather than quick
     closedAt, closeSkipped                    // the close-of-day pop-up answered, or waved away
   }                                           // written only by PATCH /api/me/planner/day, in a transaction
+  periodPlans      : {                        // week and month plans (2026-12-01, src/types/periodPlan.ts);
+                                              // absent = never planned. Private like the list; read with it
+    week, month : [                           // up to 4 plans each, newest period first
+      { kind,                                 // 'week' | 'month'
+        start,                                // the Monday of the week / the first of the month
+        priorities: [{ id, title, done }],    // up to 3
+        success, wentWell, inTheWay,          // optional lines, 300 characters each
+        plannedAt }                           // ISO time of the last save
+    ]
+  }                                           // written only by PUT/PATCH /api/me/planner/period, in a transaction
   updatedAt        : Timestamp
 
 personalTasks/{uid}/items/{itemId}

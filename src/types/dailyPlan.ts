@@ -512,21 +512,126 @@ export const MANAGER_QUESTIONS: PlanQuestion[] = [
  * Sales Manager is a broker too but leads first; dispatch comes before admin
  * because an admin who also dispatches is dispatching.
  */
-export function questionsFor(roles: {
+export interface PlanRoles {
   isDispatcher?: boolean; isFinance?: boolean; isHr?: boolean; isSalesManager?: boolean;
   isAdmin?: boolean; isIntern?: boolean; broker: boolean;
-}): PlanQuestion[] {
-  if (roles.isDispatcher) return DISPATCH_QUESTIONS;
-  if (roles.isFinance) return FINANCE_QUESTIONS;
-  if (roles.isHr) return HR_QUESTIONS;
-  if (roles.isSalesManager) return MANAGER_QUESTIONS;
-  if (roles.isAdmin) return ADMIN_QUESTIONS;
-  if (roles.isIntern) return INTERN_QUESTIONS;
-  return roles.broker ? BROKER_QUESTIONS : GENERAL_QUESTIONS;
 }
 
-/** How long each of the 3 is given when the pop-up places it on the day, unless changed. */
+/** The one role the pop-up plans for: the first that fits, in the order above. */
+export type PlanRole = 'dispatch' | 'finance' | 'hr' | 'manager' | 'admin' | 'intern' | 'broker' | 'general';
+
+export function planRoleOf(roles: PlanRoles): PlanRole {
+  if (roles.isDispatcher) return 'dispatch';
+  if (roles.isFinance) return 'finance';
+  if (roles.isHr) return 'hr';
+  if (roles.isSalesManager) return 'manager';
+  if (roles.isAdmin) return 'admin';
+  if (roles.isIntern) return 'intern';
+  return roles.broker ? 'broker' : 'general';
+}
+
+const QUESTIONS_BY_ROLE: Record<PlanRole, PlanQuestion[]> = {
+  dispatch: DISPATCH_QUESTIONS, finance: FINANCE_QUESTIONS, hr: HR_QUESTIONS, manager: MANAGER_QUESTIONS,
+  admin: ADMIN_QUESTIONS, intern: INTERN_QUESTIONS, broker: BROKER_QUESTIONS, general: GENERAL_QUESTIONS,
+};
+
+export function questionsFor(roles: PlanRoles): PlanQuestion[] {
+  return QUESTIONS_BY_ROLE[planRoleOf(roles)];
+}
+
+/**
+ * What Today's 3 are *for*, said at the top of the pop-up — per role
+ * (2026-12-01). The first wording was a broker's ("find clients, move loads or
+ * bring in revenue") shown to HR and finance too, who then had to translate
+ * it into their own day. The English is the key the Spanish dictionary looks
+ * up (es-planner.ts), so a reworded line needs its entry reworded too.
+ */
+export const TODAYS_THREE_WHY: Record<PlanRole, string> = {
+  broker: 'The three things today that find clients, move loads or bring in revenue.',
+  manager: 'The three things today that help your team sell: a broker to unblock, a deal to push, new business of your own.',
+  dispatch: 'The three things today that keep loads moving: the pickups, deliveries and paperwork that would hold someone up if they waited.',
+  finance: 'The three things today that bring money in or pay it out on time: invoices, collections, carrier and driver payments.',
+  hr: 'The three things today that look after people: requests to decide, conversations to have, deadlines payroll and schedules depend on.',
+  admin: 'The three things today only you can decide or unblock, so nobody else is left waiting on you.',
+  intern: 'The three things today that help you learn the job: a guide, a step on My journey, an hour beside someone who does it.',
+  general: 'The three things today that matter most to your work and to the people waiting on you.',
+};
+
+/** Said after the role's line, the same for everybody. */
+export const TODAYS_THREE_TAIL =
+  'Choosing them first protects time for them. They go to the top of your Today tab and get the first free times on your calendar, before calls and requests fill the day.';
+
+/** How long each thing is given when the pop-up places it on the day, unless changed. */
 export const PLAN_ITEM_MINUTES = 30;
+
+/** The lengths the times step offers per item (2026-12-01): a 5-minute email and a 2-hour carrier search are not the same half hour. */
+export const PLAN_ITEM_LENGTHS = [15, 30, 45, 60, 90, 120] as const;
+
+/**
+ * Where Today's 3 go on the day. `first`: the first free time from now, which
+ * is what it always did. `afternoon`: from AFTERNOON_FROM, for somebody whose
+ * mornings go to calls and wants the three in a quieter stretch — anything
+ * else planned still takes the first free time. Per browser, like the focus
+ * timer: it is how somebody likes to work, not a rule anybody else reads.
+ */
+export type FocusPlacement = 'first' | 'afternoon';
+export const AFTERNOON_FROM = '13:00';
+export const FOCUS_PLACEMENT_KEY = 'ttms.plan.focusAt';
+
+// ── How recent days went (2026-12-01) ─────────────────────────────────────────
+
+/**
+ * One past working day, as the list remembers it: tasks dated that day and
+ * how they ended. A task moved on from it counts as not finished *that* day —
+ * which is the honest reading when the question is "do I plan more than I
+ * finish?". Planning slots and invitations are left out: they are not the
+ * work being planned.
+ */
+export interface PastDay {
+  date: string;
+  total: number;
+  done: number;
+  moved: number;
+}
+
+/** How far back to look for days with something planned on them. */
+export const RECENT_DAYS_LOOKBACK = 14;
+
+/** The last `count` days before today with at least one task on them, newest first. */
+export function recentDays(tasks: PersonalTask[], today: string, count = 3): PastDay[] {
+  const from = plusDays(today, -RECENT_DAYS_LOOKBACK);
+  const by = new Map<string, PastDay>();
+  for (const t of tasks) {
+    if (t.kind !== 'task' || t.planning || t.invitedBy || t.fromHistory || !t.date || t.date >= today || t.date < from) continue;
+    const d = by.get(t.date) ?? { date: t.date, total: 0, done: 0, moved: 0 };
+    d.total += 1;
+    if (t.status === 'done' && t.outcome !== 'notdone' && t.outcome !== 'rescheduled') d.done += 1;
+    if (t.outcome === 'rescheduled') d.moved += 1;
+    by.set(t.date, d);
+  }
+  return [...by.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, count);
+}
+
+/**
+ * Whether somebody has been planning more than they finish: three recent days,
+ * each with at least `OVERPLAN_MIN_TASKS` on it and under `OVERPLAN_RATIO` of
+ * them finished. Answers how many they typically finish, which is the number
+ * the pop-up suggests aiming at. A gentle line, never a block: a heavy day
+ * now and then is normal; three in a row is a habit worth seeing.
+ */
+export const OVERPLAN_MIN_TASKS = 4;
+export const OVERPLAN_RATIO = 0.6;
+
+export function overPlanning(days: PastDay[]): { typical: number } | null {
+  if (days.length < 3) return null;
+  if (!days.every((d) => d.total >= OVERPLAN_MIN_TASKS && d.done / d.total < OVERPLAN_RATIO)) return null;
+  return { typical: Math.max(1, Math.round(days.reduce((n, d) => n + d.done, 0) / days.length)) };
+}
+
+function plusDays(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
 
 // ── Where a task already is (2026-11-30) ─────────────────────────────────────
 

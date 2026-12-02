@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  CalendarCheck, CalendarClock, CalendarPlus, Check, CheckCircle2, Circle, Clock, Flag, Hash, History, Inbox, ListTodo, Plus, Search, Sun, X,
+  CalendarCheck, CalendarClock, CalendarPlus, Check, CheckCircle2, Circle, Clock, Flag, Hash, History, Inbox, ListTodo, Plus, Search, Sun, Target, X,
   ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { usePersonalTasks } from '@/lib/personalTasks';
+import { tickMyPriority, usePersonalTasks } from '@/lib/personalTasks';
 import { useReminderEmails } from '@/lib/appSettings';
 import { useTaskDirectory } from '@/lib/taskContacts';
 import { getMyPlanningDay } from '@/lib/planning';
@@ -35,6 +35,9 @@ import {
 } from '@/types/planner';
 import { officeNowTime, type PlanningDay } from '@/types/planning';
 import { DAILY_PLAN_OPEN_EVENT, dayBoundGroups, mayMoveDayBound } from '@/types/dailyPlan';
+import {
+  PERIOD_PLAN_OPEN_EVENT, currentPlan, periodName, type PeriodKind, type PeriodPlan, type PeriodPlanOpenDetail,
+} from '@/types/periodPlan';
 
 /**
  * The Planner's Today tab: the day on one screen.
@@ -76,7 +79,7 @@ import { DAILY_PLAN_OPEN_EVENT, dayBoundGroups, mayMoveDayBound } from '@/types/
  */
 export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => void }) {
   const store = usePersonalTasks();
-  const { tasks, columns, colorLabels, settings, game, notices, dismissNotice, error, setError, create, update, changeSeries, remove, reschedule, todayPicks, saveTodayPicks } = store;
+  const { tasks, columns, colorLabels, settings, game, notices, dismissNotice, error, setError, create, update, changeSeries, remove, reschedule, todayPicks, saveTodayPicks, periodPlans } = store;
   const { profile } = useAuth();
   const emailsAllowed = useReminderEmails();
   const { formatCalendarDate } = useDateFormatters();
@@ -326,6 +329,13 @@ export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => vo
               )}
             </section>
 
+            {/* This week's and this month's priorities (src/types/periodPlan.ts). */}
+            <PrioritiesCard
+              week={currentPlan(periodPlans, 'week', today)}
+              month={currentPlan(periodPlans, 'month', today)}
+              onError={setError}
+            />
+
             {/* The rest of today */}
             <section data-tour="rest-of-today" className="rounded-xl border border-gray-200 bg-white p-4">
               <div className="mb-1 flex items-center gap-2">
@@ -481,6 +491,69 @@ export default function TodayTab({ onOpenMissions }: { onOpenMissions?: () => vo
         )}
       </div>
     </TaskDirectoryProvider>
+  );
+}
+
+/**
+ * The week's and the month's priorities, ticked off here as they get done,
+ * with the way into the guided plan for each. A week with no plan says so,
+ * which is most of the reason the card exists: a day planned with no week
+ * behind it is the habit this is meant to change.
+ */
+function PrioritiesCard({ week, month, onError }: { week: PeriodPlan | null; month: PeriodPlan | null; onError: (e: string) => void }) {
+  const { formatCalendarDate } = useDateFormatters();
+  const [busy, setBusy] = useState<string | null>(null);
+  const open = (kind: PeriodKind) => window.dispatchEvent(new CustomEvent<PeriodPlanOpenDetail>(PERIOD_PLAN_OPEN_EVENT, { detail: { kind } }));
+  const tick = async (plan: PeriodPlan, id: string, done: boolean) => {
+    setBusy(id);
+    try { await tickMyPriority(plan.kind, plan.start, id, done); }
+    catch (e) { onError(e instanceof Error ? e.message : 'Could not save that.'); }
+    finally { setBusy(null); }
+  };
+  const list = (plan: PeriodPlan) => (
+    <ul className="space-y-1">
+      {plan.priorities.map((p) => (
+        <li key={p.id}>
+          <button type="button" disabled={busy === p.id} onClick={() => void tick(plan, p.id, !p.done)} aria-pressed={p.done}
+            className="flex w-full items-center gap-2 rounded-lg px-1 py-1 text-left text-sm hover:bg-gray-50 disabled:opacity-60">
+            {p.done ? <CheckCircle2 size={18} className="shrink-0 text-green-600" /> : <Circle size={18} className="shrink-0 text-gray-400" />}
+            <span className={p.done ? 'text-gray-500 line-through' : 'font-medium text-gray-900'}>{p.title}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <section data-tour="priorities" className="rounded-xl border border-gray-200 bg-white p-4">
+      <div className="mb-2 flex items-center gap-2">
+        <Target size={16} className="text-brand-600" />
+        <h3 className="flex-1 text-base font-semibold text-gray-900"><Bi>This week’s priorities</Bi></h3>
+        <button type="button" onClick={() => open('week')} className="text-sm font-medium text-brand-700 hover:underline" data-es>
+          {week ? 'Change' : 'Plan my week'}
+        </button>
+      </div>
+      {week ? (
+        <>
+          {list(week)}
+          {week.success && <p className="mt-1.5 text-xs italic text-gray-500">“{week.success}”</p>}
+        </>
+      ) : (
+        <p className="rounded-lg bg-gray-50 px-3 py-3 text-sm text-gray-600">
+          <Bi>No priorities for this week yet. Three for the week, and each morning’s plan will offer them. About five minutes.</Bi>
+        </p>
+      )}
+      <div className="mt-3 border-t border-gray-100 pt-2">
+        <div className="flex items-center gap-2">
+          <p className="flex-1 text-xs font-bold uppercase tracking-wider text-gray-400">
+            {month ? periodName('month', month.start, formatCalendarDate) : <span data-es>This month</span>}
+          </p>
+          <button type="button" onClick={() => open('month')} className="text-xs font-medium text-brand-700 hover:underline" data-es>
+            {month ? 'Change' : 'Plan my month'}
+          </button>
+        </div>
+        {month ? list(month) : <p className="text-xs text-gray-500"><Bi>No priorities for this month yet.</Bi></p>}
+      </div>
+    </section>
   );
 }
 

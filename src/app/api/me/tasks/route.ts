@@ -14,6 +14,7 @@ import {
 import { gameClock, gameFrom, liveStreakFor, runDailyCheck, writeGame } from '@/lib/taskGameServer';
 import { isSuggestionId } from '@/types/brokerSuggestions';
 import { readTodayPicks } from '@/types/planner';
+import { cleanPeriodPlans } from '@/types/periodPlan';
 import { organizerFrom, syncInvitesQuietly } from '@/lib/taskInvitesServer';
 import { GameTurn, type GameEvent, type GameState } from '@/types/taskGame';
 import { sellsLoads } from '@/types/salesDay';
@@ -58,6 +59,9 @@ export async function GET(req: NextRequest) {
       // The Planner's Today's 3 — see /api/me/tasks/today. Only today's; an
       // older pick reads as none so nobody has to clear yesterday's.
       todayPicks: readTodayPicks(owner.data()?.todayPicks),
+      // Week and month priorities (src/types/periodPlan.ts): on the same
+      // document, so the Today tab and the pop-up get them for no extra read.
+      periodPlans: cleanPeriodPlans(owner.data()?.periodPlans),
       game,
       events,
       streak,

@@ -45,6 +45,7 @@ import PreferenceSync from '@/components/dashboard/PreferenceSync';
 import LearnLayer from '@/components/learn/LearnLayer';
 import PlanningPrompt from '@/components/planning/PlanningPrompt';
 import PlanningPopup from '@/components/planner/PlanningPopup';
+import PeriodPlanHost from '@/components/planner/PeriodPlanFlow';
 import { SalesCounter } from '@/components/planner/SalesTargets';
 import { GameEventsLayer } from '@/components/tasks/TaskGame';
 import DayPlanSharedNotice from '@/components/planning/DayPlanSharedNotice';
@@ -673,6 +674,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           Calendar's "Set a time" opens it on purpose. */}
       <PlanningPrompt auto={plannerLoaded && !planner.on} />
       {plannerLoaded && planner.on && <PlanningPopup />}
+      {/* Guided weekly and monthly planning: opens only when asked (src/types/periodPlan.ts). */}
+      {plannerLoaded && planner.on && <PeriodPlanHost />}
       {/* Today's calls, emails and referrals, one tap from any page — Planner
           users who sell only; it draws nothing for anybody else. */}
       {plannerLoaded && planner.on && <SalesCounter />}

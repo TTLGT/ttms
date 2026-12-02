@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   AlertCircle, ArrowLeft, Building2, CalendarClock, CalendarDays, CalendarPlus, Check, ChevronDown, Clock, Coffee, Copy,
-  GraduationCap, Inbox, ListChecks, Pencil, Plus, Sparkles, Sun, Truck, X,
+  Flag, GraduationCap, History, Inbox, ListChecks, Pencil, Plus, Sparkles, Sun, Target, Truck, X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { createMyTask, listMyTasks, rescheduleMyTask, saveMyTodayPicks, updateMyTask } from '@/lib/personalTasks';
@@ -29,16 +29,21 @@ import {
 import { MAX_TODAY_PICKS, canPickForToday, picksIn, tasksForToday } from '@/types/planner';
 import {
   MORNING_ASK_UNTIL, PLANNING_CHANGED_EVENT, PLANNING_COPY, PLANNING_DEFAULT_DURATION, PLANNING_DEFAULT_TIME,
-  PLANNING_ASK_EVENT, addMinutes, freeStarts, officeNowTime, shiftQuarterHours, type DayItem, type PlanningDay,
+  addMinutes, freeStarts, officeNowTime, shiftQuarterHours, type DayItem, type PlanningDay,
 } from '@/types/planning';
 import { nextWorkingDay } from '@/types/dayPlan';
 import { dayOf, levelFor, levelTitle, type GameState } from '@/types/taskGame';
 import {
-  COMING_UP_DAYS, DAILY_PLAN_CHANGED_EVENT, DAILY_PLAN_OPEN_EVENT, MAX_COMING_UP, PLAN_HANDLING_LABEL, PLAN_ITEM_MINUTES, PLAN_NOW_PARAM,
-  SUGGESTION_GROUPS, SUGGESTION_GROUP_LABEL, closeDayAt, copyForToday, dayBoundGroups, handlingsFor, mayMoveDayBound, minusMinutes,
-  nextSnoozeMinutes, offersAddToday, planSituation, popupMode, questionsFor, roleSuggestionId, sameTitleTask, stepsLine,
-  type DayBoundGroup, type PlanHandling, type PlanSuggestion, type PopupMode, type SuggestionGroup,
+  AFTERNOON_FROM, COMING_UP_DAYS, DAILY_PLAN_CHANGED_EVENT, DAILY_PLAN_OPEN_EVENT, FOCUS_PLACEMENT_KEY, MAX_COMING_UP, PLAN_HANDLING_LABEL,
+  PLAN_ITEM_LENGTHS, PLAN_ITEM_MINUTES, PLAN_NOW_PARAM, SUGGESTION_GROUPS, SUGGESTION_GROUP_LABEL, TODAYS_THREE_TAIL, TODAYS_THREE_WHY,
+  closeDayAt, copyForToday, dayBoundGroups, handlingsFor, mayMoveDayBound, minusMinutes, nextSnoozeMinutes, offersAddToday, overPlanning,
+  planRoleOf, planSituation, popupMode, questionsFor, recentDays, roleSuggestionId, sameTitleTask, stepsLine, titleKey,
+  type DayBoundGroup, type FocusPlacement, type PlanHandling, type PlanSuggestion, type PopupMode, type SuggestionGroup,
 } from '@/types/dailyPlan';
+import {
+  EMPTY_PERIOD_PLANS, MAX_PRIORITIES_IN_SUGGESTED, PERIOD_PLAN_CHANGED_EVENT, PERIOD_PLAN_OPEN_EVENT, WEEK_PRIORITY_RANK,
+  currentPlan, openWeekPriorities, periodAfter, periodStartOf, type PeriodPlanOpenDetail, type PeriodPlans,
+} from '@/types/periodPlan';
 
 /**
  * The planning pop-up — step 2 of the Planner redesign. See
@@ -240,6 +245,11 @@ export default function PlanningPopup() {
   );
 }
 
+/** Open the guided week or month plan (PeriodPlanFlow, mounted in the dashboard layout). */
+function openPeriod(kind: 'week' | 'month', start: string) {
+  window.dispatchEvent(new CustomEvent<PeriodPlanOpenDetail>(PERIOD_PLAN_OPEN_EVENT, { detail: { kind, start } }));
+}
+
 function TopBar({ tone, children }: { tone: 'orange' | 'amber'; children: React.ReactNode }) {
   return (
     <div role="status"
@@ -330,6 +340,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     isSalesManager: profile?.isSalesManager, isAdmin: profile?.isAdmin, isIntern: profile?.isIntern,
     broker: can('orders.view'),
   };
+  const planRole = planRoleOf(roleFlags);
   const { formatCalendarDate } = useDateFormatters();
   const today = reply.today;
   const [step, setStep] = useState<Step>('pick');
@@ -344,7 +355,25 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
    */
   const [also, setAlso] = useState<string[]>([]);
   const [own, setOwn] = useState<Choice[]>([]);
-  const [extras, setExtras] = useState<string[]>([]);
+  /**
+   * Added on the whole-day questions. A chip there is one of TTMS's own
+   * suggestions and keeps it — the load it links and the kind game mode
+   * counts — exactly as picking it on the first step does. Until 2026-12-01
+   * only the title was kept, so the task lost its load and its bonus.
+   */
+  const [extras, setExtras] = useState<{ title: string; suggestion: PlanSuggestion | null }[]>([]);
+  /** Week and month priorities (src/types/periodPlan.ts), read with the list. */
+  const [plans, setPlans] = useState<PeriodPlans>(EMPTY_PERIOD_PLANS);
+  /** The rest of what TTMS found, folded so the first screen is short (2026-12-01). */
+  const [showMore, setShowMore] = useState<boolean | null>(null);
+  /** Each item's length in minutes on the times step; absent means its own or PLAN_ITEM_MINUTES. */
+  const [lengths, setLengths] = useState<Record<string, number>>({});
+  /** Times the person chose themselves (null: no set time). Kept when the rest are placed again. */
+  const [pinned, setPinned] = useState<Record<string, string | null>>({});
+  const [focus, setFocus] = useState<FocusPlacement>('first');
+  useEffect(() => {
+    try { if (window.localStorage.getItem(FOCUS_PLACEMENT_KEY) === 'afternoon') setFocus('afternoon'); } catch { /* first free time it is */ }
+  }, []);
   const [full, setFull] = useState(false);
   const [one, setOne] = useState(false);
   const [times, setTimes] = useState<Record<string, string | null>>({});
@@ -379,13 +408,17 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     listMyTasks().then((d) => {
       if (!live) return;
       setTasks(d.tasks);
+      setPlans(d.periodPlans);
       setMeta({ columns: d.columns, colorLabels: d.colorLabels, settings: d.settings, playing: !!d.game?.enabled });
       // Anything already in Today's 3 starts picked.
       setPicked(picksIn(d.tasks, d.todayPicks, today).filter((t) => t.status !== 'done').map((t) => `t:${t.id}`));
     }).catch(() => { if (live) setTasks([]); });
     getPlanSuggestions().then((s) => { if (live) setSuggestions(s); }).catch(() => { if (live) setSuggestions([]); });
     getMyPlanningDay(today).then((d) => { if (live) setDay(d); }).catch(() => { /* times fall back to none */ });
-    return () => { live = false; };
+    // The week planned from the line below, over this pop-up: its priorities join the plan.
+    const onPlans = (e: Event) => { const p = (e as CustomEvent<PeriodPlans>).detail; if (live && p) setPlans(p); };
+    window.addEventListener(PERIOD_PLAN_CHANGED_EVENT, onPlans);
+    return () => { live = false; window.removeEventListener(PERIOD_PLAN_CHANGED_EVENT, onPlans); };
   }, [today]);
 
   // The tour, the first time the pick step is on screen with something on it.
@@ -399,7 +432,6 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
   const [handling, setHandling] = useState<Record<string, PlanHandling>>({});
   /** Tasks brought in from Coming up or by typing their name. */
   const [pulled, setPulled] = useState<string[]>([]);
-  const [showLater, setShowLater] = useState(false);
   /** A typed title already on the list, waiting on "Use that one" or "Add a new one". */
   const [match, setMatch] = useState<{ title: string; task: PersonalTask } | null>(null);
   const [groupBusy, setGroupBusy] = useState<string | null>(null);
@@ -445,9 +477,21 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     return suggestions.filter((s) => !s.order || !onList.has(s.order.id)).map(choiceFromSuggestion);
   }, [suggestions, tasks]);
 
+  // This week's priorities, each one tap from a task for today. One already
+  // on the list as an open task (the same title) is that task instead.
+  const weekPlanned = !!currentPlan(plans, 'week', today);
+  const weekChoices = useMemo(() => {
+    const onList = new Set((tasks ?? []).filter((t) => t.status !== 'done' && !t.archived && t.date === today).map((t) => titleKey(t.title)));
+    return openWeekPriorities(plans, today)
+      .filter((p) => !onList.has(titleKey(p.title)))
+      .map((p, i): Choice => ({
+        key: `w:${p.id}`, title: p.title, why: `This week’s priority ${i + 1}`, task: null, suggestion: null, score: WEEK_PRIORITY_RANK + i / 100,
+      }));
+  }, [plans, tasks, today]);
+
   const all = useMemo(() => {
     const map = new Map<string, Choice>();
-    for (const c of [...mine, ...later, ...found, ...own]) map.set(c.key, c);
+    for (const c of [...mine, ...later, ...found, ...weekChoices, ...own]) map.set(c.key, c);
     // A pick from Today's 3 that is not due today, or a task brought in by
     // name, still has to be drawn.
     for (const t of tasks ?? []) {
@@ -455,15 +499,22 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
       if ((picked.includes(key) || also.includes(key) || pulled.includes(t.id)) && !map.has(key)) map.set(key, choiceFromTask(t, today, formatCalendarDate));
     }
     return map;
-  }, [mine, later, found, own, tasks, picked, also, pulled, today, formatCalendarDate]);
+  }, [mine, later, found, weekChoices, own, tasks, picked, also, pulled, today, formatCalendarDate]);
   const pulledChoices = pulled.map((id) => all.get(`t:${id}`)).filter((c): c is Choice => !!c && !mine.includes(c) && !later.includes(c));
 
   // A planning slot ("Review my plan for today") is how the day is planned,
   // not one of the three things that matter most in it.
+  // At most one of the week's priorities, so the week's goal is in every
+  // day's 3 without pushing out the load that is delivering today.
   const suggested = useMemo(
-    () => [...mine.filter((c) => !c.task?.planning), ...found].sort((a, b) => a.score - b.score).slice(0, MAX_TODAY_PICKS),
-    [mine, found],
+    () => [...mine.filter((c) => !c.task?.planning), ...found, ...weekChoices.slice(0, MAX_PRIORITIES_IN_SUGGESTED)]
+      .sort((a, b) => a.score - b.score).slice(0, MAX_TODAY_PICKS),
+    [mine, found, weekChoices],
   );
+  // How the last few working days went, from the list itself (2026-12-01).
+  const past = useMemo(() => (tasks ? recentDays(tasks, today) : []), [tasks, today]);
+  const lastDay = past[0] ?? null;
+  const overPlanned = useMemo(() => overPlanning(past), [past]);
 
   /** Everything going on today's schedule: Today's 3 first, then the rest. */
   const planned = [...picked, ...also];
@@ -631,22 +682,59 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     plan(key);
   };
 
-  /** Times for the picks: one already timed today keeps it; the rest go in the next free half hours. */
-  const placeTimes = (keys: string[]) => {
+  /** How long an item gets: what the person chose, else the length it already has, else half an hour. */
+  const lengthOf = (key: string, chosen: Record<string, number> = lengths): number => {
+    if (chosen[key]) return chosen[key];
+    const t = all.get(key)?.task;
+    if (t?.time && t.endTime && t.endTime > t.time) {
+      const [h1, m1] = t.time.split(':').map(Number);
+      const [h2, m2] = t.endTime.split(':').map(Number);
+      return (h2 * 60 + m2) - (h1 * 60 + m1);
+    }
+    return PLAN_ITEM_MINUTES;
+  };
+
+  /**
+   * Times for the plan. One already booked today keeps its time, and one the
+   * person picked a time for keeps that; the rest go in the next free stretch
+   * long enough for them — Today's 3 first, from the afternoon when that is
+   * how the person likes to work (`focus`), then the rest from now.
+   */
+  const placeTimes = (
+    keys: string[],
+    opts: { lengths?: Record<string, number>; pinned?: Record<string, string | null>; focus?: FocusPlacement } = {},
+  ) => {
+    const len = opts.lengths ?? lengths;
+    const pins = opts.pinned ?? pinned;
+    const where = opts.focus ?? focus;
     const next: Record<string, string | null> = {};
     const items: DayItem[] = [...(day?.items ?? [])];
     const nowTime = officeNowTime();
+    const block = (key: string, time: string) => items.push({
+      id: key, title: all.get(key)?.title ?? '', kind: 'task', time, endTime: addMinutes(time, lengthOf(key, len)), series: false, planning: false,
+    });
+    const rest: string[] = [];
     for (const key of keys) {
       const c = all.get(key);
-      if (c?.task?.time && c.task.date === today) { next[key] = c.task.time; continue; }
-      const free = day ? freeStarts({ ...day, items }, PLAN_ITEM_MINUTES, nowTime)[0] ?? null : null;
+      if (c?.task?.time && c.task.date === today && howOf(key) === 'keep') { next[key] = c.task.time; continue; }
+      if (key in pins) { next[key] = pins[key]; if (pins[key]) block(key, pins[key]!); continue; }
+      rest.push(key);
+    }
+    // `freeStarts` skips anything at or before `notBefore`, so a minute before the afternoon starts it.
+    const afternoon = minusMinutes(AFTERNOON_FROM, 1);
+    for (const key of rest) {
+      const minutes = lengthOf(key, len);
+      const late = where === 'afternoon' && picked.includes(key) && nowTime < afternoon;
+      const free = day
+        ? (late ? freeStarts({ ...day, items }, minutes, afternoon)[0] : undefined) ?? freeStarts({ ...day, items }, minutes, nowTime)[0] ?? null
+        : null;
       next[key] = free;
-      if (free) items.push({ id: key, title: c?.title ?? '', kind: 'task', time: free, endTime: addMinutes(free, PLAN_ITEM_MINUTES), series: false, planning: false });
+      if (free) block(key, free);
     }
     setTimes(next);
   };
 
-  const goTimes = (keys = planned) => { placeTimes(keys); setStep('times'); };
+  const goTimes = (keys = planned) => { setPinned({}); placeTimes(keys, { pinned: {} }); setStep('times'); };
 
   /** Save the plan: tasks made or moved to today with their times, Today's 3, then the day's answer. */
   const save = async (share: boolean) => {
@@ -662,7 +750,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
         const already = savedKeys.current[key];
         if (already) { ids.push(already); continue; }
         const time = times[key] ?? null;
-        const slot = { time, endTime: time ? addMinutes(time, PLAN_ITEM_MINUTES) : null };
+        const slot = { time, endTime: time ? addMinutes(time, lengthOf(key)) : null };
         const how = howOf(key);
         if (c.task && how === 'reschedule') {
           // Closed on its own day as Rescheduled; the copy carries on today
@@ -674,7 +762,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
           ids.push(made.task.id);
         } else if (c.task) {
           const t = c.task;
-          const keepTime = t.time && t.date === today && t.time === time;
+          const keepTime = t.time && t.date === today && t.time === time && lengthOf(key) === lengthOf(key, {});
           const patch = {
             ...(t.date !== today ? { date: today } : {}),
             ...(!keepTime ? slot : {}),
@@ -697,9 +785,13 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
       }
       // Today's 3 is the picked ones only; the rest are on today without being among them.
       const pickIds = picked.map((key) => savedKeys.current[key]).filter((id): id is string => !!id);
-      for (const title of extras) {
-        if (savedKeys.current[`x:${title}`]) continue;
-        savedKeys.current[`x:${title}`] = (await createMyTask({ kind: 'task', title, date: today })).task.id;
+      for (const x of extras) {
+        if (savedKeys.current[`x:${x.title}`]) continue;
+        savedKeys.current[`x:${x.title}`] = (await createMyTask({
+          kind: 'task', title: x.title, date: today,
+          ...(x.suggestion?.order ? { orders: [x.suggestion.order] } : {}),
+          ...(x.suggestion ? { suggestionId: roleSuggestionId(x.suggestion.kind) } : {}),
+        })).task.id;
       }
       if (full && salesDay && targets && JSON.stringify(targets) !== JSON.stringify(salesDay.targets)) {
         await setTodayTargets(targets);
@@ -779,17 +871,46 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     const groups = SUGGESTION_GROUPS
       .map((g) => ({ g, items: found.filter((c) => c.suggestion?.group === g) }))
       .filter((x) => x.items.length);
+    // Folded by default: the suggested 3 already carry the most pressing of
+    // it, and a first screen of ten groups made "Use these 3" the way to make
+    // the pop-up go away rather than a choice (2026-12-01). Open when there is
+    // nothing else on screen to choose from.
+    const moreCount = groupCards.length + found.length + later.length;
+    const moreOpen = showMore ?? (suggested.length === 0 && mine.length === 0 && weekChoices.length === 0);
     body = loading ? <Spinner /> : (
       <>
-        {/* Said once, up front: the suggested box and every checkbox below
-            only make sense once "Today's 3" means something. People met the
-            term here first and had to guess (2026-11-30). */}
+        {/* Said once, up front, in the person's own role's words. */}
         <div className="mb-3 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2">
           <p className="text-sm font-bold text-gray-900"><Bi>What is Today’s 3?</Bi></p>
-          <p className="mt-0.5 text-xs text-gray-700">
-            <Bi>The three things today that find clients, move loads or bring in revenue. Choosing them first protects time for them. They go to the top of your Today tab and get the first free times on your calendar, before calls and requests fill the day.</Bi>
-          </p>
+          <p className="mt-0.5 text-xs text-gray-700"><Bi>{TODAYS_THREE_WHY[planRole]}</Bi></p>
+          <p className="mt-0.5 text-xs text-gray-700"><Bi>{TODAYS_THREE_TAIL}</Bi></p>
         </div>
+        {/* The last working day, from the list: what was planned and how it ended. */}
+        {lastDay && (
+          <div className="mb-3 flex items-start gap-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-700">
+            <History size={14} className="mt-0.5 shrink-0 text-gray-500" />
+            <span>
+              <b>{formatCalendarDate(lastDay.date)}:</b> {lastDay.done} of {lastDay.total} done
+              {lastDay.moved ? `, ${lastDay.moved} moved on` : ''}.
+              {overPlanned && (
+                <span className="mt-0.5 block font-semibold text-amber-800">
+                  Lately you have finished about {overPlanned.typical} a day of what you planned. A short list you finish beats a long one you carry: plan close to {overPlanned.typical + 1} and leave room for what comes up.
+                </span>
+              )}
+            </span>
+          </div>
+        )}
+        {!weekPlanned && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-brand-300 px-3 py-2 text-xs text-gray-700">
+            <Target size={14} className="shrink-0 text-brand-600" />
+            <span className="min-w-0 flex-1"><Bi>No priorities for this week yet. Set three, and each morning’s plan will offer them.</Bi></span>
+            <button type="button" data-es
+              onClick={() => openPeriod('week', periodStartOf('week', today))}
+              className="rounded-lg border border-brand-600 px-2.5 py-1 font-semibold text-brand-700 hover:bg-brand-50">
+              Plan my week
+            </button>
+          </div>
+        )}
         {suggested.length > 0 && (
           <div data-tour="popup-suggested" className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -811,6 +932,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
         <p className="mt-3 text-xs text-gray-500">
           <Bi>Use the suggested 3, or tick your own below — the first 3 you tick become Today’s 3. Anything more you tick goes on today too, with its own time. Already done something from an earlier day? Mark it Done.</Bi>
         </p>
+        {weekChoices.length > 0 && <Group label="This week’s priorities" Icon={Flag} {...groupProps} items={weekChoices} />}
         {onToday.length > 0 && <Group label="Already on today" Icon={ListChecks} {...groupProps} {...closeProps} items={onToday} />}
         {lateOrDue.length > 0 && <Group label="Late or due" Icon={AlertCircle} {...groupProps} {...closeProps} items={lateOrDue} />}
         {closedHere.length > 0 && (
@@ -830,37 +952,40 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
             ))}
           </ul>
         )}
-        {groupCards.length > 0 && (
-          <>
-            <p className="mb-1.5 mt-4 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-gray-400" data-es>
-              <CalendarDays size={12} /> One for each day
-            </p>
-            <ul className="space-y-1.5">
-              {groupCards.map((g) => (
-                <DayBoundCard key={g.key} group={g} day={formatCalendarDate} busy={groupBusy}
-                  canAdd={offersAddToday(g, nowTime, MORNING_ASK_UNTIL)}
-                  onClose={(t, outcome) => void closeCopy(t, outcome)} onAdd={() => void addTodayCopy(g)}
-                  today={today} onToToday={(t) => void copyToToday(t)} />
-              ))}
-            </ul>
-          </>
-        )}
-        {groups.map(({ g, items }) => (
-          <Group key={g} label={SUGGESTION_GROUP_LABEL[g]} Icon={GROUP_ICON[g]} {...groupProps} items={items} />
-        ))}
         {pulledChoices.length > 0 && <Group label="Brought in from your list" Icon={CalendarClock} {...groupProps} items={pulledChoices} />}
         {own.length > 0 && <Group label="Your own" Icon={Plus} {...groupProps} items={own} />}
-        {later.length > 0 && (
+        {moreCount > 0 && (
+          <button type="button" onClick={() => setShowMore(!moreOpen)} aria-expanded={moreOpen}
+            className="mt-4 flex w-full items-center gap-1.5 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-left text-sm font-semibold text-gray-700 hover:border-brand-400">
+            <Inbox size={14} className="text-gray-500" />
+            <span className="flex-1"><span data-es>{moreOpen ? 'Show less' : 'Show more from TTMS and your list'}</span> · {moreCount}</span>
+            <ChevronDown size={15} className={`transition-transform ${moreOpen ? 'rotate-180' : ''}`} />
+          </button>
+        )}
+        {moreOpen && (
           <>
-            <button type="button" onClick={() => setShowLater((v) => !v)} aria-expanded={showLater}
-              className="mt-4 flex w-full items-center gap-1 text-left text-[11px] font-bold uppercase tracking-wider text-gray-400 hover:text-gray-600">
-              <CalendarClock size={12} /> <span data-es>Coming up</span> · {later.length}
-              <ChevronDown size={13} className={`ml-auto transition-transform ${showLater ? 'rotate-180' : ''}`} />
-            </button>
-            {showLater && <Group Icon={CalendarClock} {...groupProps} items={later} />}
+            {groupCards.length > 0 && (
+              <>
+                <p className="mb-1.5 mt-4 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-gray-400" data-es>
+                  <CalendarDays size={12} /> One for each day
+                </p>
+                <ul className="space-y-1.5">
+                  {groupCards.map((g) => (
+                    <DayBoundCard key={g.key} group={g} day={formatCalendarDate} busy={groupBusy}
+                      canAdd={offersAddToday(g, nowTime, MORNING_ASK_UNTIL)}
+                      onClose={(t, outcome) => void closeCopy(t, outcome)} onAdd={() => void addTodayCopy(g)}
+                      today={today} onToToday={(t) => void copyToToday(t)} />
+                  ))}
+                </ul>
+              </>
+            )}
+            {groups.map(({ g, items }) => (
+              <Group key={g} label={SUGGESTION_GROUP_LABEL[g]} Icon={GROUP_ICON[g]} {...groupProps} items={items} />
+            ))}
+            {later.length > 0 && <Group label="Coming up" Icon={CalendarClock} {...groupProps} items={later} />}
           </>
         )}
-        {mine.length === 0 && found.length === 0 && groupCards.length === 0 && (
+        {mine.length === 0 && found.length === 0 && groupCards.length === 0 && weekChoices.length === 0 && (
           <p className="mt-1 rounded-lg bg-gray-50 px-3 py-3 text-sm text-gray-600">
             <Bi>Nothing is due today on your list, and TTMS found nothing waiting on you. What are the three things that matter most today?</Bi>
           </p>
@@ -955,10 +1080,10 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
               {offered.length > 0 && (
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {offered.map((c) => {
-                    const on = extras.includes(c.title);
+                    const on = extras.some((x) => x.title === c.title);
                     return (
                       <button key={c.key} type="button"
-                        onClick={() => setExtras((x) => (on ? x.filter((v) => v !== c.title) : [...x, c.title]))}
+                        onClick={() => setExtras((x) => (on ? x.filter((v) => v.title !== c.title) : [...x, { title: c.title, suggestion: c.suggestion }]))}
                         className={`rounded-full border px-2.5 py-1 text-xs font-medium ${on ? 'border-green-600 bg-green-50 text-green-700' : 'border-dashed border-gray-400 text-gray-600 hover:border-brand-500'}`}>
                         {on ? <Check size={11} className="mr-0.5 inline" /> : '+ '}{c.title}
                       </button>
@@ -969,13 +1094,16 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
             </div>
           );
         })}
-        <AddBox placeholder="Anything else on your mind?" onAdd={(t) => setExtras((x) => (x.includes(t) ? x : [...x, t.slice(0, MAX_TASK_TITLE)]))} />
+        <AddBox placeholder="Anything else on your mind?" onAdd={(t) => {
+          const title = t.slice(0, MAX_TASK_TITLE);
+          setExtras((x) => (x.some((v) => v.title === title) ? x : [...x, { title, suggestion: null }]));
+        }} />
         {extras.length > 0 && (
           <ul className="mt-2 space-y-1">
             {extras.map((x) => (
-              <li key={x} className="flex items-center gap-2 text-sm text-gray-700">
-                <Check size={13} className="text-green-600" /> <span className="flex-1 truncate">{x}</span>
-                <button type="button" aria-label="Take it out" onClick={() => setExtras((v) => v.filter((y) => y !== x))} className="text-gray-300 hover:text-gray-600"><X size={14} /></button>
+              <li key={x.title} className="flex items-center gap-2 text-sm text-gray-700">
+                <Check size={13} className="text-green-600" /> <span className="flex-1 truncate">{x.title}</span>
+                <button type="button" aria-label="Take it out" onClick={() => setExtras((v) => v.filter((y) => y.title !== x.title))} className="text-gray-300 hover:text-gray-600"><X size={14} /></button>
               </li>
             ))}
           </ul>
@@ -1013,9 +1141,34 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
   } else if (step === 'times') {
     const options = day?.shift ? shiftQuarterHours(day.shift) : [];
     const events = (day?.items ?? []).filter((i) => i.kind === 'event');
+    // The afternoon choice only means something before it starts, on a shift that runs past it.
+    const offerFocus = !!day?.shift && day.shift.end > AFTERNOON_FROM && officeNowTime() < AFTERNOON_FROM && picked.length > 0;
+    const chooseFocus = (f: FocusPlacement) => {
+      setFocus(f);
+      try { window.localStorage.setItem(FOCUS_PLACEMENT_KEY, f); } catch { /* this visit only */ }
+      placeTimes(planned, { focus: f });
+    };
+    const total = planned.length + extras.length;
     body = (
       <>
         {!day?.shift && <p className="mb-2 text-sm text-gray-500"><Bi>No working hours are set for today, so pick times yourself or leave them without one.</Bi></p>}
+        {overPlanned && total > overPlanned.typical + 1 && (
+          <p className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+            That is {total} things. Lately you have finished about {overPlanned.typical} a day — consider leaving some for tomorrow.
+          </p>
+        )}
+        {offerFocus && (
+          <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-gray-600">
+            <span data-es>Today’s 3 go</span>
+            {(['first', 'afternoon'] as const).map((f) => (
+              <button key={f} type="button" onClick={() => chooseFocus(f)} aria-pressed={focus === f} data-es
+                className={`rounded-full border px-2.5 py-0.5 font-medium ${focus === f ? 'border-brand-600 bg-brand-600 text-white' : 'border-gray-300 text-gray-700 hover:border-brand-500'}`}>
+                {f === 'first' ? 'As soon as possible' : 'In the afternoon'}
+              </button>
+            ))}
+            <span className="text-gray-400" data-es>{focus === 'afternoon' ? 'From 1:00 — the morning stays free for calls' : ''}</span>
+          </div>
+        )}
         <ul className="space-y-1.5">
           {events.map((e) => (
             <li key={e.id} className="grid grid-cols-[7.5rem_1fr] items-center gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-800">
@@ -1031,6 +1184,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
             // Already booked today: that is its slot. Shown, not offered again —
             // it is moved on the Calendar, where its length can change too.
             const booked = how === 'keep' && c?.task?.date === today && c.task.time ? c.task : null;
+            const minutes = lengthOf(key);
             return (
               <li key={key} className={`grid grid-cols-[7.5rem_1fr] items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${
                 extra ? 'border border-amber-200 bg-white text-gray-800' : 'bg-amber-50 text-amber-900'
@@ -1041,17 +1195,40 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
                     <span className="block text-[10px] font-bold uppercase tracking-wider text-green-700" data-es>Booked</span>
                   </span>
                 ) : (
-                  <select value={time ?? ''} aria-label={`When for ${c?.title ?? ''}`}
-                    onChange={(e) => setTimes((t) => ({ ...t, [key]: e.target.value || null }))}
-                    className="rounded border border-amber-300 bg-white px-1.5 py-0.5 text-xs font-medium text-gray-800">
-                    <option value="">No set time</option>
-                    {[...new Set([...(time ? [time] : []), ...options])].sort().map((o) => <option key={o} value={o}>{formatTime(o)}</option>)}
-                  </select>
+                  <span className="flex flex-col gap-1">
+                    <select value={time ?? ''} aria-label={`When for ${c?.title ?? ''}`}
+                      onChange={(e) => {
+                        // A time chosen by hand stays put; the others move round it.
+                        const pins = { ...pinned, [key]: e.target.value || null };
+                        setPinned(pins);
+                        placeTimes(planned, { pinned: pins });
+                      }}
+                      className="rounded border border-amber-300 bg-white px-1.5 py-0.5 text-xs font-medium text-gray-800">
+                      <option value="">No set time</option>
+                      {[...new Set([...(time ? [time] : []), ...options])].sort().map((o) => <option key={o} value={o}>{formatTime(o)}</option>)}
+                    </select>
+                    {time && (
+                      <select value={minutes} aria-label={`How long for ${c?.title ?? ''}`}
+                        onChange={(e) => {
+                          const next = { ...lengths, [key]: Number(e.target.value) };
+                          setLengths(next);
+                          placeTimes(planned, { lengths: next });
+                        }}
+                        className="rounded border border-gray-200 bg-white px-1.5 py-0.5 text-[11px] font-normal text-gray-600">
+                        {[...new Set([...PLAN_ITEM_LENGTHS, minutes])].sort((x, y) => x - y).map((m) => (
+                          <option key={m} value={m}>{m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`}</option>
+                        ))}
+                      </select>
+                    )}
+                  </span>
                 )}
                 <span className="min-w-0">
                   <span className="block truncate">
                     {!extra && <Sun size={12} className="mr-1 inline text-amber-500" />}{c?.title}
                   </span>
+                  {time && !booked && (
+                    <span className="block text-xs font-normal tabular-nums text-gray-500">{formatTime(time)} – {formatTime(addMinutes(time, minutes))}</span>
+                  )}
                   {extra && <span className="block text-[10px] font-bold uppercase tracking-wider text-gray-400" data-es>Also today</span>}
                   {c?.task && how !== 'keep' && (
                     <span className="block text-xs font-normal text-amber-800" data-es>{PLAN_HANDLING_LABEL[how]}</span>
@@ -1064,10 +1241,10 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
         {extras.length > 0 && (
           <>
             <p className="mb-1 mt-4 text-[11px] font-bold uppercase tracking-wider text-gray-400" data-es>Also today, between blocks</p>
-            <ul className="list-disc space-y-0.5 pl-5 text-sm text-gray-700">{extras.map((x) => <li key={x}>{x}</li>)}</ul>
+            <ul className="list-disc space-y-0.5 pl-5 text-sm text-gray-700">{extras.map((x) => <li key={x.title}>{x.title}</li>)}</ul>
           </>
         )}
-        <p className="mt-3 text-xs text-gray-500"><Bi>Each one gets half an hour in the free time between your meetings, Today’s 3 first. Drag them on the Calendar later if the day changes.</Bi></p>
+        <p className="mt-3 text-xs text-gray-500"><Bi>Each one goes in the free time between your meetings, Today’s 3 first. Half an hour unless you change how long. Drag them on the Calendar later if the day changes.</Bi></p>
       </>
     );
     foot = (
@@ -1084,7 +1261,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     // event that falls on it — not only the 3 — so the preview says so.
     const preview = [
       ...planned.map((key) => ({ id: key, title: all.get(key)?.title ?? '', time: times[key] ?? null })),
-      ...extras.map((x) => ({ id: `x:${x}`, title: x, time: null as string | null })),
+      ...extras.map((x) => ({ id: `x:${x.title}`, title: x.title, time: null as string | null })),
       ...(tasks ?? [])
         .filter((t) => !t.archived && !planned.includes(`t:${t.id}`) && t.inviteResponse !== 'declined'
           && (t.kind === 'event' ? occursOn(t, today) : t.date === today))
@@ -1237,6 +1414,10 @@ function Group({ label, Icon, items, picked, also, onToggle, howOf, onHandle, to
    */
   onCloseTask?: (t: PersonalTask, outcome: 'done' | 'notdone') => void;
 }) {
+  // The other ways to plan a task from another day (copy with or without its
+  // steps) stay behind "Change": the default is right nearly every time, and
+  // three chips under every pick made the first screen a form (2026-12-01).
+  const [changing, setChanging] = useState<Set<string>>(new Set());
   return (
     <>
       {label && (
@@ -1292,7 +1473,21 @@ function Group({ label, Icon, items, picked, also, onToggle, howOf, onHandle, to
               )}
               {c.task && offered.length > 0 && how !== 'keep' && (
                 <div className="ml-7 mt-1 border-l-2 border-brand-200 pl-3">
-                  {offered.length > 1 && (
+                  {!changing.has(c.key) && (
+                    <p className="text-xs text-gray-600">
+                      <span className="font-semibold text-brand-800" title={handlingHint(how, c.task, day)} data-es>{PLAN_HANDLING_LABEL[how]}</span>
+                      {offered.length > 1 && (
+                        <>
+                          {' · '}
+                          <button type="button" onClick={() => setChanging((x) => new Set(x).add(c.key))} data-es
+                            className="font-semibold text-brand-700 hover:underline">
+                            Change
+                          </button>
+                        </>
+                      )}
+                    </p>
+                  )}
+                  {changing.has(c.key) && offered.length > 1 && (
                     <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={`What to do with ${c.title}`}>
                       {offered.map((h) => (
                         <button key={h} type="button" role="radio" aria-checked={how === h} onClick={() => onHandle(c.key, h)} data-es
@@ -1305,7 +1500,7 @@ function Group({ label, Icon, items, picked, also, onToggle, howOf, onHandle, to
                       ))}
                     </div>
                   )}
-                  <p className="mt-1 text-xs text-gray-500">{handlingHint(how, c.task, day)}</p>
+                  {changing.has(c.key) && <p className="mt-1 text-xs text-gray-500">{handlingHint(how, c.task, day)}</p>}
                 </div>
               )}
             </li>
@@ -1449,6 +1644,7 @@ function CloseDay({ today, onDone }: { today: string; onDone: (state: DayPlanRep
   const [receipt, setReceipt] = useState(false);
   const tomorrow = nextWorkingDay(today);
   const friday = new Date(`${today}T00:00:00Z`).getUTCDay() === 5;
+  const lastFriday = friday && plusDays(today, 7).slice(0, 7) !== today.slice(0, 7);
 
   useEffect(() => {
     let live = true;
@@ -1602,10 +1798,20 @@ function CloseDay({ today, onDone }: { today: string; onDone: (state: DayPlanRep
         <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-gray-200 bg-gray-50 px-5 py-3">
           {receipt ? (
             <>
+              {/* Friday's close leads into the guided week (and, on the month's
+                  last Friday, month) plan — the planning the Friday slot is for. */}
               {friday && (
-                <button type="button" onClick={() => { finish(false); window.dispatchEvent(new CustomEvent(PLANNING_ASK_EVENT, { detail: 'weekly' })); }}
+                <button type="button" data-es
+                  onClick={() => { void finish(false); openPeriod('week', periodAfter('week', periodStartOf('week', today))); }}
                   className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">
                   <Clock size={14} /> Plan next week
+                </button>
+              )}
+              {lastFriday && (
+                <button type="button" data-es
+                  onClick={() => { void finish(false); openPeriod('month', periodAfter('month', periodStartOf('month', today))); }}
+                  className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700 hover:underline">
+                  <Target size={14} /> Plan next month
                 </button>
               )}
               <span className="flex-1" />

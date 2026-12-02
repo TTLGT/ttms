@@ -1452,6 +1452,28 @@ on `personalTasks/{uid}.dailyPlan` through `/api/me/planner/day`.
 - **Closing the day** opens `CLOSE_DAY_BEFORE_END_MINUTES` before the shift
   ends: tick, move to the next working day, a receipt, "Plan next week" on
   Fridays (the old card's weekly kind, via `PLANNING_ASK_EVENT`).
+- **The first screen is short on purpose** (2026-12-01). Shown: the role's
+  own line on what Today's 3 are for (`TODAYS_THREE_WHY`, picked by
+  `planRoleOf()`, the same resolver as `questionsFor()`), how the last
+  working day went, the suggested 3, this week's priorities, what is already
+  on today and what is late. Everything else TTMS found — role queues, loads,
+  clients, day-bound cards, Coming up — is under **Show more**. A picked task
+  from another day shows its handling as one line; the copy choices are behind
+  **Change**. Do not unfold it again: ten groups made "Use these 3" the way to
+  close the pop-up rather than a choice.
+- **Each planned item has a length** (`PLAN_ITEM_LENGTHS`, default
+  `PLAN_ITEM_MINUTES` or the task's own), and Today's 3 can go "In the
+  afternoon" (`AFTERNOON_FROM`, remembered per browser under
+  `FOCUS_PLACEMENT_KEY`). A time picked by hand is pinned and the rest are
+  placed round it.
+- **How recent days went** is read off the list (`recentDays()`,
+  `overPlanning()` in `dailyPlan.ts`): tasks dated each past day and how they
+  ended, nothing stored. Three days in a row of at least four tasks with
+  under 60% finished shows a line suggesting a shorter list. It is advice,
+  never a limit, and it never leaves the person's own screen.
+- **A suggestion picked on the whole-day questions keeps its load and its
+  `suggestionId`**, the same as on the first screen. Until 2026-12-01 only
+  the title was kept.
 - **The 10:00 nudge is the sixth clock** (`src/lib/plannerNudge.ts`,
   `GET /api/planner/cron/nudge`, `0 16 * * 1-5`): one line in
   `notice_tasks_{uid}` for Planner users working today with no plan, locked
@@ -1463,6 +1485,36 @@ on `personalTasks/{uid}.dailyPlan` through `/api/me/planner/day`.
 - Not built yet, on purpose: targets for roles other than brokers,
   "Not planned yet" on Team plans, and Settings for the
   pop-up's times — the times are constants in `dailyPlan.ts` for now.
+
+**Week and month plans (2026-12-01, board cards #153 and #152).** Rules in
+`src/types/periodPlan.ts`, the guided flow in
+`src/components/planner/PeriodPlanFlow.tsx` (mounted in the dashboard layout
+for Planner users, opened by `PERIOD_PLAN_OPEN_EVENT`), writes through
+`/api/me/planner/period`.
+
+- **Month → week → day.** A plan is up to three priorities (`MAX_PRIORITIES`)
+  in the person's own words, ticked done by them. The month's are offered when
+  the week is planned; the week's open ones are offered by the daily pop-up,
+  at most one (`MAX_PRIORITIES_IN_SUGGESTED`) in the suggested 3, ranked by
+  `WEEK_PRIORITY_RANK` — after a delivery or pickup today, ahead of the
+  paperwork. A priority is not a task and nothing infers it done from the
+  list.
+- **Private, like the list.** `personalTasks/{uid}.periodPlans`, read with
+  `GET /api/me/tasks` (no extra read), written only by the route above, in a
+  transaction. Never copied into a shared day plan and read by no manager
+  screen. Sharing priorities would be its own decision with its own
+  disclosure.
+- The flow: which period → look back (tick last time's priorities, the
+  list's counts, two optional lines) → look ahead (meetings and deadlines) →
+  priorities → for a week, a day and length per priority, made as ordinary
+  tasks in that day's first free time. Finishing it ticks an open "Plan next
+  week" / "Plan next month" slot Done. The planning slots and their card are
+  unchanged: they say when to plan, this is the planning.
+- Opened from the Today tab's priorities card (`data-tour="priorities"`), the
+  pop-up's "no priorities this week" line, and Friday's close of the day
+  (Plan next week; Plan next month on the month's last Friday).
+- Plans are kept `KEEP_PLANS` (4) per kind and saved from the previous
+  period to two months (weeks) or three months ahead (`periodInRange()`).
 
 **Brokers' daily numbers (step 4a, 2026-11-25).** Rules in
 `src/types/salesDay.ts`, server `src/lib/salesDayServer.ts`, screens in

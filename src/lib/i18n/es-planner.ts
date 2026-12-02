@@ -224,6 +224,114 @@ export const ES_PLANNER: Record<string, string> = {
   'You haven’t planned today yet': 'Todavía no has planeado hoy',
   'It takes about a minute': 'Toma como un minuto.',
 
+  // ── The pop-up, made shorter; Today's 3 per role (2026-12-01) ─────────────
+  'The three things today that help your team sell: a broker to unblock, a deal to push, new business of your own':
+    'Las tres cosas de hoy que ayudan a tu equipo a vender: un broker que destrabar, un negocio que empujar, negocio nuevo tuyo.',
+  'The three things today that keep loads moving: the pickups, deliveries and paperwork that would hold someone up if they waited':
+    'Las tres cosas de hoy que mantienen las cargas en movimiento: las recogidas, entregas y papeleo que detendrían a alguien si esperan.',
+  'The three things today that bring money in or pay it out on time: invoices, collections, carrier and driver payments':
+    'Las tres cosas de hoy que hacen entrar el dinero o lo pagan a tiempo: facturas, cobros, pagos a transportistas y choferes.',
+  'The three things today that look after people: requests to decide, conversations to have, deadlines payroll and schedules depend on':
+    'Las tres cosas de hoy que cuidan a la gente: solicitudes que decidir, conversaciones pendientes, fechas de las que dependen la planilla y los horarios.',
+  'The three things today only you can decide or unblock, so nobody else is left waiting on you':
+    'Las tres cosas de hoy que solo tú puedes decidir o destrabar, para que nadie se quede esperándote.',
+  'The three things today that help you learn the job: a guide, a step on My journey, an hour beside someone who does it':
+    'Las tres cosas de hoy que te ayudan a aprender el trabajo: una guía, un paso de Mi recorrido, una hora junto a alguien que lo hace.',
+  'The three things today that matter most to your work and to the people waiting on you':
+    'Las tres cosas de hoy que más importan para tu trabajo y para la gente que te espera.',
+  'The three things today that find clients, move loads or bring in revenue':
+    'Las tres cosas de hoy que consiguen clientes, mueven cargas o traen ingresos.',
+  'Choosing them first protects time for them. They go to the top of your Today tab and get the first free times on your calendar, before calls and requests fill the day':
+    'Elegirlas primero te asegura tiempo para ellas. Van arriba en tu pestaña Hoy y reciben las primeras horas libres de tu calendario, antes de que las llamadas y solicitudes llenen el día.',
+  'No priorities for this week yet. Set three, and each morning’s plan will offer them':
+    'Todavía no hay prioridades para esta semana. Pon tres, y el plan de cada mañana te las ofrecerá.',
+  'Plan my week': 'Planear mi semana',
+  'Plan my month': 'Planear mi mes',
+  'This week’s priorities': 'Prioridades de esta semana',
+  'Show more from TTMS and your list': 'Mostrar más de TTMS y de tu lista',
+  'Show less': 'Mostrar menos',
+  'Today’s 3 go': 'Tus 3 de hoy van',
+  'As soon as possible': 'Lo antes posible',
+  'In the afternoon': 'En la tarde',
+  'From 1:00 — the morning stays free for calls': 'Desde la 1:00: la mañana queda libre para llamadas.',
+  'Each one goes in the free time between your meetings, Today’s 3 first. Half an hour unless you change how long. Drag them on the Calendar later if the day changes':
+    'Cada una va en el tiempo libre entre tus reuniones, primero tus 3 de hoy. Media hora a menos que cambies cuánto dura. Muévelas en el Calendario si el día cambia.',
+  'Plan next month': 'Planear el próximo mes',
+
+  // ── Planning the week and the month (2026-12-01) ──────────────────────────
+  'Plan your week': 'Planea tu semana',
+  'Plan your month': 'Planea tu mes',
+  'Which week?': '¿Qué semana?',
+  'Which month?': '¿Qué mes?',
+  'Three priorities for the week, so each day’s plan has something to aim at. About five minutes':
+    'Tres prioridades para la semana, para que el plan de cada día tenga un objetivo. Como cinco minutos.',
+  'Three priorities for the month. Each week’s plan starts from them. About ten minutes':
+    'Tres prioridades para el mes. El plan de cada semana parte de ellas. Como diez minutos.',
+  'Next month': 'El próximo mes',
+  'Another week': 'Otra semana',
+  'Another month': 'Otro mes',
+  'That week already has a plan. You’ll start from it, and saving replaces it':
+    'Esa semana ya tiene un plan. Empezarás desde él, y al guardar se reemplaza.',
+  'That month already has a plan. You’ll start from it, and saving replaces it':
+    'Ese mes ya tiene un plan. Empezarás desde él, y al guardar se reemplaza.',
+  'Plan this week': 'Planear esta semana',
+  'Plan this month': 'Planear este mes',
+  'Plan last week': 'Planear la semana pasada',
+  'Plan last month': 'Planear el mes pasado',
+  'How did last week go?': '¿Cómo te fue la semana pasada?',
+  'How did last month go?': '¿Cómo te fue el mes pasado?',
+  'Its priorities': 'Sus prioridades',
+  'Tick what got done. Anything left is offered again for this plan':
+    'Marca lo que quedó hecho. Lo que falte se te ofrece otra vez para este plan.',
+  'Last week had no plan. This is a good week to start': 'La semana pasada no tuvo plan. Esta es una buena semana para empezar.',
+  'Last month had no plan. This is a good month to start': 'El mes pasado no tuvo plan. Este es un buen mes para empezar.',
+  'Finished': 'Terminadas',
+  'Moved on': 'Movidas',
+  'What went well?': '¿Qué salió bien?',
+  'What got in the way?': '¿Qué te lo impidió?',
+  'Only you see these answers': 'Solo tú ves estas respuestas.',
+  'Next: what’s coming': 'Siguiente: lo que viene',
+  'What’s coming': 'Lo que viene',
+  'Nothing is on your calendar for that week yet: no meetings, no deadlines':
+    'Todavía no hay nada en tu calendario para esa semana: ni reuniones, ni fechas límite.',
+  'Nothing is on your calendar for that month yet: no meetings, no deadlines':
+    'Todavía no hay nada en tu calendario para ese mes: ni reuniones, ni fechas límite.',
+  'Next: priorities': 'Siguiente: prioridades',
+  'Three priorities for the week': 'Tres prioridades para la semana',
+  'Three priorities for the month': 'Tres prioridades para el mes',
+  'Outcomes, not chores: “Win two new reefer clients”, not “Make calls”. Each morning’s plan will offer them':
+    'Resultados, no quehaceres: “Ganar dos clientes nuevos de refrigerado”, no “Hacer llamadas”. El plan de cada mañana te las ofrecerá.',
+  'The few results that would make the month a good one. Each week’s plan will offer them':
+    'Los pocos resultados que harían de este un buen mes. El plan de cada semana te los ofrecerá.',
+  'Start from': 'Empezar desde',
+  'This week is a success if…': 'Esta semana es un éxito si…',
+  'This month is a success if…': 'Este mes es un éxito si…',
+  'Your priorities are private. They are not part of the day plan you share with your manager':
+    'Tus prioridades son privadas. No son parte del plan del día que compartes con tu jefe.',
+  'Next: block time': 'Siguiente: reservar tiempo',
+  'Name at least one': 'Escribe al menos una',
+  'Save my month': 'Guardar mi mes',
+  'Save my week': 'Guardar mi semana',
+  'Block time for them': 'Resérvales tiempo',
+  'A priority with no time on the calendar is a wish. Pick a day for each; it goes in that day’s first free time':
+    'Una prioridad sin tiempo en el calendario es un deseo. Elige un día para cada una; va en la primera hora libre de ese día.',
+  'No block': 'Sin bloque',
+  'How long': 'Cuánto dura',
+  'Each block is an ordinary task with that priority’s name. Move it on the Calendar if the week changes':
+    'Cada bloque es una tarea normal con el nombre de esa prioridad. Muévelo en el Calendario si la semana cambia.',
+  'Week planned': 'Semana planeada',
+  'Month planned': 'Mes planeado',
+  'On your calendar': 'En tu calendario',
+  'Each morning’s plan will offer these. Tick them off on the Today tab as they get done':
+    'El plan de cada mañana te las ofrecerá. Márcalas en la pestaña Hoy a medida que queden hechas.',
+  'Each week’s plan will offer these. Tick them off on the Today tab as they get done':
+    'El plan de cada semana te las ofrecerá. Márcalas en la pestaña Hoy a medida que queden hechas.',
+  'Your “Plan next week” task is ticked Done': 'Tu tarea “Planear la próxima semana” quedó marcada como Hecha.',
+  'Your “Plan next month” task is ticked Done': 'Tu tarea “Planear el próximo mes” quedó marcada como Hecha.',
+  'No priorities for this week yet. Three for the week, and each morning’s plan will offer them. About five minutes':
+    'Todavía no hay prioridades para esta semana. Tres para la semana, y el plan de cada mañana te las ofrecerá. Como cinco minutos.',
+  'No priorities for this month yet': 'Todavía no hay prioridades para este mes.',
+
   // ── Leads and sales activity (step 4b, 2026-11-25) ────────────────────────
   'All clients': 'Todos los clientes',
   'My leads': 'Mis prospectos',
