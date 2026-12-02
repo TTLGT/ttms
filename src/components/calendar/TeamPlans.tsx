@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  CalendarDays, CalendarRange, ChevronLeft, ChevronRight, GanttChart, List, Search, Table2, Target, X,
+  BarChart3, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, GanttChart, List, Search, Table2, Target, X,
 } from 'lucide-react';
 import { fetchTeamPlans } from '@/lib/dayPlans';
 import { useDateFormatters } from '@/lib/useDateFormatters';
@@ -11,6 +11,7 @@ import { addDays } from '@/types/taskGame';
 import { formatTime } from '@/types/task';
 import { Bi } from '@/components/spanish/Es';
 import TeamNumbers from './TeamNumbers';
+import TeamPlanMonth from './TeamPlanMonth';
 import {
   formatMinutes, itemLabel, itemSpan, mondayOf, planSummary,
   type DayPlan, type DayPlanItem, type TeamPlanPerson, type TeamPlansReply,
@@ -27,12 +28,14 @@ import {
  *   where they planned something — who is on what at 10:30, and the gaps.
  * - Week: people down the side, Monday to Friday across, whether each day
  *   was shared and how much was planned. A square opens that day's agenda.
+ * - Month: how many of each person's working days that month had a plan
+ *   shared (TeamPlanMonth.tsx, its own route). Added 2026-12-02.
  *
  * The page asks for this only when the viewer could see anybody; the route
  * is what refuses everybody else.
  */
 
-type View = 'agenda' | 'table' | 'timeline' | 'week' | 'numbers';
+type View = 'agenda' | 'table' | 'timeline' | 'week' | 'month' | 'numbers';
 const VIEW_KEY = 'ttms.teamPlans.view';
 
 const VIEWS: { id: View; label: string; Icon: typeof List }[] = [
@@ -40,6 +43,7 @@ const VIEWS: { id: View; label: string; Icon: typeof List }[] = [
   { id: 'table', label: 'Table', Icon: Table2 },
   { id: 'timeline', label: 'Timeline', Icon: GanttChart },
   { id: 'week', label: 'Week', Icon: CalendarRange },
+  { id: 'month', label: 'Month', Icon: BarChart3 },
   // Brokers' daily numbers (src/types/salesDay.ts). Its own route and its own
   // gate — a Sales Manager's team, or sales.viewAll — so it is a view here
   // only because the same people open this screen to see their team's day.
@@ -60,6 +64,12 @@ const itemTone = (item: DayPlanItem) => (item.busy
   : item.kind === 'task'
     ? 'border-brand-200 bg-brand-50 text-brand-800'
     : 'border-sky-200 bg-sky-50 text-sky-800');
+
+/** "December 2026". A month heading, which no date-format setting applies to. */
+function monthLabel(date: string): string {
+  const [y, m] = date.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, 1)).toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
 
 function isWeekend(date: string): boolean {
   const d = new Date(`${date}T00:00:00Z`).getUTCDay();
@@ -118,6 +128,12 @@ export default function TeamPlans({ initialDate }: { initialDate: string }) {
   const sharedCount = data ? data.people.filter((p) => !!data.plans[p.uid]?.[date]).length : 0;
 
   const step = (n: number) => {
+    if (view === 'month') {
+      const [y, m] = date.split('-').map(Number);
+      const t = new Date(Date.UTC(y, m - 1 + n, 1));
+      setDate(t.toISOString().slice(0, 10));
+      return;
+    }
     let d = addDays(date, view === 'week' ? n * 7 : n);
     // Day by day, the weekend is stepped over: nobody plans it.
     if (view !== 'week') while (isWeekend(d)) d = addDays(d, n);
@@ -376,12 +392,14 @@ export default function TeamPlans({ initialDate }: { initialDate: string }) {
           <span className="min-w-[9rem] px-1 text-center text-sm font-medium text-gray-800">
             {view === 'week'
               ? `Week of ${formatCalendarDate(monday)}`
-              : formatCalendarDate(date)}
+              : view === 'month'
+                ? monthLabel(date)
+                : formatCalendarDate(date)}
           </span>
           <button type="button" onClick={() => step(1)} aria-label="Later" className="rounded-md p-1.5 text-gray-600 hover:bg-gray-50">
             <ChevronRight size={14} />
           </button>
-          {data && date !== data.today && (
+          {data && (view === 'month' ? date.slice(0, 7) !== data.today.slice(0, 7) : date !== data.today) && (
             <button type="button" onClick={() => setDate(data.today)}
               className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-50">
               <CalendarDays size={12} /> Today
@@ -403,13 +421,15 @@ export default function TeamPlans({ initialDate }: { initialDate: string }) {
             className="w-44 rounded-lg border-gray-200 py-1.5 pl-7 text-sm focus:border-brand-500 focus:ring-brand-500" />
         </label>
 
+        {view !== 'month' && (
         <label className="flex items-center gap-1.5 text-xs text-gray-600">
           <input type="checkbox" checked={sharedOnly} onChange={(e) => setSharedOnly(e.target.checked)}
             className="rounded border-gray-300 text-brand-600 focus:ring-brand-500" />
           Shared only
         </label>
+        )}
 
-        {data && view !== 'week' && (
+        {data && view !== 'week' && view !== 'month' && (
           <span className="ml-auto text-xs text-gray-500">
             {sharedCount} of {data.people.length} shared
           </span>
@@ -423,7 +443,14 @@ export default function TeamPlans({ initialDate }: { initialDate: string }) {
         </div>
       )}
 
-      {loading && !data ? (
+      {view === 'month' ? (
+        // Its own request and its own empty states; only the filters are shared.
+        <TeamPlanMonth
+          month={date.slice(0, 7)}
+          onlyUids={data && (team || query.trim()) ? new Set(people.map((p) => p.uid)) : null}
+          onOpenDay={(d) => { setDate(d); pickView('agenda'); }}
+        />
+      ) : loading && !data ? (
         <div className="flex justify-center py-16">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-brand-500 border-t-transparent" />
         </div>

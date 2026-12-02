@@ -1083,6 +1083,10 @@ Types and pure rules in `src/types/task.ts`; server in
   via `managedUids`) read those copies on the Calendar's Team plans tab
   (Agenda, Table, Timeline, Week) through `/api/team-plans`. The owner sees
   exactly what was shared on their own Calendar and can mark any item Busy.
+  **Team plans → Month** (2026-12-02) counts, per person, the working days
+  that had a plan shared (`src/lib/planRateServer.ts`, same gate). It counts
+  *shared*, not *planned* — keeping a plan private reads as a miss, and every
+  screen says so — and the disclosure was widened the same day to name it.
   `publishDayPlan()` in `src/lib/dayPlansServer.ts` is the **only** code
   that reads a list for somebody else's benefit, and only on its owner's own
   request. **Never make the copy live or add whether items were done** —

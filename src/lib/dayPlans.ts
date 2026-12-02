@@ -1,7 +1,7 @@
 'use client';
 
 import { authedFetch } from './personalTasks';
-import type { DayPlan, TeamPlansReply } from '@/types/dayPlan';
+import type { DayPlan, PlanRateReply, TeamPlansReply } from '@/types/dayPlan';
 
 /** Browser side of shared day plans — see src/types/dayPlan.ts. */
 
@@ -27,4 +27,9 @@ export async function shareMyPlan(date: string, busyIds?: string[]): Promise<Day
 
 export async function fetchTeamPlans(from: string, to: string = from): Promise<TeamPlansReply> {
   return authedFetch(`/api/team-plans?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+}
+
+/** Team plans → Month: working days with a plan shared, per person. */
+export async function fetchPlanRates(month: string): Promise<PlanRateReply> {
+  return authedFetch(`/api/team-plans/month?month=${encodeURIComponent(month)}`);
 }

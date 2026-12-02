@@ -1283,7 +1283,7 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
           </ul>
         </div>
         <p className="mt-3 text-xs text-gray-500">
-          <Bi>Your manager (and admins) see the names and times above — everything on your day, not only your 3. Notes, steps, contacts and whether you finish them stay private. Mark anything personal as Busy on the Calendar.</Bi>
+          <Bi>Your manager (and admins) see the names and times above — everything on your day, not only your 3 — and how many working days a month you share a plan. Notes, steps, contacts and whether you finish them stay private. Mark anything personal as Busy on the Calendar.</Bi>
         </p>
         {withTargets && targets && (
           <p className="mt-2 text-xs text-gray-600">

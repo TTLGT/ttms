@@ -152,6 +152,7 @@ export const CALENDAR_GUIDE: Guide = {
         b('When you tick your morning review Done, TTMS shares that day’s plan. When you tick end-of-day planning Done, it shares the next working day’s. A notice tells you each time.', 'Cuando marcas tu revisión de la mañana como Hecha, TTMS comparte el plan de ese día. Cuando marcas la planificación del final del día como Hecha, comparte el del siguiente día laboral. Un aviso te lo dice cada vez.'),
         b('What is shared is a copy: the titles and times of your tasks and events. Never whether you finished them.', 'Lo que se comparte es una copia: los títulos y horas de tus tareas y eventos. Nunca si los terminaste.'),
         b('Your team lead (and admins) see it on Team plans. You see exactly what was shared in My shared plan.', 'Tu líder de equipo (y los administradores) lo ven en Planes del equipo. Tú ves exactamente lo que se compartió en Mi plan compartido.'),
+        b('They also see how many of your working days each month you shared a plan. Keeping a plan to yourself counts as not shared.', 'También ven cuántos de tus días laborales de cada mes compartiste un plan. Guardarte un plan cuenta como no compartido.'),
         b('Mark any item Busy to share only that you are busy then, not what it is.', 'Marca cualquier elemento como Ocupado para compartir solo que estás ocupado, no qué es.'),
         b('Changed your plan after sharing? Share again — the copy does not follow your edits.', '¿Cambiaste tu plan después de compartir? Comparte otra vez — la copia no sigue tus cambios.'),
       ],
@@ -161,6 +162,8 @@ export const CALENDAR_GUIDE: Guide = {
       title: b('Team plans (team leads and admins)', 'Planes del equipo (líderes y administradores)'),
       points: [
         b('The Team plans tab shows what each person on your team shared for the day, in four ways: Agenda, Table, Timeline and Week.', 'La pestaña Planes del equipo muestra lo que cada persona de tu equipo compartió para el día, de cuatro formas: Agenda, Tabla, Línea de tiempo y Semana.'),
+        b('Month shows, for each person, how many of their working days that month had a plan shared, as a percentage. Open a row to see which days were missed, and a day to see that day.', 'Mes muestra, por persona, cuántos de sus días laborales de ese mes tuvieron un plan compartido, como porcentaje. Abre una fila para ver qué días faltaron, y un día para ver ese día.'),
+        b('It counts days shared, not days planned: somebody who keeps their plan to themselves reads as not shared. Ask before reading anything into a low number.', 'Cuenta días compartidos, no días planeados: quien se guarda su plan aparece como no compartido. Pregunta antes de sacar conclusiones de un número bajo.'),
         b('"Not shared yet" means that person has not ticked their planning Done today. A quick, kind message usually fixes it.', '"Aún no compartido" quiere decir que esa persona no ha marcado su planificación como Hecha hoy. Un mensaje rápido y amable suele resolverlo.'),
         b('Find a person, filter to one team, or show only people who shared.', 'Busca a una persona, filtra a un equipo, o muestra solo a quienes compartieron.'),
       ],

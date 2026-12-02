@@ -82,6 +82,51 @@ export interface TeamPlansReply {
   teams: { id: string; name: string }[];
 }
 
+// ── The month report ─────────────────────────────────────────────────────────
+
+/**
+ * How many of a person's working days in a month had a plan shared for them.
+ * Asked for on 2026-12-02 so admins can see who plans regularly.
+ *
+ * **It counts days shared, not days planned**, and every screen says so:
+ * sharing is the person's choice ("Keep it to myself" in the pop-up), so
+ * somebody who plans every day and keeps it private reads 0%. The disclosure
+ * below tells people this count exists. It still says nothing about whether
+ * anything planned was done — that line holds here as everywhere else.
+ *
+ * A working day is the planning pop-up's own rule (`dueToday()` in
+ * attendanceServer.ts): the person's schedule, else the company default, else
+ * the standard week; minus public holidays for their country and time off
+ * that is approved or pending; and nothing before their start date. Today
+ * counts only once it is shared, so a morning not yet planned is not held
+ * against anybody. A plan shared for a day off is not counted either way.
+ */
+export interface PlanRatePerson extends TeamPlanPerson {
+  workingDays: number;
+  sharedDays: number;
+  /** Working days with nothing shared, oldest first — what the row expands to. */
+  missed: string[];
+}
+
+export interface PlanRateReply {
+  /** `YYYY-MM`. */
+  month: string;
+  /** The last date counted: the month's end, or today for the current month. Null for a month not begun. */
+  through: string | null;
+  today: string;
+  people: PlanRatePerson[];
+  teams: { id: string; name: string }[];
+}
+
+/** Whole percent, or null when there was no working day to plan. */
+export function planRate(p: Pick<PlanRatePerson, 'workingDays' | 'sharedDays'>): number | null {
+  return p.workingDays > 0 ? Math.round((p.sharedDays / p.workingDays) * 100) : null;
+}
+
+export function isPlanMonth(v: unknown): v is string {
+  return typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
+}
+
 /** The team view covers a day or a working week at most. */
 export const MAX_TEAM_PLAN_DAYS = 7;
 
@@ -185,4 +230,4 @@ export function mondayOf(date: string): string {
  * same day.
  */
 export const DAY_PLAN_DISCLOSURE =
-  'When you finish your morning review or your end-of-day planning, or press “Share my plan” in the planning pop-up, the names and times of that day’s tasks and events are shared with your manager (and with admins). Nothing else is shared — no notes, steps, contacts or whether you finished them — and your list itself stays private. Mark anything personal as Busy: the time stays, the name is hidden.';
+  'When you finish your morning review or your end-of-day planning, or press “Share my plan” in the planning pop-up, the names and times of that day’s tasks and events are shared with your manager (and with admins). Nothing else is shared — no notes, steps, contacts or whether you finished them — and your list itself stays private. They can also see how many of your working days each month you shared a plan. Mark anything personal as Busy: the time stays, the name is hidden.';

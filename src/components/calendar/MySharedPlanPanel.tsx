@@ -91,7 +91,7 @@ export default function MySharedPlanPanel() {
       <h2 data-es className="flex items-center gap-2 text-sm font-semibold text-gray-900">
         <Share2 size={15} className="text-brand-600" /> My shared plan
       </h2>
-      <p className="mt-1 text-xs text-gray-500">{DAY_PLAN_DISCLOSURE}</p>
+      <p className="mt-1 text-xs text-gray-500"><Bi>{DAY_PLAN_DISCLOSURE}</Bi></p>
       <div className="mt-3 space-y-2">
         {day(data.today, data.plans[data.today] ?? null)}
         {day(data.next, data.plans[data.next] ?? null)}

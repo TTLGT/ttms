@@ -3434,6 +3434,14 @@ dayPlans/{uid}__{YYYY-MM-DD}
   `plans.viewAll` (admin) sees everybody, a Sales Manager their team via
   `managedUids` / `managedEmails`. The owner reads their own through
   `GET /api/me/plan`. `allow read, write: if false` in `firestore.rules`.
+- **The month report** (Team plans → Month, 2026-12-02) reads the same
+  documents through `GET /api/team-plans/month?month=YYYY-MM`, same gate,
+  and counts for each person how many of their working days that month had a
+  document. Working days are the planning pop-up's rule (schedule, else the
+  company default, else the standard week; minus holidays and approved or
+  pending time off; nothing before the start date). Nothing is stored. It
+  counts days **shared**, not planned, and `DAY_PLAN_DISCLOSURE` tells people
+  it exists. Code in `src/lib/planRateServer.ts`.
 - **Indexes:** none — `date ==` and the `date` range are single-field.
   Building a copy uses two single-field queries on the owner's items (`date
   ==` and `repeat in`).

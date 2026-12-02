@@ -154,8 +154,8 @@ export const ES_PLANNER: Record<string, string> = {
   'Looks good': 'Se ve bien',
   'Share it with your manager': 'Compártelo con tu jefe',
   'This is what they will see': 'Esto es lo que verá.',
-  'Your manager (and admins) see the names and times above — everything on your day, not only your 3. Notes, steps, contacts and whether you finish them stay private. Mark anything personal as Busy on the Calendar':
-    'Tu jefe (y los administradores) ven los nombres y las horas de arriba: todo lo de tu día, no solo tus 3. Las notas, los pasos, los contactos y si las terminas siguen siendo privados. Marca como Ocupado en el Calendario lo que sea personal.',
+  'Your manager (and admins) see the names and times above — everything on your day, not only your 3 — and how many working days a month you share a plan. Notes, steps, contacts and whether you finish them stay private. Mark anything personal as Busy on the Calendar':
+    'Tu jefe (y los administradores) ven los nombres y las horas de arriba (todo lo de tu día, no solo tus 3) y cuántos días laborales al mes compartes un plan. Las notas, los pasos, los contactos y si las terminas siguen siendo privados. Marca como Ocupado en el Calendario lo que sea personal.',
   'One is enough to get back to work. A bar stays at the top until you add the other two on Today':
     'Con una basta para volver al trabajo. Una barra se queda arriba hasta que agregues las otras dos en Hoy.',
   'Keep it to myself': 'Guardármelo',
@@ -538,4 +538,22 @@ export const ES_PLANNER: Record<string, string> = {
   'Chapter': 'Capítulo',
   'XP you earn this month moves you along. Reaching the last stop pays a bonus.': 'El XP que ganas este mes te hace avanzar. Llegar a la última parada da un bono.',
   'Each theme has its own version of every item. What you have earned stays yours, even if your level drops in Hard mode.': 'Cada tema tiene su propia versión de cada objeto. Lo que ganaste sigue siendo tuyo, aunque tu nivel baje en modo Difícil.',
+
+  // Team plans → Month (2026-12-02).
+  'Month': 'Mes',
+  'Days shared': 'Días compartidos',
+  'Share rate': 'Porcentaje compartido',
+  'Not shared': 'Sin compartir',
+  'Every working day': 'Todos los días laborales',
+  'No working days yet': 'Aún no hay días laborales',
+  'Sort': 'Ordenar',
+  'By name': 'Por nombre',
+  'Lowest first': 'Más bajo primero',
+  'This month has not started yet': 'Este mes aún no empieza.',
+  'Working days follow each person’s schedule, the standard week when they have none, and leave out public holidays and time off, pending included. Today counts once it is shared':
+    'Los días laborales siguen el horario de cada persona (la semana estándar si no tiene uno) y no incluyen feriados ni tiempo libre, aunque esté pendiente. Hoy cuenta una vez que se comparte.',
+  'This counts days a plan was shared, not days planned: somebody who chose to keep their plan to themselves shows as not shared. It says nothing about whether the plan was done':
+    'Esto cuenta los días en que se compartió un plan, no los días planeados: quien decidió guardarse su plan aparece como sin compartir. No dice nada sobre si el plan se cumplió.',
+  'When you finish your morning review or your end-of-day planning, or press “Share my plan” in the planning pop-up, the names and times of that day’s tasks and events are shared with your manager (and with admins). Nothing else is shared — no notes, steps, contacts or whether you finished them — and your list itself stays private. They can also see how many of your working days each month you shared a plan. Mark anything personal as Busy: the time stays, the name is hidden':
+    'Cuando terminas tu revisión de la mañana o tu planificación del final del día, o presionas “Compartir mi plan” en la ventana de planificación, los nombres y horas de las tareas y eventos de ese día se comparten con tu jefe (y con los administradores). No se comparte nada más (ni notas, ni pasos, ni contactos, ni si los terminaste) y tu lista sigue siendo privada. También pueden ver cuántos de tus días laborales de cada mes compartiste un plan. Marca como Ocupado lo que sea personal: la hora se queda, el nombre se oculta.',
 };

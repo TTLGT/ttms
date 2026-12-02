@@ -161,15 +161,44 @@ export class TeamPlansRefused extends Error {
  * plan sits beside their team's. Leading a team grants nothing to anybody
  * but a Sales Manager, here as everywhere.
  */
-export async function teamPlans(req: Request, from: string, to: string): Promise<TeamPlansReply> {
-  // The guard first, as on every route: nothing about the request is looked
-  // at until the caller is known to be on the allowlist and allowed here.
+export interface TeamPlanViewer {
+  uid: string;
+  profile: RoleFlags | null;
+  seesAll: boolean;
+}
+
+/**
+ * The guard both team views start with: signed in, on the allowlist, and
+ * either `plans.viewAll` or a Sales Manager. Anybody else is refused before
+ * the request is looked at.
+ */
+export async function teamPlanViewer(req: Request): Promise<TeamPlanViewer> {
   const { uid, email: rawEmail } = await requireCompanyUser(req);
   const email = normalizeEmail(rawEmail);
   const profile = ((await adminDb.collection(USERS_COLLECTION).doc(uid).get()).data() ?? null) as RoleFlags | null;
   const seesAll = isBootstrapAdmin(email) || can(profile, 'plans.viewAll');
   const manager = profile?.isSalesManager === true;
   if (!seesAll && !manager) throw new TeamPlansRefused('Only admins and Sales Managers can see team plans.', 403);
+  return { uid, profile, seesAll };
+}
+
+/**
+ * Whether the viewer may see this person's plans: everybody for
+ * `plans.viewAll`, their own team for a Sales Manager, and themselves.
+ * The one visibility rule for the day view and the month report alike.
+ */
+export function viewerSees(viewer: TeamPlanViewer, person: { uid: string; email: string }): boolean {
+  return viewer.seesAll || person.uid === viewer.uid
+    || managesUid(viewer.profile, person.uid) || managesEmail(viewer.profile, person.email);
+}
+
+export const NO_TEAM_YET = 'Nobody is on a team you lead yet. Teams are set in Settings → Teams.';
+
+export async function teamPlans(req: Request, from: string, to: string): Promise<TeamPlansReply> {
+  // The guard first, as on every route: nothing about the request is looked
+  // at until the caller is known to be on the allowlist and allowed here.
+  const viewer = await teamPlanViewer(req);
+  const { uid, seesAll } = viewer;
 
   if (!isPlanDate(from) || !isPlanDate(to) || to < from) throw new TeamPlansRefused('Pick a date.', 400);
   const dates: string[] = [];
@@ -193,9 +222,7 @@ export async function teamPlans(req: Request, from: string, to: string): Promise
     const personUid = typeof d.uid === 'string' ? d.uid : null;
     // Nobody pending (no list yet) and nobody suspended.
     if (!personUid || d.suspended === true) continue;
-    const visible = seesAll || personUid === uid
-      || managesUid(profile, personUid) || managesEmail(profile, doc.id);
-    if (!visible) continue;
+    if (!viewerSees(viewer, { uid: personUid, email: doc.id })) continue;
     people.push({
       uid: personUid,
       email: doc.id,
@@ -207,7 +234,7 @@ export async function teamPlans(req: Request, from: string, to: string): Promise
   people.sort((a, b) => a.name.localeCompare(b.name));
   // A manager whose team is empty sees only themselves, which is no view.
   if (!seesAll && people.every((p) => p.uid === uid)) {
-    throw new TeamPlansRefused('Nobody is on a team you lead yet. Teams are set in Settings → Teams.', 403);
+    throw new TeamPlansRefused(NO_TEAM_YET, 403);
   }
 
   const visibleUids = new Set(people.map((p) => p.uid));

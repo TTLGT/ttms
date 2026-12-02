@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "e18980d0e763c31c17b79c2dbf8e6a4043c05491",
+      "date": "2026-12-02T12:13:32-06:00",
+      "author": "erwindank",
+      "subject": "Make the times readable on Who's in today. Each person's time (since, due, left, break) now sits on its own small line under their name, so the six narrow columns no longer cut it off",
+      "body": ""
+    },
+    {
       "hash": "51ca240955045a19f3a8b41ac5661d572739402e",
       "date": "2026-12-02T08:22:01-06:00",
       "author": "erwindank",
