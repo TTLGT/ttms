@@ -86,13 +86,19 @@ export default function WhosInCard() {
           return (
             <div key={g.id}>
               <p className={`text-xs font-semibold uppercase tracking-wide ${g.tone}`}>{g.label} · {list.length}</p>
-              <ul className="mt-1.5 space-y-1 text-sm">
-                {list.map((r) => (
-                  <li key={r.p.email} className="truncate text-gray-800" title={detail(r)}>
-                    {r.p.name}
-                    {detail(r) && <span className="text-gray-500"> — {detail(r)}</span>}
-                  </li>
-                ))}
+              {/* The detail (when they came in, when they are due) sits on its
+                  own line: on one line with the name, six columns cut it off,
+                  and the time is the part worth reading. */}
+              <ul className="mt-1.5 space-y-1.5 text-sm">
+                {list.map((r) => {
+                  const d = detail(r);
+                  return (
+                    <li key={r.p.email} className="leading-tight">
+                      <span className="block truncate text-gray-800" title={r.p.name}>{r.p.name}</span>
+                      {d && <span className="block text-xs text-gray-500">{d}</span>}
+                    </li>
+                  );
+                })}
                 {list.length === 0 && <li data-es className="text-gray-400">Nobody</li>}
               </ul>
             </div>

@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "51ca240955045a19f3a8b41ac5661d572739402e",
+      "date": "2026-12-02T08:22:01-06:00",
+      "author": "erwindank",
+      "subject": "Let \"Beat a best month\" count loads, orders or quotes, not only dollars. In Incentives, a goal worked out from two figures as Beat a best month can now be measured as a number to reach or a dollar amount; the Record tab and the card drop the dollar sign for a number. Goals set up before stay in dollars. The Spanish matches",
+      "body": ""
+    },
+    {
       "hash": "2167c725b15b265407a2c94e2a72169e8657bd71",
       "date": "2026-12-01T22:37:32-06:00",
       "author": "erwindank",
