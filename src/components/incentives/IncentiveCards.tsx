@@ -8,6 +8,7 @@ import { UserAvatar } from '@/components/settings/UserAvatar';
 import ProgressRing from '@/components/onboarding/ProgressRing';
 import {
   GOAL_CALC_INFO,
+  calcInputKind,
   GOAL_COUNTER_INFO,
   formatGoalValue,
   type GoalMark,
@@ -167,8 +168,8 @@ export function GoalCard({
           {goal.counter && mark && <CountSource goal={goal} mark={mark} />}
           {goal.calc && mark?.inputs && (
             <p className="mt-1 text-xs text-gray-600 tabular-nums">
-              <span data-es>{GOAL_CALC_INFO[goal.calc].base}</span> {formatGoalValue('usd', mark.inputs.base)}
-              {' · '}<span data-es>{GOAL_CALC_INFO[goal.calc].current}</span> {formatGoalValue('usd', mark.inputs.current)}
+              <span data-es>{GOAL_CALC_INFO[goal.calc].base}</span> {formatGoalValue(calcInputKind(goal), mark.inputs.base)}
+              {' · '}<span data-es>{GOAL_CALC_INFO[goal.calc].current}</span> {formatGoalValue(calcInputKind(goal), mark.inputs.current)}
             </p>
           )}
         </div>

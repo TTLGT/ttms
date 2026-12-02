@@ -397,7 +397,8 @@ export const ES_PLANNER: Record<string, string> = {
 
   // ── Incentive goals worked out from two figures (2026-11-30) ──────────────
   'Worked out from two figures': 'Calculado a partir de dos cifras',
-  'Whoever records types two dollar figures, such as last month and this month, and TTMS works out the result': 'Quien registra escribe dos cifras en dólares, como el mes pasado y este mes, y TTMS calcula el resultado.',
+  'Whoever records types two figures, such as last month and this month, and TTMS works out the result': 'Quien registra escribe dos cifras, como el mes pasado y este mes, y TTMS calcula el resultado.',
+  'For loads, orders or quotes, set Measured as to A number to reach. For broker fee, a dollar amount': 'Para cargas, órdenes o cotizaciones, elige Un número por alcanzar en Medido como. Para la comisión del bróker, una cantidad en dólares.',
   'The best month typed for a person is their target. The target below is used until one is typed': 'El mejor mes que se escriba para una persona es su meta. Mientras no se escriba, se usa la meta de abajo.',
   'Growth over last month': 'Crecimiento sobre el mes pasado',
   'Share of a target': 'Porcentaje de una meta',

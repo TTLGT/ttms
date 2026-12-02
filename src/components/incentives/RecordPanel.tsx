@@ -8,6 +8,7 @@ import { StateBadge } from './IncentiveCards';
 import {
   GOAL_CALC_INFO,
   GOAL_COUNTER_INFO,
+  calcInputKind,
   calcValue,
   formatGoalValue,
   formatReward,
@@ -261,6 +262,8 @@ function CalcGoalRow({ month, goal, index, program, participant, mark, onSaved }
   onSaved: (p: IncentiveProgress) => void;
 }) {
   const info = GOAL_CALC_INFO[goal.calc!];
+  // "Best month" in loads is typed as a plain number, so no "($)" on its boxes.
+  const unit = calcInputKind(goal) === 'usd' ? ' ($)' : '';
   const [base, setBase] = useState(numberText(mark?.inputs?.base));
   const [current, setCurrent] = useState(numberText(mark?.inputs?.current));
   const [na, setNa] = useState(mark?.na ?? false);
@@ -307,12 +310,12 @@ function CalcGoalRow({ month, goal, index, program, participant, mark, onSaved }
 
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <label className="text-sm text-gray-700">
-          <span data-es className="block text-xs text-gray-500 mb-1">{info.base} ($)</span>
+          <span data-es className="block text-xs text-gray-500 mb-1">{info.base}{unit}</span>
           <input value={base} onChange={(e) => setBase(e.target.value)} inputMode="decimal" disabled={na}
             placeholder="Not recorded" className={`${INPUT} w-36 tabular-nums`} />
         </label>
         <label className="text-sm text-gray-700">
-          <span data-es className="block text-xs text-gray-500 mb-1">{info.current} ($)</span>
+          <span data-es className="block text-xs text-gray-500 mb-1">{info.current}{unit}</span>
           <input value={current} onChange={(e) => setCurrent(e.target.value)} inputMode="decimal" disabled={na}
             placeholder="Not recorded" className={`${INPUT} w-36 tabular-nums`} />
         </label>

@@ -156,13 +156,18 @@ export function isGoalCounter(v: unknown): v is GoalCounter {
  *   goal's own — see targetFor(). Always "more than": equalling it is not
  *   beating it.
  *
- * Both inputs are dollars. Ids are stored on goals: never rename one. A goal
- * is either counted by TTMS or worked out, never both; `counter` wins.
+ * `growth` and `share` take dollars and come out as a percentage. `best` comes
+ * out in the same unit it goes in, so it may be a number (loads, quotes) or
+ * dollars (2026-12-02: "beat your best month of loads" is not money) — the
+ * goal's `kind` says which, and calcKinds() lists what each allows. Ids are
+ * stored on goals: never rename one. A goal is either counted by TTMS or
+ * worked out, never both; `counter` wins.
  */
 export const GOAL_CALCS = ['growth', 'share', 'best'] as const;
 export type GoalCalc = (typeof GOAL_CALCS)[number];
 
 export const GOAL_CALC_INFO: Record<GoalCalc, {
+  /** The default unit; calcKinds() for every unit allowed. */
   label: string; how: string; kind: 'percent' | 'usd'; base: string; current: string;
 }> = {
   growth: {
@@ -184,6 +189,19 @@ export const GOAL_CALC_INFO: Record<GoalCalc, {
 
 export function isGoalCalc(v: unknown): v is GoalCalc {
   return typeof v === 'string' && (GOAL_CALCS as readonly string[]).includes(v);
+}
+
+/**
+ * The units a worked-out goal may be measured in. Every `best` goal written
+ * before 2026-12-02 is `usd`, which stays allowed, so nothing stored changes.
+ */
+export function calcKinds(calc: GoalCalc): GoalKind[] {
+  return calc === 'best' ? ['count', 'usd'] : ['percent'];
+}
+
+/** The unit of the two figures typed: the goal's own for `best`, dollars otherwise. */
+export function calcInputKind(goal: Pick<IncentiveGoal, 'calc' | 'kind'>): 'count' | 'usd' {
+  return goal.calc === 'best' && goal.kind === 'count' ? 'count' : 'usd';
 }
 
 export interface CalcInputs {
@@ -558,7 +576,7 @@ function cleanGoal(raw: unknown): IncentiveGoal | null {
   const calc = !counter && isGoalCalc(g.calc) ? g.calc : null;
   // A counted or worked-out goal is measured in whatever that produces.
   const kind = counter ? GOAL_COUNTER_INFO[counter].kind
-    : calc ? GOAL_CALC_INFO[calc].kind
+    : calc ? (isGoalKind(g.kind) && calcKinds(calc).includes(g.kind) ? g.kind : GOAL_CALC_INFO[calc].kind)
     : isGoalKind(g.kind) ? g.kind : 'count';
   const reward = Math.max(0, num(g.reward) ?? 0);
   return {

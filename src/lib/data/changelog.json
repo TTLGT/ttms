@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "2167c725b15b265407a2c94e2a72169e8657bd71",
+      "date": "2026-12-01T22:37:32-06:00",
+      "author": "erwindank",
+      "subject": "Add guided weekly and monthly planning, and make the daily planning pop-up shorter and smarter. Plan my week and Plan my month take you through a short plan: pick the week or month, look back at the last one (tick its priorities, see how many tasks were finished, not done or moved on, and say what went well and what got in the way), look ahead at the meetings and deadlines already booked, set up to three priorities, and for a week block a day and a length for each. The month's priorities are offered when planning the week, the week's are offered every morning with one of them in the suggested 3, and a new card on the Today tab ticks them off. Friday's close of the day now opens next week's plan, and the month's last Friday next month's; finishing ticks the Plan next week or Plan next month task Done. Priorities are private and never part of a shared day plan. In the daily pop-up, the first screen now shows what Today's 3 are for in your own role, how your last working day went (with a nudge toward a shorter list after three days of finishing well under half), the suggested 3, the week's priorities, what is already on today and what is late; everything else TTMS found is behind Show more, and the ways to copy a task from another day are behind Change. Each planned item can be given its own length, and Today's 3 can go in the afternoon to keep mornings for calls. A suggestion picked on Plan my whole day now keeps its load and its game mode bonus. The tours, guides and drawings, the Spanish, CLAUDE.md and the Schema Guide match",
+      "body": ""
+    },
+    {
       "hash": "0b98e4c8e5926953e6764f303091bc6c350b7048",
       "date": "2026-12-01T13:29:52-06:00",
       "author": "erwindank",

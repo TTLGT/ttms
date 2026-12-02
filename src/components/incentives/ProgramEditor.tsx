@@ -13,6 +13,7 @@ import {
   GOAL_KIND_LABEL,
   MAX_GOALS,
   MAX_LINKS,
+  calcKinds,
   emptyProgram,
   formatReward,
   maxReward,
@@ -169,11 +170,14 @@ export default function ProgramEditor({ month, program, previous, onSaved }: {
                 <label><span data-es className={LABEL}>Pays</span>
                   <NumberBox value={g.reward} onChange={(n) => setGoal(g.id, { reward: Math.max(0, n ?? 0) })} className={`${INPUT} w-40 tabular-nums`} /></label>
                 <label><span data-es className={LABEL}>Measured as</span>
-                  <select value={g.kind} disabled={Boolean(g.counter || g.calc)} onChange={(e) => {
+                  {/* A counted goal is locked to its counter's unit; a worked-out
+                      one offers only the units its sum allows ("Beat a best
+                      month" is a number or dollars). */}
+                  <select value={g.kind} disabled={Boolean(g.counter) || (g.calc ? calcKinds(g.calc).length < 2 : false)} onChange={(e) => {
                     const kind = e.target.value as IncentiveGoal['kind'];
                     setGoal(g.id, { kind, ...(kind === 'check' ? { target: null, perPerson: false } : { target: g.target ?? 1 }) });
                   }} className={`${INPUT} w-full disabled:bg-gray-50 disabled:text-gray-500`}>
-                    {GOAL_KINDS.map((k) => <option key={k} value={k}>{GOAL_KIND_LABEL[k]}</option>)}
+                    {(g.calc && !g.counter ? calcKinds(g.calc) : GOAL_KINDS).map((k) => <option key={k} value={k}>{GOAL_KIND_LABEL[k]}</option>)}
                   </select></label>
                 <MeasuredBy goal={g} onChange={(patch) => setGoal(g.id, patch)} />
                 {g.kind !== 'check' && (
@@ -411,7 +415,9 @@ function MeasuredBy({ goal, onChange }: { goal: IncentiveGoal; onChange: (patch:
   };
   // "Beat a best month" is only met by passing it, so the compare is fixed.
   const pickCalc = (calc: NonNullable<IncentiveGoal['calc']>) => {
-    onChange({ counter: null, calc, kind: GOAL_CALC_INFO[calc].kind, target: goal.target ?? 1,
+    // Keep the unit already chosen when the new sum allows it.
+    const kind = calcKinds(calc).includes(goal.kind) ? goal.kind : GOAL_CALC_INFO[calc].kind;
+    onChange({ counter: null, calc, kind, target: goal.target ?? 1,
       ...(calc === 'best' ? { compare: 'above' as const } : {}) });
   };
   return (
@@ -431,7 +437,7 @@ function MeasuredBy({ goal, onChange }: { goal: IncentiveGoal; onChange: (patch:
         <label className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-sm cursor-pointer ${calculated ? 'border-brand-400 bg-brand-50' : 'border-gray-200'}`}>
           <input type="radio" checked={calculated} onChange={() => pickCalc(goal.calc ?? (goal.kind === 'usd' ? 'best' : 'growth'))} className="mt-0.5" />
           <span><span data-es className="font-semibold text-gray-900">Worked out from two figures</span>
-            <span className="block text-xs text-gray-500"><Bi>Whoever records types two dollar figures, such as last month and this month, and TTMS works out the result.</Bi></span></span>
+            <span className="block text-xs text-gray-500"><Bi>Whoever records types two figures, such as last month and this month, and TTMS works out the result.</Bi></span></span>
         </label>
       </div>
       {calculated && goal.calc && (
@@ -442,7 +448,10 @@ function MeasuredBy({ goal, onChange }: { goal: IncentiveGoal; onChange: (patch:
           </select>
           <p className="mt-1 text-xs text-gray-500">{GOAL_CALC_INFO[goal.calc].how}</p>
           {goal.calc === 'best' && (
-            <p className="mt-1 text-xs text-gray-500"><Bi>The best month typed for a person is their target. The target below is used until one is typed.</Bi></p>
+            <>
+              <p className="mt-1 text-xs text-gray-500"><Bi>The best month typed for a person is their target. The target below is used until one is typed.</Bi></p>
+              <p className="mt-1 text-xs text-gray-500"><Bi>For loads, orders or quotes, set Measured as to A number to reach. For broker fee, a dollar amount.</Bi></p>
+            </>
           )}
         </div>
       )}
