@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "e76ea8a227f698fca6e9700e52f097c1809506e4",
+      "date": "2026-12-02T12:34:20-06:00",
+      "author": "erwindank",
+      "subject": "Show the total TTL pays out in incentives for the month. The Everyone tab now opens with a card adding up what every participant has earned so far, how many people have earned something, and what is still open to be earned. It is the sum of the amounts on the tiles, so the two always agree; the prize is left out because it may not be money, and the card says so. The Spanish matches",
+      "body": ""
+    },
+    {
       "hash": "f464ece8d38ae46beec102460ca6d7d7c25a07d5",
       "date": "2026-12-02T12:22:16-06:00",
       "author": "erwindank",

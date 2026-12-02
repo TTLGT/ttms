@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Crown, Gift, Trophy, Wallet, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Bi, EsLine } from '@/components/spanish/Es';
@@ -37,7 +37,6 @@ type Tab = 'mine' | 'everyone' | 'rules' | 'record' | 'setup';
  */
 function IncentivesScreen() {
   const { user } = useAuth();
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
   const { formatDateTime } = useDateFormatters();
@@ -46,14 +45,27 @@ function IncentivesScreen() {
   const [openUid, setOpenUid] = useState<string | null>(null);
   const [previous, setPrevious] = useState<IncentiveProgram | null>(null);
 
-  const monthParam = params.get('month') ?? '';
-  const tabParam = params.get('tab') as Tab | null;
+  // The month and tab are the page's own state, mirrored into the address —
+  // not read back from it. A router.replace() is a transition, and React
+  // restarts a transition whenever anything else on the page updates; the
+  // planning pop-up's countdown updates every second on every page, so the
+  // switch never finished and the tabs did nothing (2026-12-02, the Planner's
+  // tabs had the same fault on 2026-11-30). Same fix as the Planner.
+  // Read from the address once, on arrival. Not synced back afterwards: Next's
+  // own catch-up to our replaceState can land late and would flip a tab the
+  // person has since moved off. The Planner does the same.
+  const [sel, setSel] = useState(() => ({ month: params.get('month') ?? '', tab: params.get('tab') ?? '' }));
+  const monthParam = sel.month;
+  const tabParam = (sel.tab || null) as Tab | null;
 
-  const setParams = useCallback((patch: Record<string, string>) => {
-    const next = new URLSearchParams(params.toString());
-    for (const [k, v] of Object.entries(patch)) { if (v) next.set(k, v); else next.delete(k); }
-    router.replace(`${pathname}${next.toString() ? `?${next}` : ''}`, { scroll: false });
-  }, [params, pathname, router]);
+  const setParams = useCallback((patch: Partial<Record<'month' | 'tab', string>>) => {
+    const nextSel = { ...sel, ...patch };
+    setSel(nextSel);
+    const next = new URLSearchParams(window.location.search);
+    for (const [k, v] of Object.entries(nextSel)) { if (v) next.set(k, v); else next.delete(k); }
+    // Keeps Next's own entry in the history state, as the Planner does.
+    window.history.replaceState(window.history.state, '', `${pathname}${next.toString() ? `?${next}` : ''}`);
+  }, [sel, pathname]);
 
   useEffect(() => {
     let live = true;
