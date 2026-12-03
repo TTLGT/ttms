@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "2909a1a20a2c1d5521d35251a7e6a241fb1e391b",
+      "date": "2026-12-02T13:15:23-06:00",
+      "author": "erwindank",
+      "subject": "Make the Incentives tabs and month arrows switch when clicked. The click started a page change that was restarted every time something else on the page updated, and the planning pop-up's countdown updates every second on every page, so the switch never finished and the tab stayed put. The tab and month are now the page's own state, with the address updated beside them, the same fix the Planner's tabs had on 2026-11-30",
+      "body": ""
+    },
+    {
       "hash": "e76ea8a227f698fca6e9700e52f097c1809506e4",
       "date": "2026-12-02T12:34:20-06:00",
       "author": "erwindank",

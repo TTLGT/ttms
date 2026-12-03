@@ -12,14 +12,12 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { listOrdersPage, fetchDashboardSummary, fetchActiveClientLoads } from '@/lib/orders';
 import type { ActiveClient, DashboardSummary } from '@/lib/orderSummary';
-import { getAlerts } from '@/lib/alerts';
 import type { Order } from '@/types/order';
-import type { OrderAlert } from '@/lib/alerts';
 import type { LucideIcon } from 'lucide-react';
 import { STATUS_LABEL, orderDisplayNumber } from '@/types/order';
 import type { OrderViewId } from '@/types/orderView';
 import StatusBadge from '@/components/orders/StatusBadge';
-import AlertPanel from '@/components/orders/AlertPanel';
+import LoadsToMoveCard from '@/components/dashboard/LoadsToMoveCard';
 import CelebrationBanner from '@/components/dashboard/CelebrationBanner';
 import ClockChangeBanner from '@/components/dashboard/ClockChangeBanner';
 import TimeZonesSection from '@/components/dashboard/TimeZonesSection';
@@ -299,7 +297,6 @@ export default function DashboardPage() {
     top: ActiveClient[];
   } | null>(null);
   const [orders,   setOrders]   = useState<Order[]>([]);
-  const [alerts,   setAlerts]   = useState<OrderAlert[]>([]);
   const [loading,  setLoading]  = useState(true);
   // A failed summary used to be indistinguishable from an empty company: every
   // card fell back to zero and Recent Orders said "No orders yet — create your
@@ -321,24 +318,6 @@ export default function DashboardPage() {
     ]).then(([sum, recent]) => {
       setSummary(sum);
       setOrders(recent.orders);
-      // Alerts are raised from the loads that still need attention, which is
-      // what the summary's samples already are — the full book is not needed
-      // and never was, since an alert about a load closed last year is noise.
-      //
-      // Nothing is filtered by owner here, deliberately. The samples arrive
-      // already narrowed to what this person may see: an admin or dispatcher
-      // gets the whole book, and everybody else comes back through
-      // summariseInMemory(), which counts only the orders canSeeOrder() allows
-      // — their own, their groups', and their clients'. Re-filtering on
-      // `createdBy` on top of that used to drop a load the moment it was
-      // assigned to somebody rather than raised by them, which is most of them.
-      const attention = [
-        ...sum.overdueInvoices.items, ...sum.unsignedOrders.items,
-        ...sum.staleQuotes.items, ...sum.documentsMissing.items,
-        ...sum.pendingPickup.items, ...sum.inTransit.items,
-      ] as unknown as Order[];
-      const byId = new Map(attention.map((o) => [o.id, o]));
-      setAlerts(getAlerts([...byId.values()]));
     }).catch((e: unknown) => {
       setError(e instanceof Error ? e.message : 'Could not load the dashboard.');
     }).finally(() => setLoading(false));
@@ -614,7 +593,11 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {!loading && <AlertPanel alerts={alerts} />}
+      {/* Replaced the Needs Attention alerts on 2026-12-03: those woke up only in
+          the 48 hours before a pickup and kept rules of their own. The rows ride
+          on the summary, so a broker's cost no order reads of their own. */}
+      <LoadsToMoveCard data={summary?.loadsToMove ?? null} loading={loading}
+        onMoved={() => { void fetchDashboardSummary().then(setSummary).catch(() => {}); }} />
 
       <div className="mb-4">
         <StatCardGrid cards={PRIMARY_CARDS} loading={loading} />

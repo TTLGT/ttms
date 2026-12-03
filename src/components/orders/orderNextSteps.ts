@@ -23,6 +23,11 @@ import type { SaRequest } from '@/types/saRequest';
  * is simply not checked. It never blocks anything: the guards that refuse a
  * send or a status stay where they are (send routes, updateOrderAsCaller,
  * generateBol). This only says what to work on.
+ *
+ * The dashboard's Loads to move card asks the same questions about every open
+ * load through nextMove() in src/types/loadsToMove.ts. Change the date rule or
+ * the review steps here and change them there, or a row and this card will
+ * disagree about the same load.
  */
 
 export type NextStepLevel = 'bad' | 'warn';

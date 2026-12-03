@@ -1392,7 +1392,7 @@ src/
 | `lib/parties.ts` | Party model — ownership, access requests. |
 | `lib/batsImport.ts` | CSV import from the legacy BATS CRM. |
 | `lib/bol-pdf.tsx`, `lib/invoice-pdf.tsx` | PDF generation. |
-| `lib/alerts.ts` | At-risk-load warnings on the dashboard. |
+| `lib/loadsToMoveServer.ts`, `types/loadsToMove.ts` | The dashboard's Loads to move card: each open load's next step and whose turn it is. |
 | `firestore.rules`, `storage.rules` | Server-enforced security. Editing is not enough — see below. |
 
 ## Access control

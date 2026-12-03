@@ -29,6 +29,8 @@ import { listVisibleParties } from './partyAccess';
 import type { Caller } from './partyAccess';
 import { matchesView, viewClock, viewQuery, type ViewClock } from './orderViews';
 import { PENDING_PICKUP, SIGNABLE, INVOICEABLE } from '@/types/orderView';
+import { buildLoadsToMove, MOVE_FIELDS } from './loadsToMoveServer';
+import { MAX_LOADS_TO_MOVE, type LoadsToMove } from '@/types/loadsToMove';
 
 const COL = 'orders';
 
@@ -83,17 +85,15 @@ export interface DashboardSummary {
   unsignedOrders: SummaryStat;
   staleQuotes: SummaryStat;
   documentsMissing: SummaryStat;
+  /** Every open load with its next step and whose turn it is — see src/types/loadsToMove.ts. */
+  loadsToMove: LoadsToMove;
 }
 
 /**
- * What a card's hover sample carries — and, because the dashboard raises its
- * "Needs Attention" alerts from these same samples rather than from a second
- * read of the book, everything `getAlerts()` in lib/alerts.ts tests.
- *
- * A field this list omits does not read as missing there, it reads as
- * `undefined`, and each rule then quietly decides the opposite of what it
- * should — `invoiceStoragePath` absent made every delivered load look
- * uninvoiced. Check that file before removing anything here.
+ * What a card's hover sample carries. The "Needs Attention" alerts that also
+ * read these samples were replaced by the Loads to move card on 2026-12-03,
+ * which reads its own fields (MOVE_FIELDS in lib/loadsToMoveServer.ts); the
+ * alert-only fields below are kept because the hover lists show them too.
  *
  * Cost is not a reason to keep it short — this is a `select()` over at most
  * TOOLTIP_LIMIT documents per card, and a projection reads the same whether it
@@ -173,7 +173,7 @@ export async function buildDashboardSummary(caller: Caller, timeZone?: string): 
   const [
     statusCounts, active, pendingPickup, inTransit, deliveredThisWeek, bookedToday,
     monthOrders, deliveredThisMonth, overdue, unsigned, stale, docsMissing,
-    newClients, expiringCarriers,
+    newClients, expiringCarriers, openLoads,
   ] = await Promise.all([
     Promise.all(statuses.map((s) =>
       col.where('status', '==', s).count().get().then((r) => [s, r.data().count] as const),
@@ -204,7 +204,19 @@ export async function buildDashboardSummary(caller: Caller, timeZone?: string): 
     missingDocumentsStat(col),
     newClientsStat(monthStart),
     expiringCarriersStat(),
+
+    // The Loads to move card. The office's other cards are counts, so this is
+    // the one read here that grows with the open book: one document per open
+    // load, capped. Same filter as Active Orders, so it needs no index of its own.
+    viewQuery('active', col, clock).limit(MAX_LOADS_TO_MOVE).select(...MOVE_FIELDS).get(),
   ]);
+
+  const loadsToMove = await buildLoadsToMove(
+    caller,
+    openLoads.docs.map((d) => ({ id: d.id, ...d.data() })),
+    active.count,
+    clock.staleBefore.toMillis(),
+  );
 
   const monthDocs: Record<string, unknown>[] =
     monthOrders.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -234,6 +246,7 @@ export async function buildDashboardSummary(caller: Caller, timeZone?: string): 
     unsignedOrders:  unsigned,
     staleQuotes:     stale,
     documentsMissing: docsMissing,
+    loadsToMove,
   };
 }
 
@@ -462,9 +475,12 @@ async function summariseInMemory(
     they are not entitled to. Carriers are not owned records — every allowed
     user may read them — so that card uses the same query for everyone.
   */
-  const [visibleParties, expiringCarriers] = await Promise.all([
+  // The Loads to move card works from the orders already in hand: for a
+  // broker it costs no order reads of its own.
+  const [visibleParties, expiringCarriers, loadsToMove] = await Promise.all([
     listVisibleParties(caller),
     expiringCarriersStat(),
+    buildLoadsToMove(caller, orders as Record<string, unknown>[], 0, at.staleBefore.toMillis()),
   ]);
   const ms = (v: unknown) => {
     const ts = v as { toMillis?: () => number } | null | undefined;
@@ -519,5 +535,6 @@ async function summariseInMemory(
       const needsPod = ['delivered', 'completed'].includes(status(o)) && !o.podStoragePath;
       return needsBol || needsPod;
     })),
+    loadsToMove,
   };
 }

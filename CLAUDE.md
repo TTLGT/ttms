@@ -357,6 +357,11 @@ scripts cannot import TypeScript either:
 |---|---|
 | the `unsigned` and `documents_missing` queries | `unsignedStat()` / `missingDocumentsStat()` in `src/lib/orderSummary.ts` |
 
+| `nextMove()` in `src/types/loadsToMove.ts` | mirrored in |
+|---|---|
+| the late-date rule and the review steps | `orderNextSteps()` in `src/components/orders/orderNextSteps.ts` — the dashboard row and the order page's Next step card must not disagree about a load |
+| every order field it reads | `MOVE_FIELDS` in `src/lib/loadsToMoveServer.ts` — the office's query selects only those, so a field missing there reads as absent |
+
 | `createOrderAsCaller()` in `src/lib/orderWrites.ts` | mirrored in |
 |---|---|
 | `clientSignatureRecorded` / `carrierSignatureRecorded` written `false` on create | the new-order records in `src/lib/batsImport.ts` and `scripts/import-bats.js` |
@@ -384,6 +389,40 @@ Two views are the exception in the table above. "Missing either signature" and
 index — the list runs two queries and merges them, while the card counts by
 inclusion–exclusion. **Change one and change the other**, or the card's number
 stops matching its own list.
+
+**Loads to move — the dashboard's follow-through card** (2026-12-03). Every
+open load the reader can see, with its one next step and whose turn it is
+(the broker, dispatch, finance, the client, the carrier or the driver), split
+into Needs me / Waiting on others. It replaced the Needs Attention alerts
+(`lib/alerts.ts`, deleted), which woke up only in the 48 hours before a pickup.
+Rules in `src/types/loadsToMove.ts` (`nextMove()`, pure), rows built by
+`buildLoadsToMove()` in `src/lib/loadsToMoveServer.ts` **inside the dashboard
+summary**, card in `src/components/dashboard/LoadsToMoveCard.tsx`.
+
+- **Cost is the reason it rides on the summary.** A broker's summary already
+  holds every order they can see, so their rows cost no order reads. The office
+  (`orders.viewAll`) gets counts instead, so for them it reads the open loads —
+  one document each, capped at `MAX_LOADS_TO_MOVE` (200) — plus owner names.
+  Both pay for the SA/Dispatch Sheet reviews (`getAll`, only for loads at that
+  step) and the driver links of Carrier Signed loads. This is the read that
+  grows with the open book; watch the open-order count, as above.
+- **Narrower than the order page's card on purpose**: no client, carrier,
+  FMCSA or readiness reads, which would be several per row per visit. Blank
+  paperwork fields stay on the load, which a row opens.
+- **"Needs me" is the job, not the visibility.** An owner step is the caller's
+  when they own the load or its client (uid, group or pending email); a
+  dispatch or finance step when they hold the permission that step's screen
+  checks (`perm` on the step). **A load with no owner at all** gets "Give this
+  load an owner" for `ownership.change` instead of its broker step, which
+  would otherwise wait on nobody.
+- **Buttons open the load where the work is done** (`moveHref()`: the review
+  panels, `#carrier`, `#payments`, the Documents tab). Only a plain status move
+  with no paperwork behind it (In Transit, Delivered, Completed) is pressed in
+  the card, through the same `updateOrderStatus()` as the order page. **Do not
+  copy a send or a request into the card** — those have dialogs and guards of
+  their own.
+- Snooze is per browser and per step (`ttms.loadsToMove.snoozed`, until the
+  next office day); it records nothing.
 
 A view is **bounded, not paged** — 200 rows. Sorting most of them in Firestore
 would want a composite index per view, so `ORDER_VIEW_SORT_FIELDS` names only
