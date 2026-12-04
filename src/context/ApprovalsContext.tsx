@@ -8,6 +8,7 @@ import { listProfileUpdateRequests } from '@/lib/profileRequests';
 import { listTermsRequests } from '@/lib/agreementTerms';
 import { listChangeOrders } from '@/lib/changeOrdersClient';
 import { listSignedDocuments } from '@/lib/orderPaperwork';
+import { listDatPosts } from '@/lib/datPostsClient';
 
 /**
  * How many approvals are waiting, for the badges in the nav.
@@ -60,6 +61,16 @@ export function ApprovalsProvider({ children }: { children: React.ReactNode }) {
       }))
       .catch(() => ({ rows: [] as { status: string }[], isVerifier: false }));
 
+    // DAT posts: on dispatch's badge, each one waiting on them (post, update,
+    // take down); on a broker's, each of theirs dispatch sent back with a
+    // question. One request, answered by who is asking, like the one above.
+    const dat = listDatPosts()
+      .then(({ rows, isDispatch }) => ({
+        incoming: rows.filter((r) => (isDispatch ? r.todo : r.post.status === 'needs_info')).map(() => ({ status: 'pending' })),
+        outgoing: isDispatch ? [] : rows.filter((r) => r.todo).map(() => ({ status: 'pending' })),
+      }))
+      .catch(() => ({ incoming: [] as { status: string }[], outgoing: [] as { status: string }[] }));
+
     Promise.all([
       listAccessRequests('incoming').catch(() => []),
       listOrderAccessRequests('incoming').catch(() => []),
@@ -69,6 +80,7 @@ export function ApprovalsProvider({ children }: { children: React.ReactNode }) {
       // Empty for anybody who cannot decide change orders.
       listChangeOrders('incoming').catch(() => []),
       signed.then((s) => (s.isVerifier ? s.rows : [])),
+      dat.then((d) => d.incoming),
     ]).then((boxes) => {
       setIncoming(pending(boxes));
     });
@@ -80,6 +92,7 @@ export function ApprovalsProvider({ children }: { children: React.ReactNode }) {
       listTermsRequests('outgoing').catch(() => []),
       listChangeOrders('outgoing').catch(() => []),
       signed.then((s) => (s.isVerifier ? [] : s.rows)),
+      dat.then((d) => d.outgoing),
     ]).then((boxes) => {
       setOutgoing(pending(boxes));
     });

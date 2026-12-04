@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "ac08aa54747c45a4950602978d9efb95a14b1ad2",
+      "date": "2026-12-03T13:36:17-06:00",
+      "author": "erwindank",
+      "subject": "Show every open load's next step on the dashboard. A new Loads to move card lists each open load you can see with the one thing it needs next and whose turn it is: you, dispatch, finance, the client, the carrier or the driver. Tabs split Needs me from Waiting on others, late loads come first in red, and pickups within two days are marked. Each button opens the load where the work is done (the SA or Dispatch Sheet review, the Carrier card, Documents, Payments); a plain move to In Transit, Delivered or Completed can be pressed on the card itself, through the same save as the order page. A load with no owner asks whoever assigns owners to give it one. Rows can be snoozed until tomorrow on this computer. It replaces the Needs Attention alerts, which only woke up in the 48 hours before a pickup and told Carrier Signed loads they were awaiting the shipper. For brokers it costs no extra order reads, because it uses the orders the dashboard already loads; for admin, dispatch and finance it reads the open loads, at most 200. The Spanish, CLAUDE.md and the handbook match",
+      "body": ""
+    },
+    {
       "hash": "2909a1a20a2c1d5521d35251a7e6a241fb1e391b",
       "date": "2026-12-02T13:15:23-06:00",
       "author": "erwindank",

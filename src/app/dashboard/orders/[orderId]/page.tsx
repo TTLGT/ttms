@@ -89,6 +89,8 @@ import RecordImportBadge, { RecordImportRemoved } from '@/components/orders/Reco
 import ClientSignLink from '@/components/orders/ClientSignLink';
 import { carrierTextTargets, partyTextTargets } from '@/lib/signText';
 import DriverLinkCard, { type DriverLinkState } from '@/components/orders/DriverLinkCard';
+import DatPostCard from '@/components/orders/DatPostCard';
+import DatTag from '@/components/orders/DatTag';
 import { PartHeading, Pill, Tile, type HealthCheck } from '@/components/orders/DetailBits';
 import { DRIVER_STEPS, DRIVER_STEP_LABEL } from '@/types/driverLink';
 import PaymentsCard from '@/components/orders/PaymentsCard';
@@ -1597,6 +1599,7 @@ export default function OrderDetailPage() {
               <RecordImportBadge size="md" orderId={orderId}
                 onChange={(on) => setOrder((prev) => (prev ? { ...prev, recordImport: on, recordImportChangedByName: user?.displayName ?? null } : prev))} />
             )}
+            <DatTag summary={order.datPost} order={order} href="#dat" />
             {order.parentOrderId && (
               <Link href={`/dashboard/orders/${order.parentOrderId}`} className="text-xs text-gray-400 hover:text-brand-600">
                 Suborder of {parentLabel(order.parentOrderId)}
@@ -2571,6 +2574,16 @@ export default function OrderDetailPage() {
                 <DriverLinkCard orderId={orderId} progress={order.driverProgress} location={order.driverLocation}
                   onState={setDriverLinkState} />
               </div>
+            )}
+
+            {/* Asking dispatch to post the load on DAT, and keeping the post
+                right until a truck is found — the old WhatsApp template.
+                Draws nothing on a covered load that never had a post. */}
+            {!assigningCarrier && (
+              <DatPostCard orderId={orderId} orderEnded={order.status === 'cancelled' || order.status === 'completed'}
+                onChanged={() => {
+                  void getOrder(orderId).then((fresh) => { if (fresh.status === 'ok') setOrder(fresh.order); }).catch(() => {});
+                }} />
             )}
           </div>
 

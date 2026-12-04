@@ -1567,6 +1567,47 @@ could overwrite is not a record. Shown as "Earlier BOLs" in the Bill of Lading
 card. A BOL generated before this existed is kept from its next regenerate on;
 nothing replaced earlier can be recovered.
 
+## Collection: `datPosts` — Post to DAT (2026-12-04)
+
+One document per order, `datPosts/{orderId}`: a broker's request for dispatch
+to post the load on DAT, and what has been done about it since. It replaced a
+WhatsApp template ("PLEASE POST TO DAT …"). Rules and wording in
+`src/types/datPost.ts`, server in `src/lib/datPostsServer.ts`, routes
+`/api/orders/{id}/dat-post` and `/api/dat-posts`. **TTMS does not post to DAT
+itself** — that needs DAT's paid API; dispatch posts by hand from the card's
+copy sheet.
+
+Anybody with `orders.view` who can open the load asks, updates and asks for a
+take-down. Admin and dispatch (`orders.sendAgreement`) answer: posted (per
+truck type), updated, taken down, or sent back with a question.
+
+| Field | Meaning |
+|---|---|
+| `orderNumber` | Copied for the Approvals list. |
+| `status` | `to_post` → `posted`; `to_update` when the broker changes a live post; `needs_info` when dispatch asks a question; `to_remove` when the broker asks for it down; `removed` once it is off DAT (or withdrawn before it went up). |
+| `asked` | Every line of the template as the broker wants it now — lane, pickup window (YYYY-MM-DD), full/partial, `equipment` (ids from `DAT_EQUIPMENT`, never renamed), length, weight, commodity, comments, extension, Reference ID, rate. |
+| `live` | The same shape: what dispatch last confirmed is on DAT. The difference from `asked` is the update dispatch sees. Kept after a take-down, for the record. |
+| `postedTypes` | Truck types confirmed up, so a two-type request can be ticked off one at a time. |
+| `note`, `infoNote` | The broker's latest note; dispatch's question while `needs_info`. |
+| `requestedByUid`, `requestedByName`, `requestedAt` | Who first asked. `requestedByUid` is also what "Copy from a previous load" and the remembered Reference ID query, by equality — no composite index. |
+| `postedAt` | When `live` was last confirmed, or when the broker last said "still needed" — the clock for the "still needed?" nudge (`STILL_NEEDED_AFTER_DAYS`). |
+| `closedAt` | When it came off DAT. The Approvals list shows the last fortnight. |
+| `events` | `{ at, byName, text }`, the last `MAX_EVENTS`; each is also an entry ("DAT: …") in the order's change log. |
+
+**"Covered" is not stored.** A post still up on a load that now has a carrier,
+or was cancelled or completed, is worked out when read (`isCovered()`) and
+goes to the top of dispatch's list as "take it down", so no route that assigns
+a carrier has to know about DAT. Nor are "pickup date passed" and "still
+needed?" — both are read off the dates.
+
+Mirrored onto the order as **`datPost`** — `{ status, equipment, rate }`, or
+null once off DAT — for the "On DAT" tag on the Orders list and the load's
+header. Server-kept in `orderWrites.ts`, unrecorded in `recordHistory.ts`
+(each step writes its own entry), and in the list projection.
+
+Closed to the client SDK (`allow read, write: if false`, the same as the
+default deny), so nothing needs deploying.
+
 ## Collection: `onboardingPrograms` — My onboarding (2026-11-05)
 
 One document per person, **keyed by the lowercased email** (HR starts a

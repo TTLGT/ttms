@@ -98,6 +98,9 @@ export const UNRECORDED_FIELDS: ReadonlySet<string> = new Set([
   'recordImportChangedAt', 'recordImportChangedByName',
   // Worked out from the order when the BOL is generated, which is recorded.
   'bolFingerprint',
+  // The "On DAT" tag, mirrored from the DAT post; each step writes its own
+  // entry ("DAT: …"), which says it in words.
+  'datPost',
 ]);
 
 /** What each field is called on screen, where the field name is not already plain. */

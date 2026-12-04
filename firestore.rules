@@ -1319,6 +1319,9 @@ service cloud.firestore {
     // BOL send requests. Read and written only through /api/orders/{id}/bol-request
     // and /api/bol-requests — see src/types/bolRequest.ts. Identical to the default deny.
     match /bolRequests/{id}             { allow read, write: if false; }
+    // DAT post requests. Read and written only through /api/orders/{id}/dat-post
+    // and /api/dat-posts — see src/types/datPost.ts. Identical to the default deny.
+    match /datPosts/{id}                { allow read, write: if false; }
     // Proposed changes to the agreement terms, for an admin to approve. Read
     // and written only through /api/agreement-terms, /api/orders/{id}/terms
     // and /api/terms-requests — see src/types/agreementTerms.ts. Identical to

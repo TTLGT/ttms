@@ -2031,6 +2031,12 @@ export interface Order {
    * POST /api/orders/{id}/record-import, which records who and when.
    */
   recordImport?: boolean;
+  /**
+   * The "On DAT" tag, mirrored by /api/orders/{id}/dat-post from
+   * datPosts/{orderId} so the Orders list needs no read per row. Null or
+   * absent: not on DAT. Server-kept. See src/types/datPost.ts.
+   */
+  datPost?: import('./datPost').DatPostSummary | null;
   recordImportChangedAt?: Timestamp | null;
   recordImportChangedByName?: string | null;
   /**

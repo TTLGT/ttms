@@ -2167,6 +2167,41 @@ switched off from the Carrier section (`DriverLinkCard`). Types in
 - COD is read from the order (`isCodLoad()`): Customer Pays Carrier in
   complex terms, or "COD" in the Carrier Pay Terms name.
 
+### Post to DAT — the WhatsApp template, as a request on the load (2026-12-04)
+
+Brokers used to type a twelve-line template into a WhatsApp group and send it
+all again to change one number. Now a **Post to DAT** card in the load's
+Carrier section (`DatPostCard`) fills the template in from the load
+(`draftFromOrder()`); dispatch works it from the card or the "DAT posts" block
+on Approvals, which counts toward the nav badge. Rules in
+`src/types/datPost.ts`, server in `src/lib/datPostsServer.ts`; `datPosts` in
+the Schema Guide.
+
+- **TTMS never posts to DAT itself.** That is DAT's paid API and a contract.
+  Dispatch pastes from the copy sheet ("Copy and next" walks the lines in
+  DAT's order; numbers copy bare, days as MM/DD on purpose — DAT's format) and
+  presses Posted. If API access arrives, `asked` is what would be sent.
+- **Two copies: `asked` and `live`.** An update is a new `asked`, and
+  `changedFields()` between them is all dispatch is shown. The quick
+  +$250/+$500/+$1,000 are the same update with only the rate moved.
+- **Rate/Trip, Reference ID and the extension are required** (the office's
+  call, 2026-12-04; `blockingGaps()`). The rate starts as the quote's
+  `carrierPay` — never `agreedRate`, which would advertise our margin — and
+  is typed when there is none. The Reference ID is the broker's choice (name
+  or initials): never guessed, remembered from their last post. The comments
+  always start with "EXT nnn", from their profile's extension.
+- **Asks: `orders.view`. Answers: `orders.sendAgreement`** (admin and
+  dispatch). No new permission, so nobody was widened. Both are checked in the
+  route, not only on the buttons.
+- **"Covered", "pickup passed" and "still needed?" are worked out on read**,
+  never stored or scheduled — no clock, and no carrier-assigning route has to
+  know about DAT. Keep it that way.
+- Every step writes an order change-log entry and a line in the load's room;
+  asking brings admin and dispatch into the room, like an SA request. The
+  order's `datPost` mirror (the "On DAT" tag) is server-kept.
+- "Copy for WhatsApp" prints the old template word for word, while people move
+  over. Spanish in `src/lib/i18n/es-dat.ts`.
+
 ### Signed copies and BATS imports — verified, then recorded
 
 A signed SA or Carrier Agreement made somewhere other than TTMS's link — the

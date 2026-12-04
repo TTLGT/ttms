@@ -8,6 +8,7 @@ import { listOrdersPage, countOrdersByStatus } from '@/lib/orders';
 import type { Order, OrderStatus } from '@/types/order';
 import StatusBadge from '@/components/orders/StatusBadge';
 import RecordImportBadge from '@/components/orders/RecordImportBadge';
+import DatTag from '@/components/orders/DatTag';
 import OrderLink from '@/components/orders/OrderLink';
 import { OrderCoverThumb } from '@/components/photos/PhotoBits';
 import ResizableTh from '@/components/table/ResizableTh';
@@ -480,6 +481,7 @@ function OrdersList() {
                   <td className="px-4 py-3">
                     <StatusBadge status={order.status} />
                     {order.recordImport && <div className="mt-1"><RecordImportBadge /></div>}
+                    {order.datPost && <div className="mt-1"><DatTag summary={order.datPost} order={order} /></div>}
                   </td>
                   <td className="px-4 py-3 text-sm text-gray-600 truncate">
                     {formatDate(order.pickupDate as { toDate: () => Date } | null)}

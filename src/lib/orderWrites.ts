@@ -100,6 +100,9 @@ const SERVER_KEPT_FIELDS = [
   // Who this load's SA is emailed to — the sa-request PATCH, reviewers only.
   // Whoever is on it receives the client's rate and is asked to sign.
   'saRecipient',
+  // The "On DAT" tag — /dat-post only, mirrored from datPosts/{orderId}.
+  // A save that set it would show a post dispatch never put up.
+  'datPost',
 ] as const;
 
 /** Bookkeeping the server sets itself; dropped from a patch rather than refused. */

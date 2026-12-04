@@ -55,6 +55,9 @@ const LIST_FIELDS = [
   'clientOwnerUids', 'clientOwnerGroupIds', 'createdBy', 'brokerUid',
   // The "Record import" label under the status.
   'recordImport',
+  // The "On DAT" tag under the status — see src/types/datPost.ts. With the
+  // carrier, so a post still up on a covered load reads "take it down".
+  'datPost', 'carrierId',
 ] as const;
 
 /**

@@ -22,6 +22,7 @@
 import { ES_MORE } from './es-more';
 import { ES_SETTINGS } from './es-settings';
 import { ES_PLANNER } from './es-planner';
+import { ES_DAT } from './es-dat';
 
 const BASE: Record<string, string> = {
   // ── Sidebar ─────────────────────────────────────────────────────────────
@@ -1432,4 +1433,4 @@ const BASE: Record<string, string> = {
 };
 
 /** Everything, with an entry here winning over one in es-settings.ts, that over es-planner.ts, and that over es-more.ts. */
-export const ES: Record<string, string> = { ...ES_MORE, ...ES_PLANNER, ...ES_SETTINGS, ...BASE };
+export const ES: Record<string, string> = { ...ES_MORE, ...ES_PLANNER, ...ES_SETTINGS, ...ES_DAT, ...BASE };
