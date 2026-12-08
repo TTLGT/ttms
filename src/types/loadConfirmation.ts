@@ -101,14 +101,12 @@ export function clientPaymentDetails(order: {
   const complex = order.complexTerms?.enabled ? order.complexTerms : null;
   const onTop = feeModeOf(order) === 'additional';
 
-  // A plain load charged on top is worded exactly as before 2026-12-07, so
-  // every SA already out fingerprints the same and nothing is held for it.
+  // The amount and what causes it, never who pays it — "paid by you" read
+  // as blame (the office's call, 2026-12-07). Rewording this holds an SA
+  // sent with a fee on its next save, once.
   let fee: string | null = null;
   if (!complex && onTop && t && t.feeType !== 'none' && t.feePayer === 'client') {
-    const amount = paymentFee(t, order.agreedRate ?? 0);
-    fee = t.feeType === 'percent'
-      ? `${feeRateLabel(t)} ${t.methodName} fee (${usd(amount)}), paid by you`
-      : `${t.methodName} fee of ${usd(amount)}, paid by you`;
+    fee = feeWords(paymentFee(t, order.agreedRate ?? 0), t.methodName, t.feeType === 'percent' ? feeRateLabel(t) : null);
   }
 
   const parts: ConfirmationPayment['parts'] = [];
@@ -118,21 +116,23 @@ export function clientPaymentDetails(order: {
       const label = CLIENT_PART_LABEL[leg]!;
       const amount = Number(complex[leg]) || 0;
       if (amount <= 0) continue;
-      const legFee = fees.find((f) => f.leg === leg)?.amount ?? 0;
-      const part: ConfirmationPayment['parts'][number] = {
-        label,
-        // Included, the part is what the client actually hands over.
-        amount: usd(onTop ? amount : amount + legFee),
-      };
+      const f = fees.find((x) => x.leg === leg);
+      // Always what the client actually hands over. Charged on top, the line
+      // under it says how much of that is the fee; included, nothing does.
+      const part: ConfirmationPayment['parts'][number] = { label, amount: usd(amount + (f?.amount ?? 0)) };
       const terms = legTermsLine(complex.legTerms?.[leg]);
       if (terms) part.terms = terms;
-      const f = fees.find((x) => x.leg === leg);
-      if (onTop && f) part.fee = `+ ${usd(f.amount)} ${f.methodName} fee${f.percent ? ` (${f.rateLabel})` : ''}`;
+      if (onTop && f) part.fee = `Includes ${feeWords(f.amount, f.methodName, f.percent ? f.rateLabel : null)}`;
       parts.push(part);
     }
   }
 
   return { method: t?.methodName || null, fee, parts };
+}
+
+/** "$15.00 Card fee (3%)" — how much, and the method that causes it. Never who pays. */
+function feeWords(amount: number, methodName: string, rate: string | null): string {
+  return `${usd(amount)} ${methodName} fee${rate ? ` (${rate})` : ''}`;
 }
 
 /** The carrier's parts of complex terms, as the Dispatch Sheet names them. */
@@ -151,11 +151,11 @@ const CARRIER_LEGS: ComplexLeg[] = ['customerPaysCarrier', 'brokerPaysCarrier', 
  * pays us may reach the carrier.
  *
  * - A plain load: Carrier Pay Terms, and its fee when the carrier pays it
- *   (a quick-pay discount), taken of the carrier pay.
+ *   (a quick-pay discount), as how much comes off the total pay.
  * - Complex terms: the legs that touch the carrier, each with its method,
- *   timing and any fee the carrier pays. On money the carrier collects from
- *   the customer, a fee the customer pays on top is said too, because the
- *   driver is the one holding out a hand for it.
+ *   timing and any fee the carrier pays. Money collected from the customer
+ *   is the full amount they hand over, with any fee of theirs inside it and
+ *   never named.
  *
  * Every key optional on the link: carrier links sent before this carry none.
  */
@@ -172,10 +172,7 @@ export function carrierPaymentDetails(order: {
     const t = order.carrierPayment ?? null;
     let fee: string | null = null;
     if (t && t.feeType !== 'none' && t.feePayer === 'carrier') {
-      const amount = paymentFee(t, order.carrierPay ?? 0);
-      fee = t.feeType === 'percent'
-        ? `${feeRateLabel(t)} ${t.methodName} fee (${usd(amount)}), paid by you`
-        : `${t.methodName} fee of ${usd(amount)}, paid by you`;
+      fee = `${feeWords(paymentFee(t, order.carrierPay ?? 0), t.methodName, t.feeType === 'percent' ? feeRateLabel(t) : null)} off the total pay`;
     }
     return { method: t?.methodName || null, fee, parts: [] };
   }
@@ -183,18 +180,28 @@ export function carrierPaymentDetails(order: {
   const clientFees = clientFeesOf(order);
   const parts: ConfirmationPayment['parts'] = [];
   for (const leg of CARRIER_LEGS) {
-    const amount = Number(complex[leg]) || 0;
-    if (amount <= 0) continue;
+    const base = Number(complex[leg]) || 0;
+    if (base <= 0) continue;
     const lt = complex.legTerms?.[leg];
-    const part: ConfirmationPayment['parts'][number] = { label: CARRIER_PART_LABEL[leg]!, amount: usd(amount) };
+    // Money collected from the customer is the whole of what they hand
+    // over. A fee the customer pays is in it and never named: the client's
+    // fees are none of the carrier's business (the office's call, 2026-12-07).
+    const customerFee = leg === 'customerPaysCarrier'
+      ? clientFees.find((f) => f.leg === leg)?.amount ?? 0 : 0;
+    const own = legFeeTerms(lt);
+    const ownFee = own && own.feeType !== 'none' && own.feePayer === 'carrier' ? paymentFee(own, base) : 0;
+    // A fee on money the carrier sends us is sent with it, so it is in the
+    // amount; on money the carrier receives it comes off the amount.
+    const sends = leg === 'carrierPaysBroker';
+    const part: ConfirmationPayment['parts'][number] = {
+      label: CARRIER_PART_LABEL[leg]!,
+      amount: usd(base + customerFee + (sends ? ownFee : 0)),
+    };
     const terms = legTermsLine(lt);
     if (terms) part.terms = terms;
-    const own = legFeeTerms(lt);
-    if (own && own.feeType !== 'none' && own.feePayer === 'carrier') {
-      part.fee = `− ${usd(paymentFee(own, amount))} ${own.methodName} fee${own.feeType === 'percent' ? ` (${feeRateLabel(own)})` : ''}, paid by you`;
-    } else if (leg === 'customerPaysCarrier') {
-      const cf = clientFees.find((f) => f.leg === leg);
-      if (cf) part.fee = `+ ${usd(cf.amount)} ${cf.methodName} fee, paid by the customer`;
+    if (own && ownFee > 0) {
+      const words = feeWords(ownFee, own.methodName, own.feeType === 'percent' ? feeRateLabel(own) : null);
+      part.fee = sends ? `Includes ${words}` : `${words} off this amount`;
     }
     parts.push(part);
   }

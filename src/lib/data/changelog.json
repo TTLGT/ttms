@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "6c96f2e0efa52e070c4dbadcb02bf6bd7e792204",
+      "date": "2026-12-07T18:11:53-06:00",
+      "author": "erwindank",
+      "subject": "Say how and when each payment is made, work out payment fees per payment, and show the carrier how they are paid. In Complex Payment Terms every payment can now have its own payment method and its own timing (before pickup, at pickup, on delivery, within so many days of delivery, or by a date), printed under that payment on the client's SA. Payment fees are worked out per payment from that payment's method, or from Client Payment Method when it has none, and each load chooses whether they are included in the Total Tariff, where the SA and invoice never mention a fee, or charged on top, where the SA and invoice name each fee with the method that causes it and show the total with fees. The invoice used to charge no fee at all. The Dispatch Sheet, its PDF and the Rate Confirmation email now show the carrier's payment method and any fee the carrier pays, or on a load paid in parts the payments that touch the carrier. \"Paid in parts\" on the SA is now \"Payment breakdown\", which no longer reads as credit. SAs and Dispatch Sheets already sent are held only where what they print changed. The Spanish and the Schema Guide match",
+      "body": ""
+    },
+    {
       "hash": "61ebe6ede3521fb1cf6316120fd575aa34c94aff",
       "date": "2026-12-04T16:00:53-06:00",
       "author": "erwindank",

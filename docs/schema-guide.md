@@ -640,7 +640,10 @@ carrier's side prints on the Dispatch Sheet (2026-12-07) through
 `carrierPaymentDetails()` in `src/types/loadConfirmation.ts`: Carrier Pay Terms
 and any fee the carrier pays on a plain load; on a complex load the legs that
 touch the carrier (collected from the customer, paid by TTL, paid to TTL) with
-method, timing and fee. Copied onto the carrier link as `payment`, and part of
+method, timing and fee. Fees are worded as an amount and the method that causes
+it ("$18.00 Quick pay fee (2%) off the total pay", "Includes $15.00 Card fee
+(3%)"), never who pays; the customer's fees never reach the carrier, whose
+collected amount simply includes them. Copied onto the carrier link as `payment`, and part of
 the sheet's `pay` fingerprint only when it says anything, so sheets with no
 carrier pay terms were not held when this shipped.
 
