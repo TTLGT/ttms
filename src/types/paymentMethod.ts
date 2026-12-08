@@ -233,6 +233,181 @@ export interface ComplexTerms {
   customerPaysCarrier: number | null;
   carrierPaysBroker: number | null;
   brokerPaysCarrier: number | null;
+  /**
+   * How and when each leg is paid, for the legs where somebody said
+   * (2026-12-07). A deposit by wire before pickup and the balance by check on
+   * delivery are two different promises, and the one load-wide Client Payment
+   * Method could not tell them apart. Absent on every load before then, and
+   * for any leg left blank — absent, not empty, so a load nobody touched
+   * fingerprints and diffs exactly as it did. See cleanComplexTerms().
+   */
+  legTerms?: Partial<Record<ComplexLeg, LegTerms>>;
+}
+
+/** When one leg of complex terms is due. */
+export type PaymentWhen = 'before_pickup' | 'at_pickup' | 'on_delivery' | 'days_after_delivery' | 'on_date';
+
+export const PAYMENT_WHENS: PaymentWhen[] = ['before_pickup', 'at_pickup', 'on_delivery', 'days_after_delivery', 'on_date'];
+
+/** The dropdown's words. What prints on the SA is legWhenWords(). */
+export const PAYMENT_WHEN_LABEL: Record<PaymentWhen, string> = {
+  before_pickup:       'Before pickup',
+  at_pickup:           'At pickup',
+  on_delivery:         'On delivery',
+  days_after_delivery: 'Days after delivery',
+  on_date:             'By a date',
+};
+
+/**
+ * One leg's method and timing. Every key optional: a broker may know the
+ * method and not the day, or the other way round.
+ *
+ * The method is a copy of the option as it was picked, fee and all, like
+ * OrderPaymentTerms and for the same reason: an admin raising a card fee next
+ * month must not reprice a load already booked. Its fee is taken of this
+ * leg's amount — see clientFeesOn() in clientFees.ts.
+ */
+export interface LegTerms {
+  methodId?: string;
+  methodName?: string;
+  /** Copied with the method; absent with it. */
+  feeType?: FeeType;
+  feeAmount?: number;
+  feePayer?: FeePayer;
+  when?: PaymentWhen;
+  /** For `days_after_delivery`: 1–365. */
+  days?: number;
+  /** For `on_date`: YYYY-MM-DD. */
+  date?: string;
+}
+
+/**
+ * Which Settings list a leg's method is picked from — the list for whoever
+ * receives the money, as the plain terms already work: the client's methods
+ * for what the client pays, Carrier Pay Terms for what reaches the carrier
+ * from us, Broker Fee Terms for what reaches us from the carrier.
+ */
+export const LEG_METHOD_SIDE: Record<ComplexLeg, PaymentSide> = {
+  customerPaysBroker:  'client',
+  customerPaysBroker2: 'client',
+  customerPaysCarrier: 'client',
+  carrierPaysBroker:   'brokerFee',
+  brokerPaysCarrier:   'carrier',
+};
+
+const MAX_LEG_DAYS = 365;
+
+function isPaymentWhen(v: unknown): v is PaymentWhen {
+  return typeof v === 'string' && (PAYMENT_WHENS as string[]).includes(v);
+}
+
+/** One leg's terms as they may be stored, or null when nothing usable is left. */
+function cleanLegTerms(raw: unknown): LegTerms | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const e = raw as Record<string, unknown>;
+  const out: LegTerms = {};
+  const name = typeof e.methodName === 'string' ? e.methodName.trim().slice(0, MAX_NAME) : '';
+  const id = typeof e.methodId === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(e.methodId) ? e.methodId : '';
+  if (name) {
+    if (id) out.methodId = id;
+    out.methodName = name;
+    // The fee rides with the method or not at all: a fee with no method
+    // would print as a charge for nothing.
+    const amount = Number(e.feeAmount);
+    if (isFeeType(e.feeType) && e.feeType !== 'none' && isFeePayer(e.feePayer)
+      && Number.isFinite(amount) && amount > 0 && !(e.feeType === 'percent' && amount > 100)) {
+      out.feeType = e.feeType;
+      out.feeAmount = Math.round(amount * 100) / 100;
+      out.feePayer = e.feePayer;
+    }
+  }
+  if (isPaymentWhen(e.when)) {
+    if (e.when === 'days_after_delivery') {
+      const days = Math.round(Number(e.days));
+      // "Days after delivery" with no number says nothing; keep the leg's
+      // method and drop the half-answer rather than print "within 0 days".
+      if (Number.isFinite(days) && days >= 1 && days <= MAX_LEG_DAYS) {
+        out.when = e.when;
+        out.days = days;
+      }
+    } else if (e.when === 'on_date') {
+      if (typeof e.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(e.date)) {
+        out.when = e.when;
+        out.date = e.date;
+      }
+    } else {
+      out.when = e.when;
+    }
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/**
+ * Complex terms as they may be saved. Only `legTerms` is rebuilt: the amounts
+ * and `enabled` pass through as they always have, so a save of a load that
+ * never had leg terms is byte-for-byte what it was before this existed and
+ * reads as no change. Terms on a leg with no money on it are dropped — a
+ * "Wire, before pickup" left behind on an emptied box would print nowhere and
+ * come back the day somebody types an amount there again.
+ *
+ * Run by the form before saving and by updateOrderAsCaller() /
+ * createOrderAsCaller(), which is where it counts: the route takes whatever
+ * JSON it is sent.
+ */
+export function cleanComplexTerms(raw: unknown): ComplexTerms | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const t = { ...(raw as ComplexTerms) };
+  const given = (t.legTerms ?? {}) as Record<string, unknown>;
+  const kept: Partial<Record<ComplexLeg, LegTerms>> = {};
+  for (const leg of COMPLEX_LEGS) {
+    if (!((Number(t[leg]) || 0) > 0)) continue;
+    const clean = cleanLegTerms(given[leg]);
+    if (clean) kept[leg] = clean;
+  }
+  if (Object.keys(kept).length) t.legTerms = kept;
+  else delete t.legTerms;
+  return t;
+}
+
+/**
+ * When a leg is due, as the client reads it — "Within 30 days of delivery",
+ * "By March 4, 2026". Spelled out on purpose: the SA leaves the company, and
+ * a slashed date is two different days depending on the reader (see the
+ * Conventions note in CLAUDE.md). Null when nobody said.
+ */
+export function legWhenWords(t: LegTerms | null | undefined): string | null {
+  if (!t?.when) return null;
+  if (t.when === 'days_after_delivery') {
+    return t.days ? `Within ${t.days} day${t.days === 1 ? '' : 's'} of delivery` : null;
+  }
+  if (t.when === 'on_date') {
+    if (!t.date) return null;
+    const [y, m, d] = t.date.split('-').map(Number);
+    // Built at UTC midnight and read back in UTC, or it lands a day early in
+    // the Americas — the trap formatCalendarDate() describes.
+    return `By ${new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', {
+      month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+    })}`;
+  }
+  return PAYMENT_WHEN_LABEL[t.when];
+}
+
+/** The leg's own method as fee terms, or null when the leg names no method. */
+export function legFeeTerms(t: LegTerms | null | undefined): OrderPaymentTerms | null {
+  if (!t?.methodName) return null;
+  return {
+    methodId: t.methodId ?? '',
+    methodName: t.methodName,
+    feeType: t.feeType ?? 'none',
+    feeAmount: t.feeAmount ?? 0,
+    feePayer: t.feePayer ?? 'client',
+  };
+}
+
+/** "Wire · Before pickup" — the leg's method and timing on one line, or null. */
+export function legTermsLine(t: LegTerms | null | undefined): string | null {
+  const bits = [t?.methodName, legWhenWords(t)].filter(Boolean);
+  return bits.length ? bits.join(' · ') : null;
 }
 
 export const COMPLEX_LEGS = [

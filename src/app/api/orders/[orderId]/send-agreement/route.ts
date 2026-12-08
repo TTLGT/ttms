@@ -1,3 +1,4 @@
+import { carrierPaymentDetails } from '@/types/loadConfirmation';
 import { NextRequest, NextResponse } from 'next/server';
 import { formatLongDateRange } from '@/lib/dateFormat';
 import { adminDb, requirePermission, AdminAuthError } from '@/lib/firebase-admin';
@@ -193,6 +194,9 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     ? new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(order.carrierPay)
     : '—';
 
+  const carrierPayment = carrierPaymentDetails(order);
+  const payTermsStr    = [carrierPayment.method, carrierPayment.fee].filter(Boolean).join(' · ');
+
   const batch = adminDb.batch();
   for (const d of stale) batch.update(d.ref, { replacedAt: now });
   batch.set(adminDb.collection('signing_tokens').doc(token), {
@@ -224,6 +228,9 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     pickupDateEnd:   order.pickupDateEnd   || null,
     deliveryDateEnd: order.deliveryDateEnd || null,
     carrierPay:   order.carrierPay   || 0,
+    // How and when the carrier is paid — carrierPaymentDetails(), never the
+    // client's side. Absent on carrier links sent before 2026-12-07.
+    payment:      carrierPayment,
     carrierName:  carrier.companyName,
     driverName:   order.driverName   || '',
     // The carrier's instructions. Never the order's notes, which are internal;
@@ -283,6 +290,8 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
       pickupStr,
       deliveryStr,
       formattedPay:     payStr,
+      payTerms:         payTermsStr,
+      payParts:         carrierPayment.parts,
       signUrl: link,
       broker:  broker ?? { name: actor?.name ?? '', email: caller.email ?? '', phone: '' },
     }),
@@ -397,6 +406,10 @@ function buildEmailHtml(p: {
   pickupStr: string;
   deliveryStr: string;
   formattedPay: string;
+  /** Carrier Pay Terms and any fee the carrier pays, or ''. */
+  payTerms: string;
+  /** On a complex load, the payments that touch the carrier. */
+  payParts: { label: string; amount: string; terms?: string; fee?: string }[];
   signUrl: string;
   /** Who the carrier should call about the load — see paperworkBroker(). */
   broker: { name: string; email: string; phone: string };
@@ -406,6 +419,9 @@ function buildEmailHtml(p: {
       <td style="padding:10px 16px;font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:1px;width:120px">${label}</td>
       <td style="padding:10px 16px;font-size:14px;color:#111827;font-weight:500">${value}</td>
     </tr>`;
+
+  // Payment method names are free text an admin typed in Settings.
+  const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
   // Escaped, unlike the load's own values above: a name is free text typed
   // into a profile, and this is the one row built from it.
@@ -436,6 +452,10 @@ function buildEmailHtml(p: {
           <td style="padding:10px 16px;font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:1px">Carrier Pay</td>
           <td style="padding:10px 16px;font-size:18px;color:#111827;font-weight:700">${p.formattedPay}</td>
         </tr>
+        ${p.payTerms ? row('Payment', esc(p.payTerms), '#f9fafb') : ''}
+        ${p.payParts.map((part) => row(esc(part.label),
+          `${esc(part.amount)}${[part.terms, part.fee].filter(Boolean).map((x) => `<br><span style="font-size:12px;color:#6b7280">${esc(x!)}</span>`).join('')}`,
+          '#f9fafb')).join('')}
         ${brokerContact ? row('Broker', brokerContact, '#f9fafb') : ''}
       </table>
       <div style="text-align:center;margin:32px 0">

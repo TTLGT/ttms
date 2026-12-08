@@ -3371,4 +3371,25 @@ export const ES_MORE: Record<string, string> = {
   'Paid both ways': 'Pagada en ambos sentidos.',
   'Give this load an owner': 'Asígnale un dueño a esta carga',
   'Nobody owns it, so nobody is chasing it': 'Nadie es dueño de ella, así que nadie le da seguimiento.',
+  // Complex terms: how and when each leg is paid (2026-12-07).
+  'Method…': 'Método…',
+  'When…': 'Cuándo…',
+  'Before pickup': 'Antes de la recogida',
+  'On delivery': 'Al entregar',
+  'Days after delivery': 'Días después de la entrega',
+  'By a date': 'Para una fecha',
+  'Within': 'Dentro de',
+  'days of delivery': 'días de la entrega',
+  "How and when each payment is made prints on the client's SA under the payments the client makes. Leave them blank to say nothing. A method's fee is taken of that payment; a payment from the client with no method of its own uses Client Payment Method above":
+    'Cómo y cuándo se hace cada pago se imprime en el SA del cliente, bajo los pagos que hace el cliente. Déjalos en blanco para no decir nada. La comisión de un método se calcula sobre ese pago; un pago del cliente sin método propio usa el Método de pago del cliente de arriba.',
+  // Payment fees in or on top of the Total Tariff (2026-12-07).
+  'Payment fees': 'Comisiones de pago',
+  'Charged on top': 'Cobradas aparte',
+  'Included in the Total Tariff': 'Incluidas en la tarifa total',
+  'On each payment below': 'Sobre cada pago de abajo',
+  'Payment fees paid by the client': 'Comisiones de pago que paga el cliente',
+  'Added into the Total Tariff. The SA and invoice do not mention a fee':
+    'Se suman a la tarifa total. El SA y la factura no mencionan ninguna comisión.',
+  'Kept out of the Total Tariff. The SA and invoice list each fee and the payment method that causes it, and the total with fees':
+    'Quedan fuera de la tarifa total. El SA y la factura muestran cada comisión, el método de pago que la causa y el total con comisiones.',
 };

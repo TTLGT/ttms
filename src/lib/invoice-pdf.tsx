@@ -24,6 +24,12 @@ export type InvoiceData = {
    * `agreedRate`. Empty prints one Freight Transportation line for the rate.
    */
   charges?: { label: string; amount: number; note?: string }[];
+  /**
+   * Payment-method fees charged on top of the rate, each named with the
+   * method that causes it — addedFeeLines(). Listed under the charges and
+   * added to the total due. Empty when fees are included in the rate.
+   */
+  fees?: { label: string; amount: number }[];
   shipperSignerName: string | null;
   shipperSignedAt: string | null;
   shipperSignerIp: string | null;
@@ -160,9 +166,15 @@ function InvoiceDocument({ d }: { d: InvoiceData }) {
                 <Text style={s.td}>{'note' in l && l.note ? l.note : fmt(l.amount)}</Text>
               </View>
             ))}
+          {(d.fees ?? []).map((l, i) => (
+            <View key={`fee-${i}`} style={((d.charges?.length || 1) + i) % 2 ? s.tRowAlt : s.tRow}>
+              <Text style={s.tdWide}>{l.label}</Text>
+              <Text style={s.td}>{fmt(l.amount)}</Text>
+            </View>
+          ))}
           <View style={s.tRowTotal}>
             <Text style={s.tdTotalLbl}>TOTAL DUE</Text>
-            <Text style={s.tdTotal}>{fmt(d.agreedRate)}</Text>
+            <Text style={s.tdTotal}>{fmt(d.agreedRate + (d.fees ?? []).reduce((t, l) => t + l.amount, 0))}</Text>
           </View>
         </View>
 

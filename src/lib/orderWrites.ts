@@ -43,7 +43,9 @@ import type { ChangeOrderAffects } from '@/types/changeOrder';
 import { NO_SIGNED_CA_PROOF, NO_SIGNED_SA_PROOF, signedSaProof } from './signedSaProof';
 import { openBolRequestIfSigned } from './bolRequests';
 import { isCodLoad, missingSentence, paymentsMissing } from '@/types/orderPayment';
-import { LEGACY_STATUSES, cleanDockConditions, cleanDockHelp, cleanDockRoles, composeDockConditions, dockAnswerForSave, dockPartiesOf, cleanServiceCharges, cleanStops, isLoadType, reconcileDockHelp, orderAccessorials, orderDisplayNumber, orderSearchTerms, stopPartyIdsOf, type OrderStatus } from '@/types/order';
+import { cleanComplexTerms } from '@/types/paymentMethod';
+import { isClientFeeMode } from '@/types/clientFees';
+import { LEGACY_STATUSES,cleanDockConditions, cleanDockHelp, cleanDockRoles, composeDockConditions, dockAnswerForSave, dockPartiesOf, cleanServiceCharges, cleanStops, isLoadType, reconcileDockHelp, orderAccessorials, orderDisplayNumber, orderSearchTerms, stopPartyIdsOf, type OrderStatus } from '@/types/order';
 
 const COL = 'orders';
 
@@ -126,6 +128,12 @@ function cleanStopFields(record: Record<string, unknown>) {
   // and ticking order must not read as a change to the client's SA.
   if ('accessorials' in record) record.accessorials = orderAccessorials(record);
   if ('serviceCharges' in record) record.serviceCharges = cleanServiceCharges(record.serviceCharges);
+  // Each leg's method and timing prints on the client's SA, so only known
+  // values get through; the amounts pass as they always have.
+  if ('complexTerms' in record) record.complexTerms = cleanComplexTerms(record.complexTerms);
+  // Decides whether fees are in the Total Tariff or listed on the SA, so an
+  // unknown value is dropped rather than stored: absent reads as on top.
+  if ('clientFeeMode' in record && !isClientFeeMode(record.clientFeeMode)) delete record.clientFeeMode;
   for (const f of ['loadingHelp', 'unloadingHelp']) if (f in record) record[f] = cleanDockHelp(record[f]);
   // One party stays a bare string and only several become a list, so a save
   // that sends ['driver'] cannot read as a change from 'driver' — see DockAnswer.

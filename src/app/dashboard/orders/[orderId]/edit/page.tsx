@@ -12,7 +12,8 @@ import type { PartySelection } from '@/components/parties/PartyCombobox';
 import CommodityItemsFields from '@/components/orders/CommodityItemsFields';
 import AccessorialsField from '@/components/orders/AccessorialsField';
 import TransportTypeField from '@/components/orders/TransportTypeField';
-import PriceAndTermsSection, { agreedRateFrom, blankPriceTerms, priceTermsForSave, priceTermsFromOrder, priceTermsProblem, servicesTotalOf, withDockArrangers } from '@/components/orders/PriceAndTermsSection';
+import PriceAndTermsSection, { agreedRateFrom, blankPriceTerms, priceTermsForSave, priceTermsFromOrder, priceTermsProblem, servicesTotalOf, withDockArrangers, withIncludedFees } from '@/components/orders/PriceAndTermsSection';
+import { subtotalOf } from '@/types/clientFees';
 import DockWorkFields, { BLANK_DOCK_WORK, dockWorkForSave, dockWorkFromOrder } from '@/components/orders/DockWorkFields';
 import type { DockWork } from '@/components/orders/DockWorkFields';
 import type { PriceTerms } from '@/components/orders/PriceAndTermsSection';
@@ -143,8 +144,9 @@ export default function EditOrderPage() {
 
   // Worked out, not typed (2026-11-04): carrier pay + broker fee + additional services.
   const agreedRate = agreedRateFrom(priceTerms, effAccessorials, brokerFee, carrierPay);
+  // Compared without fees: a rate with its fees included is not a mismatch.
   const onFileMismatch = !!order && (Number(order.carrierPay) || 0) > 0 && Math.abs(
-    (Number(order.agreedRate) || 0)
+    subtotalOf(order)
     - ((Number(order.carrierPay) || 0) + (Number(order.brokerFee) || 0) + serviceChargesTotal(serviceChargeLines(order))),
   ) >= 0.005;
 
@@ -240,7 +242,7 @@ export default function EditOrderPage() {
         // rate, so opening it does not quietly drop the price to the fee.
         {
           const onFile = Number(o.carrierPay) || 0;
-          const rest = (Number(o.agreedRate) || 0) - (Number(o.brokerFee) || 0)
+          const rest = subtotalOf(o) - (Number(o.brokerFee) || 0)
             - serviceChargesTotal(serviceChargeLines(o));
           const pay = onFile > 0 ? onFile : Math.max(0, Math.round(rest * 100) / 100);
           setCarrierPay(pay ? String(pay) : '');
@@ -432,7 +434,9 @@ export default function EditOrderPage() {
             const before = serviceChargesTotal(serviceChargeLines(order));
             const after = servicesTotalOf(priceTerms, effAccessorials);
             return before === after ? {} : {
-              agreedRate: Math.max(0, Math.round(((Number(order.agreedRate) || 0) + after - before) * 100) / 100),
+              // Shifted before fees and the fees put back, so an included
+              // percentage follows the new price rather than the old one.
+              agreedRate: withIncludedFees(Math.max(0, subtotalOf(order) + after - before), priceTerms),
             };
           })(),
         },

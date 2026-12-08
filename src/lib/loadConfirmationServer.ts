@@ -6,6 +6,7 @@ import {
 } from '@/types/order';
 import {
   clientPaymentDetails,
+  totalWithFees,
   type ConfirmationFreight, type ConfirmationPayment, type ConfirmationStop,
 } from '@/types/loadConfirmation';
 import { orderTermsOf } from '@/types/agreementTerms';
@@ -251,6 +252,10 @@ export function tokenSnapshotFields(order: AnyOrder, c: ConfirmationContent): Re
     // carrier links have carried their own (with the counts) since 2026-10-15.
     dockWork:        c.dock,
     payment:         c.payment,
+    // The Total Tariff plus fees charged on top, or null. Outside the
+    // fingerprint on purpose: it is worked out from the rate and the payment
+    // block, both of which are in it. Absent on links sent before 2026-12-07.
+    totalWithFees:   totalWithFees(order),
     /*
      * Printed on the PDF's header, as BATS printed them, and deliberately not
      * part of the fingerprint: neither is a term the client agrees to, so

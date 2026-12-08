@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import {
   COMPLEX_LEGS,
+  COMPLEX_LEG_LABEL,
   FEE_PAYER_LABEL,
   PAYMENT_SIDE_LABEL,
   feeBase,
+  legTermsLine,
   paymentFee,
   perMile,
   remainingBrokerFee,
@@ -14,12 +16,13 @@ import type { ComplexLeg, OrderPaymentTerms, PaymentSide } from '@/types/payment
 import { SERVICE_ARRANGER_LABEL, arrangerNote, notOurCharge, serviceChargeLines, serviceChargesTotal } from '@/types/order';
 import type { Order } from '@/types/order';
 import { Bi } from '@/components/spanish/Es';
+import { CLIENT_FEE_MODE_LABEL, clientFeesOf, feeLabel, feeModeOf, feesTotal, subtotalOf } from '@/types/clientFees';
 import { ArrowRight, Banknote, CircleCheck, DollarSign, FileText, Route, TriangleAlert, Wrench } from 'lucide-react';
 import { SectionHeading } from './OrderSection';
 import { Hint, PartHeading } from './DetailBits';
 
 type Props = Pick<Order, 'agreedRate' | 'brokerFee' | 'carrierPay' | 'laneMiles'
-  | 'clientPayment' | 'carrierPayment' | 'brokerFeeTerms' | 'specialTerms' | 'complexTerms'
+  | 'clientPayment' | 'carrierPayment' | 'brokerFeeTerms' | 'specialTerms' | 'complexTerms' | 'clientFeeMode'
   | 'accessorials' | 'serviceCharges'>;
 
 /** Zero reads as "not set" here, as it always has on this card. */
@@ -106,7 +109,10 @@ export default function PriceAndTermsCard({ order, action }: {
   /** Drawn at the right of the heading — the order page's per-section Edit. */
   action?: React.ReactNode;
 }) {
-  const bases = { agreedRate: order.agreedRate, carrierPay: order.carrierPay, brokerFee: order.brokerFee };
+  // A client fee is taken of the price before fees — clientFees.ts.
+  const bases = { agreedRate: subtotalOf(order), carrierPay: order.carrierPay, brokerFee: order.brokerFee };
+  const fees = clientFeesOf(order);
+  const feeMode = feeModeOf(order);
   const complex = order.complexTerms?.enabled ? order.complexTerms : null;
   const ppm = perMile(order.agreedRate, order.laneMiles);
   const payPpm = perMile(order.carrierPay, order.laneMiles);
@@ -251,6 +257,28 @@ export default function PriceAndTermsCard({ order, action }: {
           {!complex && terms('brokerFee', order.brokerFeeTerms)}
         </div>
 
+        {fees.length > 0 && (
+          <div className="mt-3 rounded-xl border border-gray-200 px-4 py-3">
+            <p className="text-xs text-gray-500">
+              <span data-es>Payment fees paid by the client</span>
+              {' · '}<span data-es className="font-medium text-gray-700">{CLIENT_FEE_MODE_LABEL[feeMode]}</span>
+            </p>
+            <ul className="mt-1 space-y-0.5 text-sm text-gray-800">
+              {fees.map((f, i) => (
+                <li key={i} className="flex justify-between gap-3">
+                  <span>{feeLabel(f, (leg) => COMPLEX_LEG_LABEL[leg])}</span>
+                  <span className="font-medium tabular-nums">{usd(f.amount)}</span>
+                </li>
+              ))}
+            </ul>
+            {feeMode === 'additional' && (
+              <p className="mt-1 text-xs text-gray-500">
+                Total with fees <span className="font-semibold tabular-nums text-gray-900">{usd((order.agreedRate || 0) + feesTotal(fees))}</span>
+              </p>
+            )}
+          </div>
+        )}
+
         {order.specialTerms && (
           <div className="mt-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
             <p data-es className="flex items-center gap-1.5 text-xs text-gray-500"><FileText className="h-3.5 w-3.5" />Special Terms</p>
@@ -271,6 +299,9 @@ export default function PriceAndTermsCard({ order, action }: {
                   <PartyChip who={LEG_ENDS[leg].to} />
                   {LEG_ENDS[leg].note && <span data-es className="text-xs text-gray-500">{LEG_ENDS[leg].note}</span>}
                   <span className="ml-auto text-sm font-semibold tabular-nums text-gray-900">{money(complex[leg])}</span>
+                  {legTermsLine(complex.legTerms?.[leg]) && (
+                    <span className="basis-full text-right text-xs text-gray-500">{legTermsLine(complex.legTerms?.[leg])}</span>
+                  )}
                 </li>
               ))}
             </ul>

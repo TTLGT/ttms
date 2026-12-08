@@ -22,6 +22,12 @@ interface Props {
   onChange: (terms: OrderPaymentTerms | null) => void;
   /** What a percentage fee is taken of — the Total Tariff, or the carrier pay. */
   base: number;
+  /**
+   * The fee is taken of each payment in Complex Payment Terms rather than of
+   * `base` (clientFeesOn()), so the box says that instead of a figure that
+   * would not be charged.
+   */
+  perPart?: boolean;
 }
 
 /**
@@ -30,7 +36,7 @@ interface Props {
  * changed for this load, the fee cannot — it is the company's price for the
  * option. See src/types/paymentMethod.ts.
  */
-export default function PaymentTermsField({ side, methods, value, onChange, base }: Props) {
+export default function PaymentTermsField({ side, methods, value, onChange, base, perPart = false }: Props) {
   // An order keeps the option it was given even after an admin removes it
   // from the list, so it has to stay selectable here or opening the edit form
   // would silently drop it on save.
@@ -72,7 +78,7 @@ export default function PaymentTermsField({ side, methods, value, onChange, base
           <div>
             <label data-es className="block text-xs font-medium text-gray-600 mb-1">Fee</label>
             <div className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-700">
-              {usd(fee)}
+              {perPart ? <span data-es>On each payment below</span> : usd(fee)}
               {value.feeType === 'percent' && <span className="text-gray-500"> ({value.feeAmount}%)</span>}
             </div>
           </div>

@@ -361,15 +361,24 @@ function AgreementDocument({ d }: { d: SignedAgreementData }) {
                 </View>
               ) : null}
               {!carrier && <Field label="Payment method" value={f.payment?.method || 'As invoiced'} />}
-              {!carrier && f.payment?.fee ? <Field label="Payment fee" value={f.payment.fee} /> : null}
+              {/* A carrier's method only when the link carries one — sheets
+                  sent before 2026-12-07 do not, and must not claim "as invoiced". */}
+              {carrier && f.payment?.method ? <Field label="Payment method" value={f.payment.method} /> : null}
+              {f.payment?.fee ? <Field label="Payment fee" value={f.payment.fee} /> : null}
               {f.payment?.parts && f.payment.parts.length > 0 ? (
                 <View style={s.field}>
-                  <Text style={s.label}>PAID IN PARTS</Text>
+                  {/* Same wording as the signing page — see the note there. */}
+                  <Text style={s.label}>PAYMENT BREAKDOWN</Text>
                   {f.payment.parts.map((p) => (
-                    <View key={p.label} style={s.partRow}><Text style={s.line}>{p.label}</Text><Text style={s.line}>{p.amount}</Text></View>
+                    <View key={p.label}>
+                      <View style={s.partRow}><Text style={s.line}>{p.label}</Text><Text style={s.line}>{p.amount}</Text></View>
+                      {p.terms ? <Text style={[s.sub, { textAlign: 'right', marginTop: -1, marginBottom: 2 }]}>{p.terms}</Text> : null}
+                      {p.fee ? <Text style={[s.sub, { textAlign: 'right', marginTop: -1, marginBottom: 2 }]}>{p.fee}</Text> : null}
+                    </View>
                   ))}
                 </View>
               ) : null}
+              {!carrier && f.totalWithFees ? <Field label="Total with fees" value={f.totalWithFees} /> : null}
               {f.brokerName
                 // The email goes on a line of its own: joined to the name and
                 // phone it wrapped mid-address ("operations@total-" /

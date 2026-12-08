@@ -81,6 +81,8 @@ interface Props {
   freight?: ConfirmationFreight[];
   equipment?: string;
   payment?: ConfirmationPayment | null;
+  /** The rate plus fees charged on top, written out; '' when there are none. */
+  totalWithFees?: string;
   /** "October 15, 2026" — when the link stops working. */
   validUntil?: string;
   sentByName?: string;
@@ -206,7 +208,7 @@ function StopList({ title, stops }: { title: string; stops: ConfirmationStop[] }
 export default function SignForm({
   token, type, orderNumber, partyName, driverName, commodity, weight, pieces, dimensions,
   originStr, destinationStr, pickupDate, deliveryDate, rate, notes, instructions, dockWork, accessorials, services, charges,
-  terms, stops, freight, equipment, payment, validUntil, sentByName, sentByEmail,
+  terms, stops, freight, equipment, payment, totalWithFees, validUntil, sentByName, sentByEmail,
   brokerName, brokerEmail, brokerPhone,
   version, revisedNote, preview,
 }: Props) {
@@ -378,10 +380,25 @@ export default function SignForm({
             {payment?.fee && <DetailRow label="Payment fee" value={payment.fee} />}
             {payment?.parts && payment.parts.length > 0 && (
               <div className="mt-3 pt-3 border-t border-gray-100">
-                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Paid in parts</p>
-                {payment.parts.map((part) => <DetailRow key={part.label} label={part.label} value={part.amount} />)}
+                <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">
+                  {/* Not "Paid in parts": clients read that as instalments we
+                      were offering them on credit. This only lists who gets
+                      what, and still reads right on a COD load with one line. */}
+                  Payment breakdown
+                </p>
+                {payment.parts.map((part) => (
+                  // The divider moves to the wrapper, so it runs under the terms
+                  // line rather than between the amount and its terms.
+                  <div key={part.label} className="border-b border-gray-100 last:border-0">
+                    <DetailRow label={part.label} value={part.amount} />
+                    {/* How and when this part is paid — only on links sent with it. */}
+                    {part.terms && <p className="-mt-1.5 pb-2 text-right text-xs text-gray-600">{part.terms}</p>}
+                    {part.fee && <p className="-mt-1.5 pb-2 text-right text-xs text-gray-600">{part.fee}</p>}
+                  </div>
+                ))}
               </div>
             )}
+            {totalWithFees && <DetailRow label="Total with fees" value={totalWithFees} />}
             <p className="text-xs text-gray-500 mt-3">
               Payment terms, and anything not stated here, are set out in the terms and conditions below.
             </p>
@@ -422,6 +439,21 @@ export default function SignForm({
             <span className="text-sm font-bold text-gray-700 uppercase tracking-wide">{rateLabel}</span>
             <span className="text-xl font-bold text-gray-900">{rate}</span>
           </div>
+          {/* How the carrier is paid — on carrier links sent from 2026-12-07. */}
+          {!isClient && payment?.method && <DetailRow label="Payment method" value={payment.method} />}
+          {!isClient && payment?.fee && <DetailRow label="Payment fee" value={payment.fee} />}
+          {!isClient && payment?.parts && payment.parts.length > 0 && (
+            <div className="mt-2 pt-2 border-t border-gray-100">
+              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Payment breakdown</p>
+              {payment.parts.map((part) => (
+                <div key={part.label} className="border-b border-gray-100 last:border-0">
+                  <DetailRow label={part.label} value={part.amount} />
+                  {part.terms && <p className="-mt-1.5 pb-2 text-right text-xs text-gray-600">{part.terms}</p>}
+                  {part.fee && <p className="-mt-1.5 pb-2 text-right text-xs text-gray-600">{part.fee}</p>}
+                </div>
+              ))}
+            </div>
+          )}
           {instructions && (
             <div className="mt-3 pt-3 border-t border-gray-100">
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Special Instructions</p>

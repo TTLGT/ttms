@@ -121,6 +121,7 @@ const LABELS: Record<string, string> = {
   carrierPayment: 'Carrier payment terms',
   brokerFeeTerms: 'Broker fee terms',
   complexTerms: 'Complex terms',
+  clientFeeMode: 'Payment fees',
   origin: 'Pickup address',
   destination: 'Delivery address',
   extraPickups: 'Extra pickups',

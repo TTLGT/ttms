@@ -1,3 +1,5 @@
+import { addedFeeLines } from '@/types/clientFees';
+import { CLIENT_PART_IN_SENTENCE } from '@/types/loadConfirmation';
 import { NextRequest, NextResponse } from 'next/server';
 import { formatLongDateRange } from '@/lib/dateFormat';
 import { adminDb, adminStorage, requirePermission, AdminAuthError } from '@/lib/firebase-admin';
@@ -64,6 +66,9 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     agreedRate:        order.agreedRate           ?? 0,
     // The same lines the client's SA prints — see clientChargeLines().
     charges:           clientChargeLines(order),
+    // Fees the client pays on top of the rate, named for what causes them.
+    // Before 2026-12-07 the invoice charged none, though the SA showed them.
+    fees:              addedFeeLines(order, (leg) => CLIENT_PART_IN_SENTENCE[leg] ?? 'a payment'),
     shipperSignerName: order.shipperSignerName    ?? null,
     shipperSignedAt:   order.shipperSignedAt ? fmtDate(order.shipperSignedAt) : null,
     shipperSignerIp:   order.shipperSignerIp      ?? null,

@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "61ebe6ede3521fb1cf6316120fd575aa34c94aff",
+      "date": "2026-12-04T16:00:53-06:00",
+      "author": "erwindank",
+      "subject": "Let brokers ask dispatch to post a load on DAT from the load, instead of the WhatsApp template. A Post to DAT card in the Carrier section fills the template in from the load (lane, pickup window, truck type, length, weight, sizes, TWIC, carrier pay from the quote, the broker's extension and their usual Reference ID); rate, Reference ID and extension are required. Dispatch works it from the card or a new DAT posts block on Approvals, counted in the nav badge: a copy sheet in DAT's order with Copy and next, Posted per truck type, Updated, Taken down, Need info, and Already posted. An update shows dispatch only what changed, with quick +$250/+$500/+$1,000 raises. Loads show an On DAT tag on the Orders list and their header, and a post still up once a carrier is assigned moves to the top as Take it down. Brokers are asked when the pickup date has passed or a post has sat three days with no carrier, can start from an earlier post, and keep a Copy for WhatsApp button. Every step is on the load's change log and in its chat. TTMS does not post to DAT itself. The Spanish, CLAUDE.md and the Schema Guide match",
+      "body": ""
+    },
+    {
       "hash": "ac08aa54747c45a4950602978d9efb95a14b1ad2",
       "date": "2026-12-03T13:36:17-06:00",
       "author": "erwindank",

@@ -599,9 +599,16 @@ clientPayment  : OrderPaymentTerms | null
 carrierPayment : OrderPaymentTerms | null   // null while complex terms are on
 brokerFeeTerms : OrderPaymentTerms | null   // null while complex terms are on
 specialTerms   : string                     // free text, BATS "Special Terms"
+clientFeeMode? : "included" | "additional"  // 2026-12-07; absent = "additional"
 complexTerms   : ComplexTerms | null        // null unless enabled
   enabled, customerPaysBroker, customerPaysBroker2, customerPaysCarrier,
   carrierPaysBroker, brokerPaysCarrier       // each number | null (blank = nothing on that leg)
+  legTerms?    : { [leg]: LegTerms }          // 2026-12-07; only legs somebody filled in
+    methodId?, methodName?                    // copy of the option…
+    feeType?, feeAmount?, feePayer?            // …fee and all, taken of this leg's amount
+    when?        : "before_pickup" | "at_pickup" | "on_delivery" | "days_after_delivery" | "on_date"
+    days?        : number                     // 1–365, with days_after_delivery
+    date?        : "YYYY-MM-DD"               // with on_date
 ```
 
 All optional — every order older than this has none of them.
@@ -619,6 +626,41 @@ pay" is `carrierPay − (customerPaysCarrier + brokerPaysCarrier − carrierPays
 and "remaining broker fee" is `brokerFee − (customerPaysBroker + customerPaysBroker2
 + carrierPaysBroker − brokerPaysCarrier)`; both are $0.00 when every dollar is
 accounted for. See `src/types/paymentMethod.ts`.
+
+`legTerms` says how and when each leg is paid. A leg's method is picked from
+the list for whoever receives it (`LEG_METHOD_SIDE`: client methods for what the
+client pays, Carrier Pay Terms for broker → carrier, Broker Fee Terms for
+carrier → broker), and copies the option with its fee.
+The client's legs print on the SA under each part ("Wire · Before pickup"),
+which makes them part of the SA's `payment` fingerprint — changing one after
+the SA is sent holds it. They are added to a part only when set, so a load
+without them fingerprints as it always did. `cleanComplexTerms()` runs in the
+form and in `orderWrites.ts`, and drops terms on a leg with no amount. The
+carrier's side prints on the Dispatch Sheet (2026-12-07) through
+`carrierPaymentDetails()` in `src/types/loadConfirmation.ts`: Carrier Pay Terms
+and any fee the carrier pays on a plain load; on a complex load the legs that
+touch the carrier (collected from the customer, paid by TTL, paid to TTL) with
+method, timing and fee. Copied onto the carrier link as `payment`, and part of
+the sheet's `pay` fingerprint only when it says anything, so sheets with no
+carrier pay terms were not held when this shipped.
+
+**Client payment fees** (`src/types/clientFees.ts`, the one definition). Only
+fees the client pays count. On a complex load each client leg is charged its
+own method's fee, or Client Payment Method's when it names none, taken of the
+leg's amount; otherwise Client Payment Method's fee is taken of the price
+before fees. `clientFeeMode` says where they go:
+
+- `additional` (and absent) — **charged on top**. `agreedRate` is the price
+  before fees. The SA names each fee with its method (on each part for a
+  complex load) and shows "Total with fees" (`totalWithFees` on the link,
+  outside the fingerprint because the rate and payment block it comes from
+  are in it); the invoice lists each fee and adds it to TOTAL DUE. A plain
+  load's SA wording is unchanged from before, so no sent SA was held.
+- `included` — **in the Total Tariff**. The form saves `agreedRate` with the
+  fees in it and nothing the client sees mentions one: Freight
+  Transportation absorbs it, and a complex part prints with its fee in it.
+  `subtotalOf()` takes them back out (a percentage is undone exactly), so
+  nothing extra is stored.
 
 The lists are validated by `validatePaymentMethods()` in the panel and again in
 `PUT /api/app-settings`, under `settings.manage`.

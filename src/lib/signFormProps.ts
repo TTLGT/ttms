@@ -72,6 +72,8 @@ export interface SignFormData {
   freight?: ConfirmationFreight[];
   equipment?: string;
   payment?: ConfirmationPayment | null;
+  /** The rate plus fees charged on top, written out; '' when there are none. */
+  totalWithFees?: string;
   validUntil?: string;
   sentByName?: string;
   sentByEmail?: string;
@@ -185,7 +187,10 @@ export function signFormData(data: Record<string, any>): SignFormData {
     // Both documents. A carrier link sent before 2026-10-21 carries none and
     // shows none, rather than reading today's order.
     equipment: typeof data.equipment === 'string' ? data.equipment : '',
-    payment: isClient ? data.payment ?? null : undefined,
+    // Each side's own: the client's on an SA, carrierPaymentDetails() on a
+    // Dispatch Sheet. Carrier links sent before 2026-12-07 carry none.
+    payment: data.payment ?? null,
+    totalWithFees: isClient && typeof data.totalWithFees === 'number' ? currency(data.totalWithFees) : '',
     validUntil: longDate(data.expiresAt),
     sentByName: data.sentByName || '',
     sentByEmail: data.sentByEmail || '',

@@ -1,3 +1,4 @@
+import { carrierPaymentDetails, saysAnything } from '@/types/loadConfirmation';
 import { createHash } from 'crypto';
 import type { QueryDocumentSnapshot, Timestamp, WriteBatch } from 'firebase-admin/firestore';
 import { adminDb } from './firebase-admin';
@@ -75,7 +76,12 @@ export function carrierSectionHashes(order: AnyOrder): Record<CarrierSection, st
   const items = orderCommodityItems(order);
   return {
     carrier: sha(String(order.carrierId ?? '')),
-    pay:     sha(Number(order.carrierPay) || 0),
+    // How the carrier is paid is part of the pay (2026-12-07). Appended only
+    // when the sheet would print any of it, so a sheet sent before then — or
+    // any load with no carrier pay terms — fingerprints exactly as it did.
+    pay:     saysAnything(carrierPaymentDetails(order))
+      ? sha([Number(order.carrierPay) || 0, carrierPaymentDetails(order)])
+      : sha(Number(order.carrierPay) || 0),
     stops:   sha(confirmationStops(order)),
     // The transport type is appended only when there is one, the same trick
     // the client's freight section uses for accessorials: a sheet sent before

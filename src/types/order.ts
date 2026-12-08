@@ -3,6 +3,7 @@ import type { PhoneRegion } from '@/lib/phone';
 import { isUsAddress, withCountry } from './addressCountry';
 import type { OrderPartyApproval } from './accessRequest';
 import type { ComplexTerms, OrderPaymentTerms } from './paymentMethod';
+import type { ClientFeeMode } from './clientFees';
 import type { SignatureRecord } from './signatureRecord';
 import type { DriverLocation, DriverProgress } from './driverLink';
 import type { PaymentMarks } from './orderPayment';
@@ -1597,6 +1598,13 @@ export interface Order {
   specialTerms?: string;
   /** Who pays whom, leg by leg, for a load that is not paid the simple way. */
   complexTerms?: ComplexTerms | null;
+  /**
+   * Whether the client's payment-method fees are folded into the Total
+   * Tariff (`included`) or charged on top and named on the SA and invoice
+   * (`additional`). Absent reads as `additional`, which is how fees showed
+   * before 2026-12-07. See `src/types/clientFees.ts`.
+   */
+  clientFeeMode?: ClientFeeMode;
   vehicles: string;
   /** Sum of `commodities[].quantity`. Derived — see `totalPieces`. */
   pieces: number;

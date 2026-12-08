@@ -8,14 +8,32 @@ import { getAppSettingsOrDefaults } from '@/lib/appSettings';
 import {
   COMPLEX_LEGS,
   COMPLEX_LEG_LABEL,
+  FEE_PAYERS,
+  FEE_PAYER_LABEL,
+  LEG_METHOD_SIDE,
+  legFeeTerms,
+  PAYMENT_WHENS,
+  PAYMENT_WHEN_LABEL,
   blankComplexTerms,
+  cleanComplexTerms,
   feeBase,
+  feeRateLabel,
+  paymentFee,
   perMile,
   remainingBrokerFee,
   remainingCarrierPay,
   usd,
 } from '@/types/paymentMethod';
-import type { ComplexTerms, OrderPaymentTerms, PaymentMethod, PaymentSide } from '@/types/paymentMethod';
+import type { ComplexLeg, ComplexTerms, FeePayer, LegTerms, OrderPaymentTerms, PaymentMethod, PaymentSide, PaymentWhen } from '@/types/paymentMethod';
+import DateField from '@/components/DateField';
+import {
+  CLIENT_FEE_MODES,
+  CLIENT_FEE_MODE_LABEL,
+  clientFeesOn,
+  feeLabel,
+  feesTotal,
+} from '@/types/clientFees';
+import type { ClientFee, ClientFeeMode } from '@/types/clientFees';
 import {
   ACCESSORIAL_LABEL,
   MAX_SERVICE_CHARGES,
@@ -53,6 +71,12 @@ export interface PriceTerms {
   specialTerms: string;
   complexTerms: ComplexTerms;
   /**
+   * Fees in the Total Tariff or on top of it — clientFees.ts. Null until
+   * somebody chooses, which reads as on top and is not written, so opening
+   * and saving an older load does not log a change nobody made.
+   */
+  clientFeeMode: ClientFeeMode | null;
+  /**
    * The cost typed for each paid service, kept even while its box is
    * unticked, so unticking and re-ticking in one sitting does not lose the
    * figure. Only ticked ones are saved — see priceTermsForSave().
@@ -72,6 +96,7 @@ export function blankPriceTerms(): PriceTerms {
     brokerFeeTerms: null,
     specialTerms: '',
     complexTerms: blankComplexTerms(),
+    clientFeeMode: null,
     serviceCosts: {},
     serviceArrangers: {},
     serviceProviders: {},
@@ -96,6 +121,7 @@ export function priceTermsFromOrder(o: Partial<Order>): PriceTerms {
     brokerFeeTerms: o.brokerFeeTerms ?? null,
     specialTerms: o.specialTerms ?? '',
     complexTerms: { ...blankComplexTerms(), ...(o.complexTerms ?? {}) },
+    clientFeeMode: o.clientFeeMode ?? null,
     serviceCosts,
     serviceArrangers,
     serviceProviders,
@@ -119,7 +145,7 @@ export function priceTermsFromOrder(o: Partial<Order>): PriceTerms {
  * ones, so a save never reads as a change for the order alone.
  */
 export function priceTermsForSave(t: PriceTerms, accessorials: readonly Accessorial[]): Pick<Order,
-  'clientPayment' | 'carrierPayment' | 'brokerFeeTerms' | 'specialTerms' | 'complexTerms' | 'serviceCharges'> {
+  'clientPayment' | 'carrierPayment' | 'brokerFeeTerms' | 'specialTerms' | 'complexTerms' | 'serviceCharges' | 'clientFeeMode'> {
   const complex = t.complexTerms.enabled;
   // A client-arranged service is always $0, whatever is left in its box.
   const priced = (by: ServiceArranger | null | undefined, amount: number | null | undefined) =>
@@ -144,8 +170,9 @@ export function priceTermsForSave(t: PriceTerms, accessorials: readonly Accessor
     carrierPayment: complex ? null : t.carrierPayment,
     brokerFeeTerms: complex ? null : t.brokerFeeTerms,
     specialTerms: t.specialTerms.trim(),
-    complexTerms: complex ? t.complexTerms : null,
+    complexTerms: complex ? cleanComplexTerms(t.complexTerms) : null,
     serviceCharges,
+    ...(t.clientFeeMode ? { clientFeeMode: t.clientFeeMode } : {}),
   };
 }
 
@@ -203,7 +230,33 @@ export function servicesTotalOf(t: PriceTerms, accessorials: readonly Accessoria
 export function agreedRateFrom(
   t: PriceTerms, accessorials: readonly Accessorial[], brokerFee: string, carrierPay: string,
 ): number {
+  return withIncludedFees(subtotalFrom(t, accessorials, brokerFee, carrierPay), t);
+}
+
+/** The price before payment-method fees: carrier pay + broker fee + services. */
+export function subtotalFrom(
+  t: PriceTerms, accessorials: readonly Accessorial[], brokerFee: string, carrierPay: string,
+): number {
   return round2((parseFloat(carrierPay) || 0) + (parseFloat(brokerFee) || 0) + servicesTotalOf(t, accessorials));
+}
+
+/** The client's fees on these terms, from the price before fees. */
+export function feesFrom(t: PriceTerms, subtotal: number): ClientFee[] {
+  return clientFeesOn({
+    subtotal,
+    clientPayment: t.clientPayment,
+    complexTerms: t.complexTerms.enabled ? cleanComplexTerms(t.complexTerms) : null,
+  });
+}
+
+/**
+ * The Total Tariff for a price before fees: the price itself when fees are
+ * charged on top, the price plus every fee the client pays when they are
+ * included (2026-12-07). The single place the rate takes in a fee.
+ */
+export function withIncludedFees(subtotal: number, t: PriceTerms): number {
+  if (t.clientFeeMode !== 'included') return round2(subtotal);
+  return round2(subtotal + feesTotal(feesFrom(t, subtotal)));
 }
 
 interface Props {
@@ -264,9 +317,14 @@ export default function PriceAndTermsSection({
   const fee = parseFloat(brokerFee) || 0;
   const pay = parseFloat(carrierPay) || 0;
   const services = servicesTotalOf(terms, accessorials);
-  const rate = agreedRateFrom(terms, accessorials, brokerFee, carrierPay);
+  const subtotal = subtotalFrom(terms, accessorials, brokerFee, carrierPay);
+  const rate = withIncludedFees(subtotal, terms);
   const mismatch = storedAgreedRate != null && storedAgreedRate > 0 && Math.abs(storedAgreedRate - rate) >= 0.005;
-  const bases = { agreedRate: rate, carrierPay: pay, brokerFee: fee };
+  // A client fee is taken of the price before fees, so it never feeds on itself.
+  const bases = { agreedRate: subtotal, carrierPay: pay, brokerFee: fee };
+  const clientFees = feesFrom(terms, subtotal);
+  const clientFeeSum = feesTotal(clientFees);
+  const feesIn = terms.clientFeeMode === 'included';
   const complex = terms.complexTerms;
 
   const set = (patch: Partial<PriceTerms>) => onTerms({ ...terms, ...patch });
@@ -326,7 +384,9 @@ export default function PriceAndTermsSection({
             {rate > 0 ? usd(rate) : '—'}
           </div>
           <p className="text-xs text-gray-500 mt-1">
-            Carrier pay + broker fee{services > 0 ? ` + ${usd(services)} additional services` : ''}. What the client pays.
+            Carrier pay + broker fee{services > 0 ? ` + ${usd(services)} additional services` : ''}
+            {feesIn && clientFeeSum > 0 ? ` + ${usd(clientFeeSum)} payment fees` : ''}. What the client pays
+            {!feesIn && clientFeeSum > 0 ? `, plus ${usd(clientFeeSum)} in payment fees charged on top` : ''}.
           </p>
         </div>
       </div>
@@ -356,7 +416,7 @@ export default function PriceAndTermsSection({
         <div id="field-clientPayment">
           <PaymentTermsField side="client" methods={methods.client}
             value={terms.clientPayment} onChange={(v) => set({ clientPayment: v })}
-            base={feeBase('client', bases)} />
+            base={feeBase('client', bases)} perPart={complex.enabled} />
         </div>
         {!complex.enabled && (
           <>
@@ -396,20 +456,35 @@ export default function PriceAndTermsSection({
       </div>
 
       {complex.enabled && (
-        <ComplexTermsFields terms={complex} onChange={setComplex} carrierPay={pay} brokerFee={fee} />
+        <ComplexTermsFields terms={complex} onChange={setComplex} carrierPay={pay} brokerFee={fee} methods={methods}
+          clientPayment={terms.clientPayment} fees={clientFees} />
+      )}
+
+      {clientFees.length > 0 && (
+        <ClientFeeModeField mode={terms.clientFeeMode ?? 'additional'} fees={clientFees}
+          onChange={(clientFeeMode) => set({ clientFeeMode })} />
       )}
     </section>
   );
 }
 
-function ComplexTermsFields({ terms, onChange, carrierPay, brokerFee }: {
+function ComplexTermsFields({ terms, onChange, carrierPay, brokerFee, methods, clientPayment, fees }: {
   terms: ComplexTerms;
   onChange: (patch: Partial<ComplexTerms>) => void;
   carrierPay: number;
   brokerFee: number;
+  methods: Record<PaymentSide, PaymentMethod[]>;
+  /** The load-wide method a client leg without its own falls back to. */
+  clientPayment: OrderPaymentTerms | null;
+  /** The client's fees, one per leg that carries one — clientFeesOn(). */
+  fees: ClientFee[];
 }) {
   const leftCarrier = remainingCarrierPay(terms, carrierPay);
   const leftBroker = remainingBrokerFee(terms, brokerFee);
+  // Kept while the amount is emptied and typed again in one sitting; the
+  // save drops terms on a leg with no money (cleanComplexTerms()).
+  const setLeg = (leg: ComplexLeg, patch: Partial<LegTerms>) =>
+    onChange({ legTerms: { ...terms.legTerms, [leg]: { ...terms.legTerms?.[leg], ...patch } } });
 
   return (
     <div className="rounded-lg border border-gray-200 bg-gray-50/60 p-4 space-y-4">
@@ -434,9 +509,140 @@ function ComplexTermsFields({ terms, onChange, carrierPay, brokerFee }: {
               placeholder="0.00"
               className={INPUT}
             />
+            {(terms[leg] ?? 0) > 0 && (
+              <LegTermsFields value={terms.legTerms?.[leg] ?? {}} methods={methods[LEG_METHOD_SIDE[leg]]}
+                onChange={(patch) => setLeg(leg, patch)} amount={terms[leg] ?? 0}
+                fallback={LEG_METHOD_SIDE[leg] === 'client' ? clientPayment : null}
+                clientFee={fees.find((f) => f.leg === leg) ?? null} />
+            )}
           </div>
         ))}
       </div>
+      <p className="text-xs text-gray-500">
+        <Bi>How and when each payment is made prints on the client&apos;s SA under the payments the client makes.
+        Leave them blank to say nothing. A method&apos;s fee is taken of that payment; a payment from the client with
+        no method of its own uses Client Payment Method above.</Bi>
+      </p>
+    </div>
+  );
+}
+
+/**
+ * One leg's method and timing, under its amount. Both optional. The method
+ * is a copy of the option's name — see LegTerms for why it carries no fee.
+ */
+function LegTermsFields({ value, methods, onChange, amount, fallback, clientFee }: {
+  value: LegTerms;
+  methods: PaymentMethod[];
+  onChange: (patch: Partial<LegTerms>) => void;
+  /** This leg's amount — what its fee is taken of. */
+  amount: number;
+  /** Client Payment Method, for a client leg; null otherwise. */
+  fallback: OrderPaymentTerms | null;
+  /** The fee the client pays on this leg, or null. */
+  clientFee: ClientFee | null;
+}) {
+  const SMALL = 'w-full border border-gray-300 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-400';
+  // An option renamed or removed in Settings since it was picked stays
+  // listed under the name it was saved with, rather than reading as blank.
+  const stale = value.methodName && !methods.some((m) => m.id === value.methodId);
+  const own = legFeeTerms(value);
+  return (
+    <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+      <select value={value.methodName ? (stale ? '__kept' : value.methodId ?? '') : ''} aria-label="Payment method"
+        onChange={(e) => {
+          const m = methods.find((x) => x.id === e.target.value);
+          if (e.target.value === '__kept') return;
+          // The fee is copied with the method, like every other terms pick:
+          // a fee changed in Settings later does not reprice this load.
+          onChange(m
+            ? { methodId: m.id, methodName: m.name, feeType: m.feeType, feeAmount: m.feeAmount, feePayer: m.feePayer }
+            : { methodId: undefined, methodName: undefined, feeType: undefined, feeAmount: undefined, feePayer: undefined });
+        }}
+        className={`${SMALL} ${value.methodName ? '' : 'text-gray-400'}`}>
+        <option data-es value="">Method…</option>
+        {stale && <option value="__kept">{value.methodName}</option>}
+        {methods.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+      </select>
+      <select value={value.when ?? ''} aria-label="When it is paid"
+        onChange={(e) => onChange({ when: (e.target.value || undefined) as PaymentWhen | undefined })}
+        className={`${SMALL} ${value.when ? '' : 'text-gray-400'}`}>
+        <option data-es value="">When…</option>
+        {PAYMENT_WHENS.map((w) => <option key={w} value={w}>{PAYMENT_WHEN_LABEL[w]}</option>)}
+      </select>
+      {value.when === 'days_after_delivery' && (
+        <label className="col-span-2 flex items-center gap-2 text-xs text-gray-600">
+          <span data-es>Within</span>
+          <input type="number" min={1} max={365} step={1} value={value.days ?? ''} aria-label="Days after delivery"
+            onChange={(e) => onChange({ days: e.target.value ? Number(e.target.value) : undefined })}
+            className={`${SMALL} w-20`} />
+          <span data-es>days of delivery</span>
+        </label>
+      )}
+      {value.when === 'on_date' && (
+        <div className="col-span-2">
+          <DateField value={value.date ?? ''} ariaLabel="Due by"
+            onChange={(v) => onChange({ date: v || undefined })} className={SMALL} />
+        </div>
+      )}
+      {own && own.feeType !== 'none' ? (
+        // The leg's own method has a fee: say what it comes to and let the
+        // payer be changed for this load, as the load-wide dropdowns do.
+        <div className="col-span-2 flex items-center gap-2 text-xs text-gray-600">
+          <span className="whitespace-nowrap">
+            Fee {usd(paymentFee(own, amount))}{own.feeType === 'percent' ? ` (${feeRateLabel(own)})` : ''}, paid by
+          </span>
+          <select value={own.feePayer} aria-label="Fee paid by"
+            onChange={(e) => onChange({ feePayer: e.target.value as FeePayer })} className={SMALL}>
+            {FEE_PAYERS.map((p) => <option key={p} value={p}>{FEE_PAYER_LABEL[p]}</option>)}
+          </select>
+        </div>
+      ) : !own && clientFee && fallback ? (
+        <p className="col-span-2 text-xs text-gray-600">
+          Fee {usd(clientFee.amount)}{clientFee.percent ? ` (${clientFee.rateLabel})` : ''}, from Client Payment Method
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Where the client's payment-method fees go — clientFees.ts. Drawn only when
+ * there is a fee the client pays, because otherwise the choice changes nothing.
+ */
+function ClientFeeModeField({ mode, fees, onChange }: {
+  mode: ClientFeeMode;
+  fees: ClientFee[];
+  onChange: (m: ClientFeeMode) => void;
+}) {
+  return (
+    <div id="field-clientFeeMode" className="rounded-lg border border-gray-200 bg-gray-50/60 p-4 space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <span data-es className="text-xs font-medium text-gray-600">Payment fees</span>
+        <div className="inline-flex rounded-lg border border-gray-300 overflow-hidden">
+          {CLIENT_FEE_MODES.map((m) => (
+            <button key={m} type="button" onClick={() => onChange(m)}
+              className={`px-3 py-1.5 text-sm font-medium transition ${
+                mode === m ? 'bg-brand-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'
+              }`}>
+              {CLIENT_FEE_MODE_LABEL[m]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <ul className="text-xs text-gray-700 space-y-0.5">
+        {fees.map((f, i) => (
+          <li key={i} className="flex justify-between gap-3">
+            <span>{feeLabel(f, (leg) => COMPLEX_LEG_LABEL[leg])}</span>
+            <span className="font-medium tabular-nums">{usd(f.amount)}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-xs text-gray-500">
+        {mode === 'included'
+          ? <Bi>Added into the Total Tariff. The SA and invoice do not mention a fee.</Bi>
+          : <Bi>Kept out of the Total Tariff. The SA and invoice list each fee and the payment method that causes it, and the total with fees.</Bi>}
+      </p>
     </div>
   );
 }
