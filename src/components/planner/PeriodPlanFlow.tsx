@@ -10,8 +10,9 @@ import { Bi } from '@/components/spanish/Es';
 import { MAX_TASK_TITLE, formatTime, occurrencesBetween, outcomeOf, type PersonalTask } from '@/types/task';
 import { WEEKDAY_SHORT, addMinutes, freeStarts, officeNowTime } from '@/types/planning';
 import { officeToday } from '@/types/celebration';
+import { DAILY_PLAN_CHANGED_EVENT } from '@/types/dailyPlan';
 import {
-  EMPTY_PERIOD_PLANS, MAX_PERIOD_TEXT, MAX_PRIORITIES, MAX_PRIORITY_TITLE, PERIOD_PLAN_OPEN_EVENT, periodAfter, periodEnd,
+  EMPTY_PERIOD_PLANS, MAX_PERIOD_TEXT, MAX_PRIORITIES, MAX_PRIORITY_TITLE, PERIOD_PLAN_OPEN_EVENT, PERIOD_TASKS_MADE_EVENT, periodAfter, periodEnd,
   periodInRange, periodLastDay, periodName, periodRelation, periodStartOf, planFor, defaultPeriod,
   type PeriodKind, type PeriodPlan, type PeriodPlanOpenDetail, type PeriodPlans,
 } from '@/types/periodPlan';
@@ -214,6 +215,13 @@ function PeriodPlanFlow({ kind, initialStart, onClose }: { kind: PeriodKind; ini
           });
           saved.current.blocks.add(i);
           made.push(`${WEEKDAY_SHORT[dowOf(b.day)]}${time ? ` ${formatTime(time)}` : ''} · ${d.title.trim()}`);
+        }
+        // The tasks exist now: a daily pop-up open underneath re-reads its list
+        // so it stops offering these priorities as new tasks, and an open
+        // Today or Tasks tab draws them without a reload.
+        if (made.length > 0) {
+          window.dispatchEvent(new Event(PERIOD_TASKS_MADE_EVENT));
+          window.dispatchEvent(new Event(DAILY_PLAN_CHANGED_EVENT));
         }
       }
       // This was the planning the slot on the calendar was for: tick it Done.

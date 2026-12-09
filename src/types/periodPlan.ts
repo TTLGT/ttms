@@ -236,6 +236,14 @@ export const WEEK_PRIORITY_RANK = 2.9;
 export const PERIOD_PLAN_OPEN_EVENT = 'ttms:period-plan-open';
 /** Fired after a plan or a tick is saved, so an open Today tab and pop-up read the new one. */
 export const PERIOD_PLAN_CHANGED_EVENT = 'ttms:period-plan-changed';
+/**
+ * Fired after a week plan has made tasks for its priorities. Separate from
+ * the event above because that one fires when the plan is saved, before any
+ * task exists: a pop-up open underneath must read its list again *after*
+ * them, or it still thinks the priority has no task and offers a new one —
+ * which is how a scheduled priority came out twice (2026-12-08).
+ */
+export const PERIOD_TASKS_MADE_EVENT = 'ttms:period-tasks-made';
 
 export interface PeriodPlanOpenDetail {
   kind: PeriodKind;

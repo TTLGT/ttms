@@ -1541,7 +1541,10 @@ for Planner users, opened by `PERIOD_PLAN_OPEN_EVENT`), writes through
   at most one (`MAX_PRIORITIES_IN_SUGGESTED`) in the suggested 3, ranked by
   `WEEK_PRIORITY_RANK` — after a delivery or pickup today, ahead of the
   paperwork. A priority is not a task and nothing infers it done from the
-  list.
+  list. **A priority with an open task of the same title on any day is not
+  offered** (2026-12-08) — that task is its work, and offering the priority
+  made a second one. The flow fires `PERIOD_TASKS_MADE_EVENT` after making
+  its tasks so a pop-up open underneath reads its list again.
 - **Private, like the list.** `personalTasks/{uid}.periodPlans`, read with
   `GET /api/me/tasks` (no extra read), written only by the route above, in a
   transaction. Never copied into a shared day plan and read by no manager

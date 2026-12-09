@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "2ba47ee97f080e74340404bf7e0792120fc5211a",
+      "date": "2026-12-07T18:15:54-06:00",
+      "author": "erwindank",
+      "subject": "Word payment fees on the SA and Dispatch Sheet as an amount and its reason, never as who pays. A fee now reads \"$30.00 Card fee (3%)\", a part of the payment breakdown shows the total handed over with \"Includes $15.00 Card fee (3%)\" under it, and a carrier's own fee reads \"$18.00 Quick pay fee (2%) off the total pay\". The carrier no longer sees any fee the customer pays: money collected from the customer shows the full amount and nothing else. The Schema Guide matches",
+      "body": ""
+    },
+    {
       "hash": "6c96f2e0efa52e070c4dbadcb02bf6bd7e792204",
       "date": "2026-12-07T18:11:53-06:00",
       "author": "erwindank",

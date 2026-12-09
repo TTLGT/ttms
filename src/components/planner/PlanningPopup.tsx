@@ -41,7 +41,7 @@ import {
   type DayBoundGroup, type FocusPlacement, type PlanHandling, type PlanSuggestion, type PopupMode, type SuggestionGroup,
 } from '@/types/dailyPlan';
 import {
-  EMPTY_PERIOD_PLANS, MAX_PRIORITIES_IN_SUGGESTED, PERIOD_PLAN_CHANGED_EVENT, PERIOD_PLAN_OPEN_EVENT, WEEK_PRIORITY_RANK,
+  EMPTY_PERIOD_PLANS, MAX_PRIORITIES_IN_SUGGESTED, PERIOD_PLAN_CHANGED_EVENT, PERIOD_PLAN_OPEN_EVENT, PERIOD_TASKS_MADE_EVENT, WEEK_PRIORITY_RANK,
   currentPlan, openWeekPriorities, periodAfter, periodStartOf, type PeriodPlanOpenDetail, type PeriodPlans,
 } from '@/types/periodPlan';
 
@@ -418,7 +418,17 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
     // The week planned from the line below, over this pop-up: its priorities join the plan.
     const onPlans = (e: Event) => { const p = (e as CustomEvent<PeriodPlans>).detail; if (live && p) setPlans(p); };
     window.addEventListener(PERIOD_PLAN_CHANGED_EVENT, onPlans);
-    return () => { live = false; window.removeEventListener(PERIOD_PLAN_CHANGED_EVENT, onPlans); };
+    // ...and the tasks it made for them, so those priorities are not offered
+    // again as new tasks. The picks so far are kept: they name tasks by id.
+    const onMade = () => {
+      listMyTasks().then((d) => { if (live) { setTasks(d.tasks); setPlans(d.periodPlans); } }).catch(() => { /* keeps the list it has */ });
+    };
+    window.addEventListener(PERIOD_TASKS_MADE_EVENT, onMade);
+    return () => {
+      live = false;
+      window.removeEventListener(PERIOD_PLAN_CHANGED_EVENT, onPlans);
+      window.removeEventListener(PERIOD_TASKS_MADE_EVENT, onMade);
+    };
   }, [today]);
 
   // The tour, the first time the pick step is on screen with something on it.
@@ -478,10 +488,19 @@ function PlanDay({ reply, onDemand, onClose, onSnooze, onOff, onPlanned }: {
   }, [suggestions, tasks]);
 
   // This week's priorities, each one tap from a task for today. One already
-  // on the list as an open task (the same title) is that task instead.
+  // on the list as an open task (the same title) is not offered: that task is
+  // the priority's work, wherever it sits. On today it is in "mine"; left on
+  // an earlier day it is in "mine" as late; on a later day it is where the
+  // week plan put it, under Coming up, and can be brought forward from there.
+  // Until 2026-12-08 only a task dated today counted, so a priority the week
+  // plan had put on Wednesday was offered on Tuesday as a new task, and
+  // picking it made a second one. An event counts only on today — a past
+  // meeting of the same name says nothing about this week's work.
   const weekPlanned = !!currentPlan(plans, 'week', today);
   const weekChoices = useMemo(() => {
-    const onList = new Set((tasks ?? []).filter((t) => t.status !== 'done' && !t.archived && t.date === today).map((t) => titleKey(t.title)));
+    const onList = new Set((tasks ?? [])
+      .filter((t) => !t.archived && (t.kind === 'event' ? t.date === today : t.status !== 'done'))
+      .map((t) => titleKey(t.title)));
     return openWeekPriorities(plans, today)
       .filter((p) => !onList.has(titleKey(p.title)))
       .map((p, i): Choice => ({
