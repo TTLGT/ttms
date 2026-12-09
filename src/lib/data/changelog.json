@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "1537971fa5e3dbf0370c689c708337d29ba42cbd",
+      "date": "2026-12-08T19:20:55-06:00",
+      "author": "erwindank",
+      "subject": "Stop the planning pop-up offering a week priority as a new task when it already has one. A priority with an open task of the same name on any day is no longer suggested, because that task is its work; before, only a task on today counted, so a priority scheduled for Wednesday was offered on Tuesday and picking it made a second copy. Planning the week from inside the pop-up now makes the pop-up read its list again once the week's tasks are made, and an open Today or Tasks tab shows them without a reload. CLAUDE.md matches",
+      "body": ""
+    },
+    {
       "hash": "2ba47ee97f080e74340404bf7e0792120fc5211a",
       "date": "2026-12-07T18:15:54-06:00",
       "author": "erwindank",

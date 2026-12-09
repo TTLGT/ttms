@@ -5,7 +5,7 @@ import { Minus, Phone, Plus, Target, X } from 'lucide-react';
 import { useMySalesDay, useTap } from '@/lib/salesDay';
 import { Bi } from '@/components/spanish/Es';
 import {
-  SALES_METRICS, SALES_METRIC_HOW, SALES_METRIC_LABEL, TAPPED_METRICS, TAPPED_METRIC_ONE, isTappedMetric, targetsMet,
+  MAX_TARGET, SALES_METRICS, SALES_METRIC_HOW, SALES_METRIC_LABEL, TAPPED_METRICS, TAPPED_METRIC_ONE, isTappedMetric, targetsMet,
   type SalesDay, type SalesMetric, type SalesTargets,
 } from '@/types/salesDay';
 
@@ -133,12 +133,45 @@ export function SalesCounter() {
 }
 
 /** The targets step of "Plan my whole day": today's numbers, changed for today only. */
+/*
+ * The number between − and +, typeable: a target of 40 calls was forty taps.
+ * It keeps its own text while focused, so the box can be emptied on the way to
+ * a new number without the 0 snapping back under the cursor; the value is
+ * clamped to 0–MAX_TARGET (the server's own limit) and the box shows what was
+ * kept once it loses focus. Digits only — no minus, no decimals.
+ */
+function TargetInput({ value, label, onChange }: { value: number; label: string; onChange: (n: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      aria-label={label}
+      value={draft ?? String(value)}
+      onFocus={(e) => { setDraft(String(value)); e.currentTarget.select(); }}
+      onChange={(e) => {
+        const digits = e.target.value.replace(/\D/g, '').slice(0, 3);
+        setDraft(digits);
+        if (digits !== '') onChange(Number(digits));
+      }}
+      onBlur={() => { if (draft === '') onChange(0); setDraft(null); }}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowUp') { e.preventDefault(); setDraft(null); onChange(value + 1); }
+        if (e.key === 'ArrowDown') { e.preventDefault(); setDraft(null); onChange(value - 1); }
+        if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+      }}
+      className="w-12 border-x border-gray-300 bg-white py-1 text-center text-base font-bold tabular-nums text-gray-900 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand-500"
+    />
+  );
+}
+
 export function TargetSteppers({ day, value, onChange }: {
   day: SalesDay;
   value: SalesTargets;
   onChange: (t: SalesTargets) => void;
 }) {
-  const step = (m: SalesMetric, d: number) => onChange({ ...value, [m]: Math.max(0, Math.min(500, value[m] + d)) });
+  const set = (m: SalesMetric, n: number) => onChange({ ...value, [m]: Math.max(0, Math.min(MAX_TARGET, n)) });
+  const step = (m: SalesMetric, d: number) => set(m, value[m] + d);
   return (
     <ul className="divide-y divide-gray-100">
       {SALES_METRICS.map((m) => (
@@ -150,7 +183,7 @@ export function TargetSteppers({ day, value, onChange }: {
           {!isTappedMetric(m) && <span className="rounded-full bg-green-50 px-2 py-0.5 text-[11px] font-bold text-green-700">{day.done[m]} so far</span>}
           <span className="inline-flex items-center overflow-hidden rounded-lg border border-gray-300">
             <button type="button" aria-label="Less" onClick={() => step(m, -1)} className="bg-gray-50 px-2.5 py-1 text-gray-700 hover:bg-gray-100"><Minus size={13} /></button>
-            <span className="min-w-[2.75rem] text-center text-base font-bold tabular-nums text-gray-900">{value[m]}</span>
+            <TargetInput value={value[m]} label={SALES_METRIC_LABEL[m]} onChange={(n) => set(m, n)} />
             <button type="button" aria-label="More" onClick={() => step(m, 1)} className="bg-gray-50 px-2.5 py-1 text-gray-700 hover:bg-gray-100"><Plus size={13} /></button>
           </span>
         </li>
