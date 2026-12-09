@@ -1247,7 +1247,11 @@ Types and pure rules in `src/types/task.ts`; server in
   update time (at-least-once crons), re-checks the allowlist before sending,
   drops anything over three hours late, and posts into a separate
   `notice_tasks_{uid}` room — never the celebration one. It grants and removes
-  nothing.
+  nothing. **Lines in that room are deleted after two weeks**
+  (`TASK_NOTICE_KEEP_DAYS`, 2026-12-08) to save storage: the same cron's first
+  run after 09:00 UTC (3am office) calls `trimTaskNotices()`. Only the chat
+  lines go — the tasks, events and the room itself stay. The Planner nudge
+  and event invitations share the room, so they are trimmed too.
 - **Reminder emails are off company-wide unless an admin turns them on**
   (2026-11-05): `appSettings/general.reminderEmails`, Settings → General →
   Reminder emails, `settings.manage`. **Absent means off.** It covers both

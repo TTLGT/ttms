@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "98080b220d4785f287fa8a6a006c88b7bc71fd40",
+      "date": "2026-12-08T19:33:22-06:00",
+      "author": "erwindank",
+      "subject": "Let an event or task be dragged back into the All day row on the calendar. Dropping a timed item there now takes its time and end time off, the same as clearing the time in the editor, so it stays all day; before, the drop changed only the day and the item went straight back into the hours. An all-day item dragged along the row still only changes day, and a date of a repeating event still asks how far the change reaches",
+      "body": ""
+    },
+    {
       "hash": "ba6797206e11f846b0e0fabc76697dc41a27c3a2",
       "date": "2026-12-08T19:27:12-06:00",
       "author": "erwindank",

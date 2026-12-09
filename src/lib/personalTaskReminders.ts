@@ -1,5 +1,5 @@
 import { Resend } from 'resend';
-import type { QueryDocumentSnapshot } from 'firebase-admin/firestore';
+import { FieldPath, type QueryDocumentSnapshot } from 'firebase-admin/firestore';
 import { adminDb, FieldValue } from './firebase-admin';
 import { systemLine } from './chatAlerts';
 import { ALLOWED_USERS_COLLECTION, USERS_COLLECTION, isBootstrapAdmin, normalizeEmail } from './accessControl';
@@ -7,7 +7,7 @@ import { reminderEmailsAllowed } from './reminderEmailsServer';
 import { syncReminderQueue, taskItems, taskOwnerDoc, toReminderSettings, toTask } from './personalTasksServer';
 import { officeToday } from '@/types/celebration';
 import { spelledOutDay } from '@/types/celebrationCalendar';
-import { CONVERSATIONS_COLLECTION, NOTICE_ROOM_POLICY, SYSTEM_SENDER_UID } from '@/types/conversation';
+import { CONVERSATIONS_COLLECTION, MESSAGES_COLLECTION, NOTICE_ROOM_POLICY, SYSTEM_SENDER_UID } from '@/types/conversation';
 import {
   EVENT_TYPE_LABEL,
   TASK_REMINDERS_COLLECTION,
@@ -241,6 +241,65 @@ export async function postTaskNotice(
   const batch = adminDb.batch();
   batch.update(room, systemLine(batch, room, text, shape === 'announcement' ? { systemKind: 'announcement' } : {}));
   await batch.commit();
+}
+
+/**
+ * How long a line stays in somebody's "Your reminders" room. A reminder is
+ * about something that has happened by now — a call last week, a deadline
+ * that passed — so after two weeks it is only taking up storage. The task or
+ * event itself is untouched; this deletes the chat lines about it.
+ */
+export const TASK_NOTICE_KEEP_DAYS = 14;
+
+/**
+ * The run of the five-minute cron that also does the clean-up: the first one
+ * after 09:00 UTC, which is 3am in the office (fixed UTC−6, like attendance).
+ * Once a day is plenty, and a run that is missed is caught the next night —
+ * deleting is the same whether it happens today or tomorrow.
+ */
+export function isTrimRun(now = Date.now()): boolean {
+  const d = new Date(now);
+  return d.getUTCHours() === 9 && d.getUTCMinutes() < 5;
+}
+
+/**
+ * Deletes every line older than TASK_NOTICE_KEEP_DAYS from every
+ * `notice_tasks_{uid}` room. The rooms are found by their id prefix, which
+ * needs no index; each room is then one single-field range on `createdAt`,
+ * which Firestore indexes by itself. A room with nothing old costs one read.
+ *
+ * Nobody can write in a notice room (NOTICE_ROOM_POLICY), so there are no
+ * threads under these lines to leave behind. The room itself stays, with its
+ * last-message preview, so it does not have to be made again.
+ */
+export async function trimTaskNotices(now = Date.now()): Promise<{ rooms: number; deleted: number }> {
+  const cutoff = new Date(now - TASK_NOTICE_KEEP_DAYS * 24 * 60 * 60_000);
+  const rooms = await adminDb.collection(CONVERSATIONS_COLLECTION)
+    // Every id starting "notice_tasks_": "`" is the character after "_", so
+    // this range is exactly that prefix and nothing else.
+    .where(FieldPath.documentId(), '>=', 'notice_tasks_')
+    .where(FieldPath.documentId(), '<', 'notice_tasks`')
+    .select()
+    .get();
+
+  let deleted = 0;
+  for (const room of rooms.docs) {
+    // Pages of 400 so one batch never passes Firestore's 500-write limit.
+    for (;;) {
+      const old = await room.ref.collection(MESSAGES_COLLECTION)
+        .where('createdAt', '<', cutoff)
+        .limit(400)
+        .select()
+        .get();
+      if (old.empty) break;
+      const batch = adminDb.batch();
+      old.docs.forEach((m) => batch.delete(m.ref));
+      await batch.commit();
+      deleted += old.size;
+      if (old.size < 400) break;
+    }
+  }
+  return { rooms: rooms.size, deleted };
 }
 
 /** Lazily made, like the agreement routes — a missing key fails here, not at build. */

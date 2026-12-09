@@ -3471,6 +3471,11 @@ email and/or a post in their own `notice_tasks_{uid}` room ("Your reminders"),
 separate from the celebration and attendance rooms. A run with nothing due
 costs one read; 288 runs a day.
 
+Lines in a `notice_tasks_{uid}` room are kept two weeks
+(`TASK_NOTICE_KEEP_DAYS`). The first run after 09:00 UTC (3am office time)
+deletes older ones from every such room: one read per room, plus one per line
+deleted. The room document and its last-message preview stay.
+
 Closed to clients by default: no rule for the path.
 
 ### Event invitations (fields on `personalTasks/{uid}/items/{itemId}`)
