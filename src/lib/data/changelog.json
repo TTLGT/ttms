@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "ba6797206e11f846b0e0fabc76697dc41a27c3a2",
+      "date": "2026-12-08T19:27:12-06:00",
+      "author": "erwindank",
+      "subject": "Let a broker type today's targets instead of only pressing + and -. On the targets step of planning the day, the number between the buttons is now a box: clicking it selects the number so typing replaces it, only whole numbers are taken, anything over 500 is brought back to 500, an empty box becomes 0, and the arrow keys still add or take away one",
+      "body": ""
+    },
+    {
       "hash": "1537971fa5e3dbf0370c689c708337d29ba42cbd",
       "date": "2026-12-08T19:20:55-06:00",
       "author": "erwindank",

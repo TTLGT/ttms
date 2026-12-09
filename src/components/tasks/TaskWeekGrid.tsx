@@ -23,7 +23,7 @@ import { asksSeries, seriesAsk, type SeriesAsk } from './SeriesChoice';
  *   task with an end) to change how long it lasts, in quarter hours. It is
  *   saved when the pointer is let go — one write, not one per pixel.
  * - **Drag a block** to another day or time; it keeps its length. Dropped in
- *   the top row it changes day only and keeps its time. While it is held, a
+ *   the All day row it loses its time and becomes all day. While it is held, a
  *   copy of it is drawn at the quarter hour it would land on, with the times,
  *   and the original is dimmed — the same answer the drop will give, because
  *   both ask `landingStart()`.
@@ -245,9 +245,15 @@ export default function TaskWeekGrid({
     // Which date of a series was picked up; for anything else, its own date.
     const from = e.dataTransfer.getData(OCCURRENCE_DRAG_TYPE) || t.date || date;
     if (!withTime) {
+      // The All day row is where untimed items live, so a timed one dropped
+      // there loses its time (and its end with it) — the same save as
+      // clearing the time in the editor. It used to change the day only, so
+      // the block went straight back into the hours and the drop looked
+      // ignored. An untimed chip moved along the row just changes day.
+      const untime = t.time ? { time: null, endTime: null } : {};
       if (isSeries(t)) {
-        ask(seriesAsk('move', t, { date: from, newDate: date }));
-      } else if (t.date !== date) onUpdate(t.id, { date });
+        if (from !== date || t.time) ask(seriesAsk('move', t, { date: from, newDate: date, ...untime }));
+      } else if (t.date !== date || t.time) onUpdate(t.id, { date, ...untime });
       return;
     }
     const start = landingStart(e, movedLength(t));
