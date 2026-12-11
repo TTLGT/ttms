@@ -1,7 +1,7 @@
 'use client';
 
-import { DollarSign } from 'lucide-react';
-import { ACCESSORIALS, ACCESSORIAL_LABEL, isPaidService, type Accessorial } from '@/types/order';
+import { DollarSign, Info } from 'lucide-react';
+import { ACCESSORIALS, ACCESSORIAL_HELP, ACCESSORIAL_LABEL, isPaidService, type Accessorial } from '@/types/order';
 import { Bi } from '@/components/spanish/Es';
 
 /**
@@ -14,6 +14,25 @@ import { Bi } from '@/components/spanish/Es';
  * paid for (PAID_SERVICES), each of which opens a cost line in Price and
  * Terms. The grouping is display only — both print the same way.
  */
+/**
+ * An (i) beside an option that is easy to mix up with another — Pilot car and
+ * Police escort — explaining it on hover, or on focus from the keyboard.
+ * Nothing for any other option. Also drawn on the Price and Terms line.
+ */
+export function AccessorialHelp({ a }: { a: Accessorial }) {
+  const help = ACCESSORIAL_HELP[a];
+  if (!help) return null;
+  return (
+    <span className="group relative inline-flex" tabIndex={0} aria-label={help}>
+      <Info className="h-3.5 w-3.5 text-gray-400 group-hover:text-brand-600 group-focus:text-brand-600" aria-hidden />
+      <span role="tooltip"
+        className="pointer-events-none absolute left-1/2 top-full z-20 mt-1.5 hidden w-64 -translate-x-1/2 rounded-lg border border-gray-200 bg-white p-2.5 text-xs font-normal leading-snug text-gray-700 shadow-lg group-hover:block group-focus:block">
+        {help}
+      </span>
+    </span>
+  );
+}
+
 export default function AccessorialsField({ value, onChange, locked = [] }: {
   value: Accessorial[];
   onChange: (v: Accessorial[]) => void;
@@ -38,6 +57,7 @@ export default function AccessorialsField({ value, onChange, locked = [] }: {
         <input type="checkbox" checked={fixed || value.includes(a)} disabled={fixed} onChange={() => toggle(a)}
           className="rounded border-gray-300 text-brand-600 focus:ring-brand-400" />
         {ACCESSORIAL_LABEL[a]}
+        <AccessorialHelp a={a} />
         {fixed && <span data-es className="text-[11px] text-gray-500">(loading / unloading)</span>}
       </label>
     );

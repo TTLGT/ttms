@@ -143,6 +143,7 @@ const LABELS: Record<string, string> = {
   bolShowDockBoxes: 'Print all loading and count boxes on the BOL',
   accessorials: 'Accessorials',
   serviceCharges: 'Additional services',
+  carrierPayBreakdown: 'Carrier pay breakdown on the Dispatch Sheet',
   transportType: 'Transport type',
   laneMiles: 'Lane miles',
   laneMilesSource: 'Mileage method',
@@ -298,7 +299,8 @@ export function describeChangeValue(
       const name = c.service === 'other' ? c.label : ACCESSORIAL_LABEL[c.service];
       const by = c.arrangedBy ? `, arranged by ${SERVICE_ARRANGER_LABEL[c.arrangedBy]}` : '';
       const who = c.providerName ? ` (${c.providerName})` : '';
-      return `${name}${who} ${c.amount == null ? '(no amount)' : usd.format(c.amount)}${by}`;
+      const carrier = c.carrierAmount != null ? `, carrier gets ${usd.format(c.carrierAmount)}` : '';
+      return `${name}${who} ${c.amount == null ? '(no amount)' : usd.format(c.amount)}${by}${carrier}`;
     }).join('; '));
   }
   // One party as a string, several as a list (2026-11-12) — see DockAnswer.

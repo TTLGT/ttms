@@ -12,7 +12,7 @@ import type { PartySelection } from '@/components/parties/PartyCombobox';
 import CommodityItemsFields from '@/components/orders/CommodityItemsFields';
 import AccessorialsField from '@/components/orders/AccessorialsField';
 import TransportTypeField from '@/components/orders/TransportTypeField';
-import PriceAndTermsSection, { agreedRateFrom, blankPriceTerms, priceTermsForSave, priceTermsFromOrder, priceTermsProblem, servicesTotalOf, withDockArrangers, withIncludedFees } from '@/components/orders/PriceAndTermsSection';
+import PriceAndTermsSection, { agreedRateFrom, blankPriceTerms, carrierPayOf, carrierServicesTotalOf, priceTermsForSave, priceTermsFromOrder, priceTermsProblem, servicesTotalOf, withDockArrangers, withIncludedFees } from '@/components/orders/PriceAndTermsSection';
 import { subtotalOf } from '@/types/clientFees';
 import DockWorkFields, { BLANK_DOCK_WORK, dockWorkForSave, dockWorkFromOrder } from '@/components/orders/DockWorkFields';
 import type { DockWork } from '@/components/orders/DockWorkFields';
@@ -29,7 +29,7 @@ import { useIncompleteAddressPrompt } from '@/components/orders/IncompleteAddres
 import ExtraStopsFields, { afterRemoving, savedStopIndex, stopChoices, stopDraftsFrom, stopPartyIdsIn, stopsForAddressCheck, stopsForSave, stopsProblem } from '@/components/orders/ExtraStopsFields';
 import type { StopDraft } from '@/components/orders/ExtraStopsFields';
 import { useDateFormatters } from '@/lib/useDateFormatters';
-import { clientAddedInstructionsOf, commoditySummary, dockLinkedServices, orderAccessorials, withDockServices, serviceChargeLines, serviceChargesTotal, hasVehicleDetails, orderCommodityItems, remapItemStops, totalPieces, totalWeightLb, totalCommodityValue, orderDisplayNumber } from '@/types/order';
+import { carrierFreightPay, carrierServicesTotal, clientAddedInstructionsOf, commoditySummary, dockLinkedServices, orderAccessorials, withDockServices, serviceChargeLines, serviceChargesTotal, hasVehicleDetails, orderCommodityItems, remapItemStops, totalPieces, totalWeightLb, totalCommodityValue, orderDisplayNumber } from '@/types/order';
 import type { Accessorial, Order, Address, CommodityItem, StopKind } from '@/types/order';
 import type { Party, PartyRole } from '@/types/party';
 import { ROLE_LABEL } from '@/types/party';
@@ -145,9 +145,11 @@ export default function EditOrderPage() {
   // Worked out, not typed (2026-11-04): carrier pay + broker fee + additional services.
   const agreedRate = agreedRateFrom(priceTerms, effAccessorials, brokerFee, carrierPay);
   // Compared without fees: a rate with its fees included is not a mismatch.
+  // The carrier's freight, not its whole pay: what it is paid for a service it
+  // arranges is in carrier pay and, as the client's price, in the services too.
   const onFileMismatch = !!order && (Number(order.carrierPay) || 0) > 0 && Math.abs(
     subtotalOf(order)
-    - ((Number(order.carrierPay) || 0) + (Number(order.brokerFee) || 0) + serviceChargesTotal(serviceChargeLines(order))),
+    - (carrierFreightPay(order) + (Number(order.brokerFee) || 0) + serviceChargesTotal(serviceChargeLines(order))),
   ) >= 0.005;
 
   // Narrower than the right to edit the order at all — dispatch and finance can
@@ -241,10 +243,13 @@ export default function EditOrderPage() {
         // file (a BATS import with the column blank) gets the rest of its
         // rate, so opening it does not quietly drop the price to the fee.
         {
+          // The box is the carrier's Freight Transportation (2026-12-11): its
+          // pay less what it is paid for the services it arranges. The whole
+          // of carrier pay on any load without such a price.
           const onFile = Number(o.carrierPay) || 0;
           const rest = subtotalOf(o) - (Number(o.brokerFee) || 0)
             - serviceChargesTotal(serviceChargeLines(o));
-          const pay = onFile > 0 ? onFile : Math.max(0, Math.round(rest * 100) / 100);
+          const pay = onFile > 0 ? carrierFreightPay(o) : Math.max(0, Math.round(rest * 100) / 100);
           setCarrierPay(pay ? String(pay) : '');
         }
         setNotes({
@@ -439,11 +444,22 @@ export default function EditOrderPage() {
               agreedRate: withIncludedFees(Math.max(0, subtotalOf(order) + after - before), priceTerms),
             };
           })(),
+          // The same for carrier pay: a carrier-arranged service ticked or
+          // unticked here takes the carrier's price for it in or out of the
+          // pay, shifted from the figure on file for the same reason.
+          ...(() => {
+            const before = carrierServicesTotal(order);
+            const after = carrierServicesTotalOf(priceTerms, effAccessorials);
+            return before === after ? {} : {
+              carrierPay: Math.max(0, Math.round(((Number(order.carrierPay) || 0) + after - before) * 100) / 100),
+            };
+          })(),
         },
         price: {
           agreedRate,
           brokerFee:    parseFloat(brokerFee)  || 0,
-          carrierPay:   parseFloat(carrierPay) || 0,
+          // The box is the freight; the pay adds the carrier's services.
+          carrierPay:   carrierPayOf(priceTerms, effAccessorials, carrierPay),
           // A Price-only save sees the ticks on file, which is what counts.
           ...priceTermsForSave(priceTerms, effAccessorials),
         },

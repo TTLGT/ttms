@@ -45,18 +45,24 @@ import {
   cleanServiceCharges,
   isPaidService,
   serviceChargesTotal,
+  carrierServicesTotal,
 } from '@/types/order';
 import type { Accessorial, CommodityItem, Order, ServiceArranger, ServiceCharge } from '@/types/order';
 import { Plus, X } from 'lucide-react';
 import { Bi } from '@/components/spanish/Es';
 import ProviderPicker, { type ProviderChoice } from '@/components/providers/ProviderPicker';
 import { providerServiceForAccessorial } from '@/types/provider';
+import { AccessorialHelp } from '@/components/orders/AccessorialsField';
 
 const INPUT =
   'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400';
 
 /** A charge typed by hand, while it is being edited — the label may still be blank. */
-interface OtherCharge { label: string; amount: number | null; arrangedBy: ServiceArranger | null; provider?: ProviderChoice }
+interface OtherCharge {
+  label: string; amount: number | null; arrangedBy: ServiceArranger | null; provider?: ProviderChoice;
+  /** What the carrier is paid for it, when the carrier arranges it — see ServiceCharge.carrierAmount. */
+  carrierAmount?: number | null;
+}
 
 /** The provider fields as stored on a line: both, or neither. */
 function providerFields(p: ProviderChoice | undefined): Pick<ServiceCharge, 'providerId' | 'providerName'> {
@@ -86,7 +92,18 @@ export interface PriceTerms {
   serviceArrangers: Partial<Record<Accessorial, ServiceArranger | null>>;
   /** Who does the work, from the 3rd-party directory — kept the same way. */
   serviceProviders: Partial<Record<Accessorial, ProviderChoice>>;
+  /**
+   * What the carrier is paid for each service it arranges (2026-12-11), kept
+   * the same way. Saved only on a line the carrier arranges.
+   */
+  serviceCarrierCosts: Partial<Record<Accessorial, number | null>>;
   otherCharges: OtherCharge[];
+  /**
+   * Break carrier pay down on the Dispatch Sheet — Order.carrierPayBreakdown.
+   * Null until somebody ticks or unticks it, which reads as no and is not
+   * written, so saving an older load logs no change nobody made.
+   */
+  carrierBreakdown: boolean | null;
 }
 
 export function blankPriceTerms(): PriceTerms {
@@ -100,7 +117,9 @@ export function blankPriceTerms(): PriceTerms {
     serviceCosts: {},
     serviceArrangers: {},
     serviceProviders: {},
+    serviceCarrierCosts: {},
     otherCharges: [],
+    carrierBreakdown: null,
   };
 }
 
@@ -109,9 +128,13 @@ export function priceTermsFromOrder(o: Partial<Order>): PriceTerms {
   const serviceCosts: PriceTerms['serviceCosts'] = {};
   const serviceArrangers: PriceTerms['serviceArrangers'] = {};
   const serviceProviders: PriceTerms['serviceProviders'] = {};
+  const serviceCarrierCosts: PriceTerms['serviceCarrierCosts'] = {};
   for (const c of charges) {
     if (c.service === 'other') continue;
     serviceCosts[c.service] = c.amount;
+    // Null, not the client's price, when none was saved: a load from before
+    // carrier prices existed must not gain one just by being opened and saved.
+    serviceCarrierCosts[c.service] = c.carrierAmount ?? null;
     serviceArrangers[c.service] = c.arrangedBy ?? null;
     if (c.providerId) serviceProviders[c.service] = { providerId: c.providerId, providerName: c.providerName };
   }
@@ -125,11 +148,14 @@ export function priceTermsFromOrder(o: Partial<Order>): PriceTerms {
     serviceCosts,
     serviceArrangers,
     serviceProviders,
+    serviceCarrierCosts,
     otherCharges: charges.filter((c) => c.service === 'other')
       .map((c) => ({
         label: c.label ?? '', amount: c.amount, arrangedBy: c.arrangedBy ?? null,
+        carrierAmount: c.carrierAmount ?? null,
         provider: c.providerId ? { providerId: c.providerId, providerName: c.providerName } : undefined,
       })),
+    carrierBreakdown: typeof o.carrierPayBreakdown === 'boolean' ? o.carrierPayBreakdown : null,
   };
 }
 
@@ -145,11 +171,16 @@ export function priceTermsFromOrder(o: Partial<Order>): PriceTerms {
  * ones, so a save never reads as a change for the order alone.
  */
 export function priceTermsForSave(t: PriceTerms, accessorials: readonly Accessorial[]): Pick<Order,
-  'clientPayment' | 'carrierPayment' | 'brokerFeeTerms' | 'specialTerms' | 'complexTerms' | 'serviceCharges' | 'clientFeeMode'> {
+  'clientPayment' | 'carrierPayment' | 'brokerFeeTerms' | 'specialTerms' | 'complexTerms' | 'serviceCharges' | 'clientFeeMode'
+  | 'carrierPayBreakdown'> {
   const complex = t.complexTerms.enabled;
   // A client-arranged service is always $0, whatever is left in its box.
   const priced = (by: ServiceArranger | null | undefined, amount: number | null | undefined) =>
     notOurCharge(by) ? 0 : amount ?? null;
+  // Only a carrier-arranged line carries the carrier's price, and only once
+  // there is one — absent is "not priced yet" (ServiceCharge.carrierAmount).
+  const carrierPriced = (by: ServiceArranger | null | undefined, amount: number | null | undefined) =>
+    by === 'carrier' && amount != null ? { carrierAmount: amount } : {};
   const serviceCharges: ServiceCharge[] = [
     ...accessorials.filter((a) => isPaidService(a)
         && (t.serviceCosts[a] != null || t.serviceArrangers[a] || t.serviceProviders[a]?.providerId))
@@ -157,11 +188,13 @@ export function priceTermsForSave(t: PriceTerms, accessorials: readonly Accessor
         service: a,
         amount: priced(t.serviceArrangers[a], t.serviceCosts[a]),
         arrangedBy: t.serviceArrangers[a] ?? null,
+        ...carrierPriced(t.serviceArrangers[a], t.serviceCarrierCosts[a]),
         ...providerFields(t.serviceProviders[a]),
       })),
     ...t.otherCharges.filter((c) => c.label.trim())
       .map((c): ServiceCharge => ({
         service: 'other', label: c.label.trim(), amount: priced(c.arrangedBy, c.amount), arrangedBy: c.arrangedBy,
+        ...carrierPriced(c.arrangedBy, c.carrierAmount),
         ...providerFields(c.provider),
       })),
   ];
@@ -173,6 +206,7 @@ export function priceTermsForSave(t: PriceTerms, accessorials: readonly Accessor
     complexTerms: complex ? cleanComplexTerms(t.complexTerms) : null,
     serviceCharges,
     ...(t.clientFeeMode ? { clientFeeMode: t.clientFeeMode } : {}),
+    ...(t.carrierBreakdown !== null ? { carrierPayBreakdown: t.carrierBreakdown } : {}),
   };
 }
 
@@ -222,6 +256,25 @@ export function servicesTotalOf(t: PriceTerms, accessorials: readonly Accessoria
 }
 
 /**
+ * What the carrier is paid for the services it arranges, as they will be
+ * saved — the part of carrier pay that is not Freight Transportation.
+ */
+export function carrierServicesTotalOf(t: PriceTerms, accessorials: readonly Accessorial[]): number {
+  return carrierServicesTotal({ accessorials, serviceCharges: priceTermsForSave(t, accessorials).serviceCharges });
+}
+
+/**
+ * Carrier pay as saved (2026-12-11): the carrier's Freight Transportation,
+ * which is the box the form types, plus what it is paid for the services it
+ * arranges. Order.carrierPay stays the carrier's whole pay, so everything
+ * that reads it — payments, COD, the payment split, DAT — reads the same.
+ * On a load where the carrier arranges nothing, it is the typed figure.
+ */
+export function carrierPayOf(t: PriceTerms, accessorials: readonly Accessorial[], freight: string): number {
+  return round2((parseFloat(freight) || 0) + carrierServicesTotalOf(t, accessorials));
+}
+
+/**
  * What the client pays: carrier pay + broker fee + additional services
  * (2026-11-04). The single definition, used by both order forms for what
  * they save and by this section for what it shows. Before this the Agreed
@@ -233,7 +286,13 @@ export function agreedRateFrom(
   return withIncludedFees(subtotalFrom(t, accessorials, brokerFee, carrierPay), t);
 }
 
-/** The price before payment-method fees: carrier pay + broker fee + services. */
+/**
+ * The price before payment-method fees: carrier pay + broker fee + services.
+ *
+ * `carrierPay` here is the box the form types — the carrier's Freight
+ * Transportation. What the carrier is paid for a service it arranges is not
+ * added: the client pays that service's own price, on its line, instead.
+ */
 export function subtotalFrom(
   t: PriceTerms, accessorials: readonly Accessorial[], brokerFee: string, carrierPay: string,
 ): number {
@@ -315,7 +374,15 @@ export default function PriceAndTermsSection({
   }, []);
 
   const fee = parseFloat(brokerFee) || 0;
-  const pay = parseFloat(carrierPay) || 0;
+  // `carrierPay` is the box: the carrier's Freight Transportation. What the
+  // carrier is paid in all is that plus its services — carrierPayOf().
+  const freight = parseFloat(carrierPay) || 0;
+  const carrierServices = carrierServicesTotalOf(terms, accessorials);
+  const pay = carrierPayOf(terms, accessorials, carrierPay);
+  // Whether the carrier arranges anything, priced or not: that is when the
+  // box is the freight rather than the whole pay, and the sheet has a choice.
+  const carrierArranges = accessorials.some((a) => isPaidService(a) && terms.serviceArrangers[a] === 'carrier')
+    || terms.otherCharges.some((o) => o.label.trim() && o.arrangedBy === 'carrier');
   const services = servicesTotalOf(terms, accessorials);
   const subtotal = subtotalFrom(terms, accessorials, brokerFee, carrierPay);
   const rate = withIncludedFees(subtotal, terms);
@@ -354,8 +421,8 @@ export default function PriceAndTermsSection({
             ...quotePrefillFromItems(commodities ?? []),
             // The calculator prices the move, so it is given (and gives back)
             // the move: carrier pay and fee, without the additional services.
-            customerPrice: pay + fee > 0 ? pay + fee : null,
-            driverPay: pay > 0 ? pay : null,
+            customerPrice: freight + fee > 0 ? freight + fee : null,
+            driverPay: freight > 0 ? freight : null,
           })}
           onApply={(r) => {
             onBrokerFee(String(r.brokerFee));
@@ -369,9 +436,17 @@ export default function PriceAndTermsSection({
           made of, so the link lands on this row and focuses Carrier Pay. */}
       <div id="field-agreedRate" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
-          <label data-es className="block text-xs font-medium text-gray-600 mb-1">Carrier Pay (USD)</label>
+          {/* The same box either way. It is named for what it holds: the
+              carrier's whole pay, until the carrier arranges a service, when
+              it becomes the freight and the pay is worked out below. */}
+          <label data-es className="block text-xs font-medium text-gray-600 mb-1">
+            {carrierArranges ? 'Freight Transportation (USD)' : 'Carrier Pay (USD)'}
+          </label>
           <MoneyInput value={carrierPay} onChange={onCarrierPay}
             placeholder="0.00" className={INPUT} />
+          {carrierArranges && (
+            <p data-es className="text-xs text-gray-500 mt-1">The carrier&apos;s pay for moving the freight, before the services it arranges.</p>
+          )}
         </div>
         <div>
           <label data-es className="block text-xs font-medium text-gray-600 mb-1">Broker Fee (USD)</label>
@@ -384,7 +459,7 @@ export default function PriceAndTermsSection({
             {rate > 0 ? usd(rate) : '—'}
           </div>
           <p className="text-xs text-gray-500 mt-1">
-            Carrier pay + broker fee{services > 0 ? ` + ${usd(services)} additional services` : ''}
+            {carrierArranges ? 'Freight transportation' : 'Carrier pay'} + broker fee{services > 0 ? ` + ${usd(services)} additional services` : ''}
             {feesIn && clientFeeSum > 0 ? ` + ${usd(clientFeeSum)} payment fees` : ''}. What the client pays
             {!feesIn && clientFeeSum > 0 ? `, plus ${usd(clientFeeSum)} in payment fees charged on top` : ''}.
           </p>
@@ -393,24 +468,19 @@ export default function PriceAndTermsSection({
 
       {mismatch && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          The Total Tariff on file is {usd(storedAgreedRate!)}, but carrier pay, broker fee and additional services
+          The Total Tariff on file is {usd(storedAgreedRate!)}, but {carrierArranges ? 'freight transportation' : 'carrier pay'}, broker fee and additional services
           add up to {usd(rate)}. Saving will make the Total Tariff {usd(rate)}. If {usd(storedAgreedRate!)} is the
           price the client agreed, change Carrier Pay or Broker Fee until the total matches.
         </p>
       )}
 
-      <ServiceChargesFields
-        accessorials={accessorials}
-        costs={terms.serviceCosts}
-        onCosts={(serviceCosts) => set({ serviceCosts })}
-        arrangers={terms.serviceArrangers}
-        onArrangers={(serviceArrangers) => set({ serviceArrangers })}
-        providers={terms.serviceProviders}
-        onProviders={(serviceProviders) => set({ serviceProviders })}
-        others={terms.otherCharges}
-        onOthers={(otherCharges) => set({ otherCharges })}
-        dockLinked={dockLinked}
-      />
+      <ServiceChargesFields accessorials={accessorials} terms={terms} set={set} dockLinked={dockLinked} />
+
+      {carrierArranges && (
+        <CarrierPayBox freight={freight} services={carrierServices} total={pay}
+          breakdown={terms.carrierBreakdown === true}
+          onBreakdown={(carrierBreakdown) => set({ carrierBreakdown })} />
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div id="field-clientPayment">
@@ -652,18 +722,33 @@ function ClientFeeModeField({ mode, fees, onChange }: {
  * typed by hand. Their total is one of the three parts the Total Tariff is
  * added up from — see agreedRateFrom().
  */
-function ServiceChargesFields({ accessorials, costs, onCosts, arrangers, onArrangers, providers, onProviders, others, onOthers, dockLinked }: {
+function ServiceChargesFields({ accessorials, terms, set, dockLinked }: {
   accessorials: readonly Accessorial[];
-  costs: PriceTerms['serviceCosts'];
-  onCosts: (c: PriceTerms['serviceCosts']) => void;
-  arrangers: PriceTerms['serviceArrangers'];
-  onArrangers: (a: PriceTerms['serviceArrangers']) => void;
-  providers: PriceTerms['serviceProviders'];
-  onProviders: (p: PriceTerms['serviceProviders']) => void;
-  others: OtherCharge[];
-  onOthers: (o: OtherCharge[]) => void;
+  terms: PriceTerms;
+  set: (patch: Partial<PriceTerms>) => void;
   dockLinked: Partial<Record<Accessorial, ServiceArranger | null>>;
 }) {
+  const { serviceCosts: costs, serviceArrangers: arrangers, serviceProviders: providers,
+    serviceCarrierCosts: carrierCosts, otherCharges: others } = terms;
+  const onProviders = (serviceProviders: PriceTerms['serviceProviders']) => set({ serviceProviders });
+  const onOthers = (otherCharges: OtherCharge[]) => set({ otherCharges });
+  /*
+   * The carrier's price starts as a copy of the client's and follows it while
+   * the two are the same (a straight pass-through, the usual case), so it
+   * takes no typing; once it is typed differently it is left alone.
+   */
+  const follows = (carrier: number | null | undefined, client: number | null | undefined) =>
+    carrier == null || carrier === client;
+  const setCost = (a: Accessorial, v: number | null) => set({
+    serviceCosts: { ...costs, [a]: v },
+    ...(arrangers[a] === 'carrier' && follows(carrierCosts[a], costs[a])
+      ? { serviceCarrierCosts: { ...carrierCosts, [a]: v } } : {}),
+  });
+  const setArranger = (a: Accessorial, v: ServiceArranger | null) => set({
+    serviceArrangers: { ...arrangers, [a]: v },
+    ...(v === 'carrier' && carrierCosts[a] == null && costs[a] != null
+      ? { serviceCarrierCosts: { ...carrierCosts, [a]: costs[a] } } : {}),
+  });
   const paid = accessorials.filter(isPaidService);
   const lines = [
     ...paid.map((a) => ({ amount: notOurCharge(arrangers[a]) ? 0 : costs[a] ?? null })),
@@ -671,7 +756,14 @@ function ServiceChargesFields({ accessorials, costs, onCosts, arrangers, onArran
   ];
   const total = serviceChargesTotal(lines);
   const setOther = (i: number, patch: Partial<OtherCharge>) =>
-    onOthers(others.map((o, j) => (j === i ? { ...o, ...patch } : o)));
+    onOthers(others.map((o, j) => {
+      if (j !== i) return o;
+      const next = { ...o, ...patch };
+      // The same following rule as a ticked service's line.
+      if ('amount' in patch && next.arrangedBy === 'carrier' && follows(o.carrierAmount, o.amount)) next.carrierAmount = patch.amount;
+      if (patch.arrangedBy === 'carrier' && o.carrierAmount == null && o.amount != null) next.carrierAmount = o.amount;
+      return next;
+    }));
   const full = paid.length + others.length >= MAX_SERVICE_CHARGES;
 
   return (
@@ -681,8 +773,8 @@ function ServiceChargesFields({ accessorials, costs, onCosts, arrangers, onArran
         <p className="text-xs text-gray-500 mt-0.5">
           <Bi>What each service costs the client. Added to carrier pay and the broker fee to make the Total Tariff. Tick
           a service under Freight → Additional Services and its line appears here; add anything rarer by hand. The
-          client&apos;s SA and invoice list each service with its price; the Dispatch Sheet names them without
-          prices. Say who arranges each one — TTL, the client, the shipper, the consignee or the carrier. One the
+          client&apos;s SA and invoice list each service with its price; the Dispatch Sheet names them, and prices
+          only the ones the carrier arranges, with the carrier&apos;s own price. Say who arranges each one — TTL, the client, the shipper, the consignee or the carrier. One the
           client, the shipper or the consignee arranges costs $0, and the SA says who arranges it in place of a
           price. A service used for loading or unloading is arranged by whoever Loading and Unloading says hires it.</Bi>
         </p>
@@ -694,7 +786,7 @@ function ServiceChargesFields({ accessorials, costs, onCosts, arrangers, onArran
 
       {paid.map((a) => (
         <div key={a} className={ROW}>
-          <span className="text-sm text-gray-700">{ACCESSORIAL_LABEL[a]}</span>
+          <span className="inline-flex items-center gap-1.5 text-sm text-gray-700">{ACCESSORIAL_LABEL[a]}<AccessorialHelp a={a} /></span>
           {a in dockLinked && dockLinked[a] ? (
             // Decided by who hires the help at the dock — one fact, one place.
             <div className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-700"
@@ -703,14 +795,18 @@ function ServiceChargesFields({ accessorials, costs, onCosts, arrangers, onArran
               <span data-es className="block text-[11px] text-gray-500">From Loading and Unloading</span>
             </div>
           ) : (
-            <ArrangerSelect value={arrangers[a] ?? null} onChange={(v) => onArrangers({ ...arrangers, [a]: v })} />
+            <ArrangerSelect value={arrangers[a] ?? null} onChange={(v) => setArranger(a, v)} />
           )}
           <CostInput arrangedBy={arrangers[a] ?? null}
-            value={costs[a] ?? null} onChange={(v) => onCosts({ ...costs, [a]: v })} />
+            value={costs[a] ?? null} onChange={(v) => setCost(a, v)} />
           {/* No remove here: the line belongs to the tick box in Freight. */}
           <span />
           <ProviderRow arrangedBy={arrangers[a] ?? null} service={a}
             value={providers[a] ?? {}} onChange={(v) => onProviders({ ...providers, [a]: v })} />
+          {arrangers[a] === 'carrier' && (
+            <CarrierCostRow value={carrierCosts[a] ?? null}
+              onChange={(v) => set({ serviceCarrierCosts: { ...carrierCosts, [a]: v } })} />
+          )}
         </div>
       ))}
 
@@ -734,6 +830,9 @@ function ServiceChargesFields({ accessorials, costs, onCosts, arrangers, onArran
           </button>
           <ProviderRow arrangedBy={o.arrangedBy} service="other"
             value={o.provider ?? {}} onChange={(v) => setOther(i, { provider: v })} />
+          {o.arrangedBy === 'carrier' && (
+            <CarrierCostRow value={o.carrierAmount ?? null} onChange={(v) => onOthers(others.map((x, j) => (j === i ? { ...x, carrierAmount: v } : x)))} />
+          )}
         </div>
       ))}
       <datalist id="other-charge-suggestions">
@@ -817,6 +916,57 @@ function CostInput({ arrangedBy, value, onChange }: {
   return (
     <MoneyInput value={value == null ? '' : String(value)} onChange={(v) => onChange(money(v))}
       placeholder="0.00" className={INPUT} />
+  );
+}
+
+/**
+ * What the carrier is paid for a service it arranges (2026-12-11), under the
+ * line. Part of carrier pay, not of the Total Tariff — the client pays the
+ * line's own price. Blank is "not priced yet", which the Dispatch Sheet's
+ * review points out; 0 is "the carrier covers it out of the freight".
+ */
+function CarrierCostRow({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+  return (
+    <div className="col-span-2 sm:col-start-1 sm:col-end-4 -mt-1 mb-1 flex flex-wrap items-center gap-2 rounded-lg border border-violet-200 bg-violet-50/60 px-3 py-2">
+      <span data-es className="text-xs font-medium text-violet-800">Carrier gets</span>
+      <MoneyInput value={value == null ? '' : String(value)} onChange={(v) => onChange(money(v))}
+        placeholder="0.00" className={`${INPUT} w-36`} />
+      <span className="text-xs text-gray-600">
+        <Bi>Paid to the carrier inside Carrier Pay. Follows the client&apos;s price until you type a different one.</Bi>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Carrier pay worked out, and whether the Dispatch Sheet shows how — drawn
+ * only when the carrier arranges a service (2026-12-11). Unticked, the sheet
+ * prints the one total with a line saying it covers those services.
+ */
+function CarrierPayBox({ freight, services, total, breakdown, onBreakdown }: {
+  freight: number; services: number; total: number; breakdown: boolean; onBreakdown: (on: boolean) => void;
+}) {
+  return (
+    <div id="field-carrierPay" className="rounded-lg border border-violet-200 bg-violet-50/40 p-4 space-y-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <p data-es className="text-sm font-semibold text-gray-800">Carrier Pay (auto)</p>
+        <p className="text-lg font-semibold tabular-nums text-gray-900">{usd(total)}</p>
+      </div>
+      <p className="text-xs text-gray-600">
+        Freight transportation {usd(freight)} + services the carrier arranges {usd(services)}. What the carrier is paid in all.
+      </p>
+      <label className="flex items-start gap-2 text-sm text-gray-700">
+        <input type="checkbox" checked={breakdown} onChange={(e) => onBreakdown(e.target.checked)}
+          className="mt-0.5 rounded border-gray-300 text-brand-600 focus:ring-brand-400" />
+        <span>
+          <span data-es className="font-medium">Show the breakdown on the Dispatch Sheet</span>
+          <span className="block text-xs text-gray-500">
+            <Bi>Ticked, the carrier sees Freight Transportation and each service with its price. Unticked, they see one
+            Carrier Pay total, with a note that it includes the services they arrange.</Bi>
+          </span>
+        </span>
+      </label>
+    </div>
   );
 }
 

@@ -63,8 +63,10 @@ interface Props {
   accessorials?: string[];
   /** A crane, a tow… as labels, on their own line. See SignFormData.services. */
   services?: string[];
-  /** The client's rate line by line, adding up to `rate`. See SignFormData.charges. */
+  /** The rate (or a carrier's pay) line by line, adding up to `rate`. See SignFormData.charges. */
   charges?: { label: string; amount: string }[];
+  /** Under a carrier's one total: what it covers. See SignFormData.payNote. */
+  payNote?: string;
   /**
    * The terms this link was sent with: the copy on the token, or the old
    * standard wording for a link sent before that party's terms were a
@@ -207,7 +209,7 @@ function StopList({ title, stops }: { title: string; stops: ConfirmationStop[] }
 
 export default function SignForm({
   token, type, orderNumber, partyName, driverName, commodity, weight, pieces, dimensions,
-  originStr, destinationStr, pickupDate, deliveryDate, rate, notes, instructions, dockWork, accessorials, services, charges,
+  originStr, destinationStr, pickupDate, deliveryDate, rate, notes, instructions, dockWork, accessorials, services, charges, payNote,
   terms, stops, freight, equipment, payment, totalWithFees, validUntil, sentByName, sentByEmail,
   brokerName, brokerEmail, brokerPhone,
   version, revisedNote, preview,
@@ -436,9 +438,11 @@ export default function SignForm({
           {services && services.length > 0 && <DetailRow label="Additional services" value={services.join(', ')} />}
           {(charges ?? []).map((l, i) => <DetailRow key={`${i}-${l.label}`} label={l.label} value={l.amount} />)}
           <div className="flex justify-between pt-3 mt-1 border-t-2 border-gray-200">
-            <span className="text-sm font-bold text-gray-700 uppercase tracking-wide">{rateLabel}</span>
+            <span className="text-sm font-bold text-gray-700 uppercase tracking-wide">{charges?.length ? `${rateLabel} (total)` : rateLabel}</span>
             <span className="text-xl font-bold text-gray-900">{rate}</span>
           </div>
+          {/* What the one total covers, when it is not broken down — sheets from 2026-12-11. */}
+          {!isClient && payNote && <p className="mt-1 text-xs text-gray-600 text-right">{payNote}</p>}
           {/* How the carrier is paid — on carrier links sent from 2026-12-07. */}
           {!isClient && payment?.method && <DetailRow label="Payment method" value={payment.method} />}
           {!isClient && payment?.fee && <DetailRow label="Payment fee" value={payment.fee} />}

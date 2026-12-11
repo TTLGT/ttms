@@ -32,9 +32,18 @@ export interface SignFormData {
    * The client's rate line by line — Freight Transportation, then each priced
    * additional service — adding up to `rate`. Client links sent from
    * 2026-11-04 with a priced service only; absent otherwise, and the rate is
-   * shown as one figure as it always was. Never on a carrier link.
+   * shown as one figure as it always was.
+   *
+   * On a carrier link (2026-12-11), the carrier's pay the same way — Freight
+   * Transportation and each service the carrier arranges — only when the load
+   * chose to break it down (carrierChargeLines()).
    */
   charges?: { label: string; amount: string }[];
+  /**
+   * Under a carrier's one total, when it covers services the carrier
+   * arranges — carrierAllInclusiveNote(). Carrier links from 2026-12-11 only.
+   */
+  payNote?: string;
   /**
    * The order's notes as a link sent before 2026-10-14 was shown them, when
    * the one Notes box went on everything. '' on every link since: notes are
@@ -153,13 +162,15 @@ export function signFormData(data: Record<string, any>): SignFormData {
     pickupDate: formatLongDateRange(data.pickupDate, data.pickupDateEnd),
     deliveryDate: formatLongDateRange(data.deliveryDate, data.deliveryDateEnd),
     rate: currency(isClient ? data.agreedRate : data.carrierPay),
-    charges: isClient && Array.isArray(data.charges)
+    // Each link carries only its own party's lines, so no filter on the type.
+    charges: Array.isArray(data.charges)
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       ? data.charges.filter((l: any) => l && typeof l.label === 'string' && typeof l.amount === 'number')
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         // A service the client arranges carries words, not a price.
         .map((l: any) => ({ label: l.label, amount: typeof l.note === 'string' && l.note ? l.note : currency(l.amount) }))
       : undefined,
+    payNote: !isClient && typeof data.payNote === 'string' && data.payNote ? data.payNote : undefined,
     notes: data.notes || '',
     instructions: typeof data.specialInstructions === 'string' ? data.specialInstructions : '',
     signerInstructions: typeof data.signerInstructions === 'string' ? data.signerInstructions : '',

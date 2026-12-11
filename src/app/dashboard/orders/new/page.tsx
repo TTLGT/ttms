@@ -17,7 +17,7 @@ import { DEFAULT_RECORD_REGION } from '@/lib/phone';
 import CommodityItemsFields from '@/components/orders/CommodityItemsFields';
 import AccessorialsField from '@/components/orders/AccessorialsField';
 import TransportTypeField from '@/components/orders/TransportTypeField';
-import PriceAndTermsSection, { agreedRateFrom, blankPriceTerms, priceTermsForSave, priceTermsProblem, withDockArrangers } from '@/components/orders/PriceAndTermsSection';
+import PriceAndTermsSection, { agreedRateFrom, blankPriceTerms, carrierPayOf, priceTermsForSave, priceTermsProblem, withDockArrangers } from '@/components/orders/PriceAndTermsSection';
 import DockWorkFields, { BLANK_DOCK_WORK, dockWorkForSave } from '@/components/orders/DockWorkFields';
 import type { DockWork } from '@/components/orders/DockWorkFields';
 import type { PriceTerms } from '@/components/orders/PriceAndTermsSection';
@@ -316,7 +316,9 @@ function NewOrderForm() {
         podStoragePath: null,
         agreedRate,
         brokerFee:    parseFloat(brokerFee)  || 0,
-        carrierPay:   parseFloat(carrierPay) || 0,
+        // The box is the carrier's Freight Transportation; the pay is that plus
+        // what the carrier is paid for the services it arranges.
+        carrierPay:   carrierPayOf(priceTerms, effAccessorials, carrierPay),
         ...notesAndInstructionsForSave(notes),
         ...priceTermsForSave(priceTerms, effAccessorials),
         ...loadFactsForSave(facts),

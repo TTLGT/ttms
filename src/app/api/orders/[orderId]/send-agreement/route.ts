@@ -17,7 +17,7 @@ import {
   archiveRound, buildSaReview, freezeReview, requestRef, roundRef, saGateFactsFor, sendEntry,
 } from '@/lib/saRequestsServer';
 import { cleanCcList, outstandingChecks } from '@/types/saRequest';
-import { arrangedServiceLabels, equipmentLabels, clientSignatureSatisfied, dimensionsSummary, dockEndProblem, dockWorkLines, orderCommodityItems, orderDeliveries, orderDisplayNumber, orderPickups, stopPlaces } from '@/types/order';
+import { arrangedServiceLabels, carrierAllInclusiveNote, carrierChargeLines, equipmentLabels, clientSignatureSatisfied, dimensionsSummary, dockEndProblem, dockWorkLines, orderCommodityItems, orderDeliveries, orderDisplayNumber, orderPickups, stopPlaces } from '@/types/order';
 import type { Order } from '@/types/order';
 
 type RouteContext = { params: Promise<{ orderId: string }> };
@@ -195,6 +195,11 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     : '—';
 
   const carrierPayment = carrierPaymentDetails(order);
+  // The pay line by line, or the one total with a note naming the services it
+  // covers — whichever the load chose (2026-12-11). Never both.
+  const carrierCharges = carrierChargeLines(order as Partial<Order>);
+  const payNote        = carrierAllInclusiveNote(order as Partial<Order>);
+  const usdOf = (n: number) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n);
   const payTermsStr    = [carrierPayment.method, carrierPayment.fee].filter(Boolean).join(' · ');
 
   const batch = adminDb.batch();
@@ -231,6 +236,14 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     // How and when the carrier is paid — carrierPaymentDetails(), never the
     // client's side. Absent on carrier links sent before 2026-12-07.
     payment:      carrierPayment,
+    // Freight Transportation and each carrier-arranged service, adding up to
+    // carrierPay — the carrier's own figures only. Absent, and the pay shown
+    // as one figure, on sheets sent before 2026-12-11 and on any load that
+    // does not break it down.
+    ...(carrierCharges.length ? { charges: carrierCharges } : {}),
+    // Under the total when it is not broken down and the carrier arranges a
+    // service. Absent on sheets sent before 2026-12-11.
+    ...(payNote ? { payNote } : {}),
     carrierName:  carrier.companyName,
     driverName:   order.driverName   || '',
     // The carrier's instructions. Never the order's notes, which are internal;
@@ -290,6 +303,8 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
       pickupStr,
       deliveryStr,
       formattedPay:     payStr,
+      payLines:         carrierCharges.map((l) => ({ label: l.label, amount: usdOf(l.amount) })),
+      payNote,
       payTerms:         payTermsStr,
       payParts:         carrierPayment.parts,
       signUrl: link,
@@ -406,6 +421,10 @@ function buildEmailHtml(p: {
   pickupStr: string;
   deliveryStr: string;
   formattedPay: string;
+  /** The pay line by line, when the load breaks it down — carrierChargeLines(). */
+  payLines: { label: string; amount: string }[];
+  /** The all-inclusive line under the total, or ''. */
+  payNote: string;
   /** Carrier Pay Terms and any fee the carrier pays, or ''. */
   payTerms: string;
   /** On a complex load, the payments that touch the carrier. */
@@ -452,6 +471,8 @@ function buildEmailHtml(p: {
           <td style="padding:10px 16px;font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:1px">Carrier Pay</td>
           <td style="padding:10px 16px;font-size:18px;color:#111827;font-weight:700">${p.formattedPay}</td>
         </tr>
+        ${p.payLines.map((l) => row(esc(l.label), esc(l.amount), '#f9fafb')).join('')}
+        ${p.payNote ? `<tr style="background:#fff"><td colspan="2" style="padding:0 16px 10px;font-size:12px;color:#6b7280">${esc(p.payNote)}</td></tr>` : ''}
         ${p.payTerms ? row('Payment', esc(p.payTerms), '#f9fafb') : ''}
         ${p.payParts.map((part) => row(esc(part.label),
           `${esc(part.amount)}${[part.terms, part.fee].filter(Boolean).map((x) => `<br><span style="font-size:12px;color:#6b7280">${esc(x!)}</span>`).join('')}`,

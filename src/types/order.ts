@@ -534,6 +534,12 @@ export const ACCESSORIALS = [
   // an existing key would make every sent SA with two ticked read as changed.
   'towing', 'cleaning', 'mechanic', 'auto_parts', 'scaling', 'forklift', 'crane',
   'rigging', 'storage', 'lumper',
+  // Split out of "Pilot car / escort" (2026-12-11). In trucking "escort" on
+  // its own usually means a pilot car, so the separate service is the one
+  // that really is different: police or state troopers, booked through the
+  // state and billed apart. Appended for the reason above; the existing
+  // `pilot_car` key keeps its ticks and now reads "Pilot car".
+  'police_escort',
 ] as const;
 export type Accessorial = typeof ACCESSORIALS[number];
 export const ACCESSORIAL_LABEL: Record<Accessorial, string> = {
@@ -550,7 +556,7 @@ export const ACCESSORIAL_LABEL: Record<Accessorial, string> = {
   residential:     'Residential pickup or delivery',
   appointment:     'Appointment required',
   team_drivers:    'Team drivers',
-  pilot_car:       'Pilot car / escort',
+  pilot_car:       'Pilot car',
   oversize_permit: 'Oversize permit',
   hazmat:          'Hazmat endorsement',
   twic:            'TWIC card',
@@ -564,7 +570,39 @@ export const ACCESSORIAL_LABEL: Record<Accessorial, string> = {
   rigging:         'Rigging',
   storage:         'Storage',
   lumper:          'Lumper (unloading crew)',
+  police_escort:   'Police escort',
 };
+
+/**
+ * A line of explanation for an option whose name is easy to mix up, shown on
+ * hover in the forms (2026-12-11). Screen help only — never printed.
+ */
+export const ACCESSORIAL_HELP: Partial<Record<Accessorial, string>> = {
+  pilot_car: 'A private car with a certified driver that travels in front of or behind an oversize load, with '
+    + 'banners and flags, warning traffic and checking clearances. Also called an escort vehicle. Usually '
+    + 'booked by the carrier from a pilot car company. Two cars (front and rear) are still one line: put the '
+    + 'total for both.',
+  police_escort: 'Police officers or state troopers travelling with the load. Some states require it for very '
+    + 'large loads, on certain roads or in cities. Unlike a pilot car, they can stop traffic and close lanes. '
+    + 'Booked through the state or local police and billed separately, usually by the hour.',
+};
+
+/**
+ * Labels as they stood when a fingerprint was first taken over them. The
+ * SA's rate fingerprint (its charge lines) and the BOL's fingerprint hash
+ * printed labels, so rewording one would hold every sent SA, and outdate
+ * every BOL, that carries it — with nothing on the load having changed.
+ * Fingerprints read labels through fingerprintLabel(); the documents print
+ * ACCESSORIAL_LABEL. Add a line here whenever a stored key's label changes.
+ */
+const FINGERPRINTED_LABEL: Partial<Record<Accessorial, string>> = {
+  pilot_car: 'Pilot car / escort',
+};
+
+/** The label a fingerprint hashes for an accessorial — see FINGERPRINTED_LABEL. */
+export function fingerprintLabel(a: Accessorial): string {
+  return FINGERPRINTED_LABEL[a] ?? ACCESSORIAL_LABEL[a];
+}
 
 export function isAccessorial(v: unknown): v is Accessorial {
   return typeof v === 'string' && (ACCESSORIALS as readonly string[]).includes(v);
@@ -578,7 +616,7 @@ export function isAccessorial(v: unknown): v is Accessorial {
  * is extra. Adding a key here is free; it only decides where the box is drawn.
  */
 export const PAID_SERVICES: readonly Accessorial[] = [
-  'pilot_car', 'oversize_permit',
+  'pilot_car', 'police_escort', 'oversize_permit',
   'towing', 'cleaning', 'mechanic', 'auto_parts', 'scaling', 'forklift', 'crane',
   'rigging', 'storage', 'lumper',
 ];
@@ -615,6 +653,18 @@ export interface ServiceCharge {
   amount: number | null;
   /** Whose job it is to arrange it. Null or absent for "not said yet". */
   arrangedBy?: ServiceArranger | null;
+  /**
+   * What the carrier is paid for it, when the carrier arranges it
+   * (2026-12-11). Part of `carrierPay`, which stays the carrier's whole pay:
+   * the carrier's Freight Transportation is carrierPay less these
+   * (carrierFreightPay()). Kept only on a carrier-arranged line, and absent —
+   * never 0 — for "not priced yet", so a load from before it existed reads as
+   * all of its carrier pay being freight, exactly as it did.
+   *
+   * Separate from `amount` because the two need not match: the client may pay
+   * more for a pilot car than the carrier is paid for it.
+   */
+  carrierAmount?: number;
   /**
    * Who does the work, from the 3rd-party directory (src/types/provider.ts),
    * when one is picked (2026-11-06) — the mechanic, the tow, the pilot car.
@@ -689,6 +739,11 @@ export function cleanServiceCharges(raw: unknown): ServiceCharge[] {
     // The client (or a facility) arranging it means we charge nothing for it
     // — always, so a figure left in the box from before cannot reach the rate.
     if (notOurCharge(arrangedBy)) amount = 0;
+    // Only the carrier is paid for a service through carrier pay; on any other
+    // line a figure left from before would quietly move the carrier's pay.
+    const cn = typeof c.carrierAmount === 'number' ? c.carrierAmount : NaN;
+    const carrier = arrangedBy === 'carrier' && Number.isFinite(cn) && cn >= 0
+      ? { carrierAmount: Math.round(cn * 100) / 100 } : {};
     // Same shape check as cleanDockHelp(): an id is only ever a Firestore id.
     const providerId = typeof c.providerId === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(c.providerId) ? c.providerId : '';
     const provider = providerId
@@ -696,10 +751,10 @@ export function cleanServiceCharges(raw: unknown): ServiceCharge[] {
       : {};
     if (c.service === 'other') {
       const label = typeof c.label === 'string' ? c.label.trim().slice(0, MAX_CHARGE_LABEL) : '';
-      if (label) out.push({ service: 'other', label, amount, arrangedBy, ...provider });
+      if (label) out.push({ service: 'other', label, amount, arrangedBy, ...carrier, ...provider });
     } else if (isAccessorial(c.service) && isPaidService(c.service) && !seen.has(c.service)) {
       seen.add(c.service);
-      out.push({ service: c.service, amount, arrangedBy, ...provider });
+      out.push({ service: c.service, amount, arrangedBy, ...carrier, ...provider });
     }
     if (out.length >= MAX_SERVICE_CHARGES) break;
   }
@@ -712,6 +767,8 @@ export interface ServiceChargeLine {
   label: string;
   amount: number | null;
   arrangedBy: ServiceArranger | null;
+  /** What the carrier is paid for it — null unless the carrier arranges it and it is priced. */
+  carrierAmount: number | null;
   /** The provider picked for it, if any. Shown on screen only — see ServiceCharge. */
   providerId: string | null;
   providerName: string | null;
@@ -724,6 +781,8 @@ export interface ServiceChargeLine {
  */
 export function serviceChargeLines(
   o: { accessorials?: unknown; serviceCharges?: unknown } | null | undefined,
+  /** Name each service as fingerprints hash it (fingerprintLabel()), not as it prints. */
+  opts: { fingerprint?: boolean } = {},
 ): ServiceChargeLine[] {
   const stored = cleanServiceCharges(o?.serviceCharges);
   const ticked = orderAccessorials(o).filter(isPaidService);
@@ -731,13 +790,15 @@ export function serviceChargeLines(
     ...ticked.map((s) => {
       const c = stored.find((x) => x.service === s);
       return {
-        service: s, label: ACCESSORIAL_LABEL[s], amount: c?.amount ?? null, arrangedBy: c?.arrangedBy ?? null,
+        service: s, label: opts.fingerprint ? fingerprintLabel(s) : ACCESSORIAL_LABEL[s],
+        amount: c?.amount ?? null, arrangedBy: c?.arrangedBy ?? null, carrierAmount: c?.carrierAmount ?? null,
         providerId: c?.providerId ?? null, providerName: c?.providerName ?? null,
       };
     }),
     ...stored.filter((c) => c.service === 'other')
       .map((c) => ({
         service: 'other' as const, label: c.label ?? '', amount: c.amount, arrangedBy: c.arrangedBy ?? null,
+        carrierAmount: c.carrierAmount ?? null,
         providerId: c.providerId ?? null, providerName: c.providerName ?? null,
       })),
   ];
@@ -803,8 +864,10 @@ export const FREIGHT_TRANSPORTATION_LABEL = 'Freight Transportation';
  */
 export function clientChargeLines(
   o: { agreedRate?: unknown; accessorials?: unknown; serviceCharges?: unknown } | null | undefined,
+  /** For the SA's rate fingerprint — see fingerprintLabel(). */
+  opts: { fingerprint?: boolean } = {},
 ): ClientChargeLine[] {
-  const services = serviceChargeLines(o).filter(inClientBreakdown);
+  const services = serviceChargeLines(o, opts).filter(inClientBreakdown);
   if (!services.length) return [];
   const rate = Number(o?.agreedRate) || 0;
   const logistics = Math.max(0, Math.round((rate - serviceChargesTotal(services)) * 100) / 100);
@@ -815,6 +878,90 @@ export function clientChargeLines(
       ? { label: l.label, amount: 0, note: arrangerNote(l.arrangedBy) }
       : { label: serviceWithArranger(l), amount: l.amount ?? 0 })),
   ];
+}
+
+/*
+ * The carrier's side of additional services (2026-12-11).
+ *
+ * A service the carrier arranges — a pilot car, a police escort, the permit — is
+ * paid to the carrier inside carrier pay. Before this, that cost had nowhere
+ * to go: either the broker folded it into Carrier Pay, where nobody could see
+ * it, or the client was charged for it and the carrier's share went
+ * unrecorded. Now each such line carries `carrierAmount`, and:
+ *
+ * - `carrierPay` stays the carrier's WHOLE pay. Payments, "driver paid",
+ *   COD, the payment split, DAT posts and the reports all read it, and none
+ *   of them had to change.
+ * - The form types the carrier's Freight Transportation and works carrier pay
+ *   out (carrierPayOf() in PriceAndTermsSection). The Total Tariff is that
+ *   freight + broker fee + the client's service prices — which is why the
+ *   client's SA did not change at all.
+ * - The Dispatch Sheet prints either the breakdown (`carrierPayBreakdown`)
+ *   or the one total with CARRIER_ALL_INCLUSIVE_NOTE naming what it covers.
+ */
+
+/** The carrier-arranged services on a load, in printed order. */
+export function carrierServiceLines(
+  o: { accessorials?: unknown; serviceCharges?: unknown } | null | undefined,
+): ServiceChargeLine[] {
+  return serviceChargeLines(o).filter((l) => l.arrangedBy === 'carrier');
+}
+
+/** What the carrier is paid for the services it arranges, to the cent. 0 when none is priced. */
+export function carrierServicesTotal(
+  o: { accessorials?: unknown; serviceCharges?: unknown } | null | undefined,
+): number {
+  return serviceChargesTotal(carrierServiceLines(o).map((l) => ({ amount: l.carrierAmount })));
+}
+
+/**
+ * The carrier's Freight Transportation: carrier pay less what it is paid for
+ * the services it arranges. On every load without a carrier price, the whole
+ * of carrier pay — which is how they read before this existed.
+ */
+export function carrierFreightPay(
+  o: { carrierPay?: unknown; accessorials?: unknown; serviceCharges?: unknown } | null | undefined,
+): number {
+  return Math.max(0, Math.round(((Number(o?.carrierPay) || 0) - carrierServicesTotal(o)) * 100) / 100);
+}
+
+/** One line of the carrier's breakdown on the Dispatch Sheet. */
+export interface CarrierChargeLine { label: string; amount: number }
+
+/**
+ * The Dispatch Sheet's pay, line by line — Freight Transportation, then each
+ * carrier-arranged service with a price — adding up to `carrierPay`. Empty
+ * unless the breakdown is ticked and some service is priced: the sheet then
+ * prints the one total, as it always has.
+ *
+ * Only the carrier's own figures, never `amount`: the client's price for the
+ * same service must not reach the carrier.
+ */
+export function carrierChargeLines(
+  o: { carrierPay?: unknown; carrierPayBreakdown?: unknown; accessorials?: unknown; serviceCharges?: unknown } | null | undefined,
+): CarrierChargeLine[] {
+  if (o?.carrierPayBreakdown !== true) return [];
+  const priced = carrierServiceLines(o).filter((l) => (l.carrierAmount ?? 0) > 0);
+  if (!priced.length) return [];
+  return [
+    { label: FREIGHT_TRANSPORTATION_LABEL, amount: carrierFreightPay(o) },
+    ...priced.map((l) => ({ label: l.label, amount: l.carrierAmount ?? 0 })),
+  ];
+}
+
+/**
+ * Under the one total on a Dispatch Sheet that does not break it down, when
+ * the carrier arranges anything: the pay covers those services, so they are
+ * not billed on top. Names them, so "the pilot car was extra" has an answer on
+ * the signed page. '' when the breakdown is printed or the carrier arranges
+ * nothing.
+ */
+export function carrierAllInclusiveNote(
+  o: { carrierPay?: unknown; carrierPayBreakdown?: unknown; accessorials?: unknown; serviceCharges?: unknown } | null | undefined,
+): string {
+  const lines = carrierServiceLines(o);
+  if (!lines.length || carrierChargeLines(o).length) return '';
+  return `All inclusive: this pay covers the services arranged by the carrier (${lines.map((l) => l.label).join(', ')}).`;
 }
 
 /** One line of the client's breakdown. `note`, when set, is printed instead of the amount. */
@@ -1583,6 +1730,14 @@ export interface Order {
    * Absent on every load from before it existed.
    */
   serviceCharges?: ServiceCharge[];
+  /**
+   * Print carrier pay line by line on the Dispatch Sheet — Freight
+   * Transportation and each carrier-arranged service — rather than as one
+   * total with an all-inclusive note (2026-12-11, carrierChargeLines()). A
+   * choice per load, from Price and Terms, offered only when the carrier
+   * arranges a service. Absent until somebody chooses, which reads as no.
+   */
+  carrierPayBreakdown?: boolean;
   /**
    * How the client pays us, and how the carrier is paid — each a copy of the
    * option chosen from Settings, fee and all. See `OrderPaymentTerms` for why

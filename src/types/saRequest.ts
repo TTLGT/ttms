@@ -467,6 +467,19 @@ export function saFixList(party: AgreementParty, review: SaReview, flagged: stri
       });
     });
   }
+  if (party === 'carrier') {
+    // The Dispatch Sheet pays the carrier for these inside carrier pay
+    // (2026-12-11); unpriced, the carrier's freight silently absorbs them.
+    // `=== null` on purpose: a review frozen before the field has none.
+    (review.services ?? []).filter((s) => s.arrangedBy === 'carrier' && s.carrierAmount === null).forEach((s, i) => {
+      out.push({
+        id: `cp-${i}`,
+        text: `${s.label}: arranged by the carrier, but no carrier price is entered. Enter what the carrier gets for it (0 if it is covered by the freight).`,
+        flagged: false,
+        target: { type: 'fact', key: 'services' },
+      });
+    });
+  }
   for (const key of flagged) {
     const c = reviewChecks(party).find((x) => x.key === key);
     // Already on the list with the reason TTMS found; once is enough.
@@ -693,6 +706,12 @@ export interface ReviewService {
   label: string;
   amount: number | null;
   arrangedBy: ServiceArranger | null;
+  /**
+   * What the carrier is paid for it, on a carrier-arranged line; null when
+   * not priced yet. Absent on reviews frozen before 2026-12-11, which are
+   * never flagged for it.
+   */
+  carrierAmount?: number | null;
   /** Where the provider came from: the line itself, or the Loading and Unloading answer. */
   via: 'service' | 'dock' | null;
   provider: ReviewProvider | null;

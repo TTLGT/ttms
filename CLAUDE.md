@@ -2029,6 +2029,25 @@ Carrier section and on Documents, a confirmation email to the carrier
 hand only once a `signed_ca` file is on the load** — enforced in
 `updateOrderAsCaller()`, the same as Client Signed.
 
+### Services the carrier arranges — priced on the carrier's side (2026-12-11)
+
+A pilot car, police escort or permit the **carrier** books is paid to the carrier
+inside carrier pay. Each such `serviceCharges` line carries `carrierAmount`
+beside the client's `amount` (they may differ). Rules in `src/types/order.ts`
+(`carrierFreightPay()`, `carrierChargeLines()`, `carrierAllInclusiveNote()`).
+
+- **`carrierPay` stays the carrier's whole pay.** The form types the carrier's
+  Freight Transportation and saves `carrierPayOf()`; the Total Tariff is that
+  freight + fee + the client's service prices, so the SA did not change.
+  Anything that splits carrier pay against the rate must use
+  `carrierFreightPay()`, or a carrier-arranged service is counted twice.
+- **The Dispatch Sheet breaks pay down only when `carrierPayBreakdown`** is
+  ticked; otherwise one total and a note naming the services it covers. Only
+  the carrier's own figures, never the client's price.
+- **Fingerprints hash labels as first written** (`fingerprintLabel()`). Renaming
+  a stored accessorial's label means a line in `FINGERPRINTED_LABEL`, or every
+  sent SA pricing it is held and every BOL printing it reads as outdated.
+
 ### Carrier vetting records — proof the carrier was checked (2026-10-28)
 
 Since *Montgomery v. Caribe Transport II* (Supreme Court, 2026-05-14) a broker

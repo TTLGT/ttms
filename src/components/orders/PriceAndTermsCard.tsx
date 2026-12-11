@@ -13,7 +13,7 @@ import {
   usd,
 } from '@/types/paymentMethod';
 import type { ComplexLeg, OrderPaymentTerms, PaymentSide } from '@/types/paymentMethod';
-import { SERVICE_ARRANGER_LABEL, arrangerNote, notOurCharge, serviceChargeLines, serviceChargesTotal } from '@/types/order';
+import { SERVICE_ARRANGER_LABEL, arrangerNote, carrierFreightPay, carrierServicesTotal, notOurCharge, serviceChargeLines, serviceChargesTotal } from '@/types/order';
 import type { Order } from '@/types/order';
 import { Bi } from '@/components/spanish/Es';
 import { CLIENT_FEE_MODE_LABEL, clientFeesOf, feeLabel, feeModeOf, feesTotal, subtotalOf } from '@/types/clientFees';
@@ -23,7 +23,7 @@ import { Hint, PartHeading } from './DetailBits';
 
 type Props = Pick<Order, 'agreedRate' | 'brokerFee' | 'carrierPay' | 'laneMiles'
   | 'clientPayment' | 'carrierPayment' | 'brokerFeeTerms' | 'specialTerms' | 'complexTerms' | 'clientFeeMode'
-  | 'accessorials' | 'serviceCharges'>;
+  | 'accessorials' | 'serviceCharges' | 'carrierPayBreakdown'>;
 
 /** Zero reads as "not set" here, as it always has on this card. */
 function money(n: number | null | undefined): string {
@@ -122,11 +122,18 @@ export default function PriceAndTermsCard({ order, action }: {
   const rate = order.agreedRate || 0;
   const pay = order.carrierPay || 0;
   const fee = order.brokerFee || 0;
+  // Carrier pay includes what the carrier is paid for the services it
+  // arranges (2026-12-11), and the services already count the client's price
+  // for them — so the bar takes the carrier's freight, or it would count the
+  // same pilot car twice.
+  const carrierServices = carrierServicesTotal(order);
+  const carrierFreight = carrierFreightPay(order);
+  const carrierArranges = services.some((s) => s.arrangedBy === 'carrier');
   const margin = rate > 0 && fee > 0 ? Math.round((fee / rate) * 1000) / 10 : null;
   // The bar shows the parts against each other, so it is drawn only when
   // there are at least two of them to compare.
   const parts = [
-    { key: 'carrier', label: 'Carrier pay', amount: pay, cls: 'bg-violet-500' },
+    { key: 'carrier', label: carrierServices > 0 ? 'Carrier freight' : 'Carrier pay', amount: carrierServices > 0 ? carrierFreight : pay, cls: 'bg-violet-500' },
     { key: 'fee', label: 'Broker fee', amount: fee, cls: 'bg-emerald-500' },
     { key: 'services', label: 'Services', amount: servicesTotal, cls: 'bg-amber-400' },
   ].filter((p) => p.amount > 0);
@@ -171,7 +178,10 @@ export default function PriceAndTermsCard({ order, action }: {
           extra={margin !== null ? `${margin}% of the rate` : null} />
         <FlowArrow />
         <FlowNode tone="violet" label="Carrier Pay" sub="What the carrier gets" value={money(order.carrierPay)}
-          extra={payPpm !== null ? `${usd(payPpm)} / mi` : null} />
+          extra={[
+            carrierServices > 0 ? `Freight ${usd(carrierFreight)} + services ${usd(carrierServices)}` : '',
+            payPpm !== null ? `${usd(payPpm)} / mi` : '',
+          ].filter(Boolean).join(' · ') || null} />
       </div>
 
       {parts.length > 1 && (
@@ -208,7 +218,8 @@ export default function PriceAndTermsCard({ order, action }: {
         <div className="mt-4 space-y-2">
           {services.map((s, i) => {
             const ours = !notOurCharge(s.arrangedBy);
-            const missing = !s.arrangedBy || (ours && s.amount == null);
+            const missing = !s.arrangedBy || (ours && s.amount == null)
+              || (s.arrangedBy === 'carrier' && s.carrierAmount == null);
             const provider = s.providerId ? (
               <Link href={`/dashboard/providers/${s.providerId}`} className="font-medium text-brand-600 hover:underline">
                 {s.providerName || 'the provider'}
@@ -231,6 +242,9 @@ export default function PriceAndTermsCard({ order, action }: {
                       {s.amount == null
                         ? <>No cost entered yet, so it adds {usd(0)} to the rate.</>
                         : <>Adds <span className="font-semibold tabular-nums">{usd(s.amount)}</span> to the rate.</>}
+                      {s.arrangedBy === 'carrier' && (s.carrierAmount == null
+                        ? <> No carrier price entered yet.</>
+                        : <> The carrier gets <span className="font-semibold tabular-nums">{usd(s.carrierAmount)}</span> for it, inside carrier pay.</>)}
                     </>
                   )}
                 </p>
@@ -240,6 +254,13 @@ export default function PriceAndTermsCard({ order, action }: {
           {services.length > 1 && (
             <p className="text-xs text-gray-500">
               Additional services: <span className="font-semibold tabular-nums text-gray-900">{usd(servicesTotal)}</span>
+            </p>
+          )}
+          {carrierArranges && (
+            <p className="text-xs text-gray-500">
+              {order.carrierPayBreakdown
+                ? <Bi>The Dispatch Sheet breaks carrier pay down: Freight Transportation and each service the carrier arranges.</Bi>
+                : <Bi>The Dispatch Sheet shows one carrier pay total, with a note that it includes the services the carrier arranges.</Bi>}
             </p>
           )}
           <Hint label="How services show to the client">

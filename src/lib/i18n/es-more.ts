@@ -1594,7 +1594,7 @@ export const ES_MORE: Record<string, string> = {
   "Pictures of the driver’s truck on file": 'Fotos del camión del conductor registradas',
   "Pictures, PDFs, documents — up to 25 MB each": 'Imágenes, PDF, documentos: hasta 25 MB cada uno',
   "Pilot": 'Piloto',
-  "Pilot car / escort": 'Vehículo piloto / escolta',
+  "Pilot car": 'Vehículo piloto',
   "Pin messages": 'Fijar mensajes',
   "Pin to room": 'Fijar en la sala',
   "Pin to the top of this list": 'Fijar arriba de esta lista',
@@ -3392,4 +3392,22 @@ export const ES_MORE: Record<string, string> = {
     'Se suman a la tarifa total. El SA y la factura no mencionan ninguna comisión.',
   'Kept out of the Total Tariff. The SA and invoice list each fee and the payment method that causes it, and the total with fees':
     'Quedan fuera de la tarifa total. El SA y la factura muestran cada comisión, el método de pago que la causa y el total con comisiones.',
+  // Carrier-arranged services and the carrier's breakdown (2026-12-11).
+  'Police escort': 'Escolta policial',
+  'Freight Transportation (USD)': 'Transporte de carga (USD)',
+  "The carrier's pay for moving the freight, before the services it arranges":
+    'Lo que se le paga al transportista por mover la carga, antes de los servicios que él gestiona.',
+  'Carrier gets': 'El transportista recibe',
+  "Paid to the carrier inside Carrier Pay. Follows the client's price until you type a different one":
+    'Se le paga al transportista dentro del pago al transportista. Sigue el precio del cliente hasta que escribas otro.',
+  'Carrier Pay (auto)': 'Pago al transportista (automático)',
+  'Show the breakdown on the Dispatch Sheet': 'Mostrar el desglose en la Dispatch Sheet',
+  'Ticked, the carrier sees Freight Transportation and each service with its price. Unticked, they see one Carrier Pay total, with a note that it includes the services they arrange':
+    'Marcado, el transportista ve Freight Transportation y cada servicio con su precio. Sin marcar, ve un solo total de pago, con una nota de que incluye los servicios que él gestiona.',
+  'The Dispatch Sheet breaks carrier pay down: Freight Transportation and each service the carrier arranges':
+    'La Dispatch Sheet desglosa el pago al transportista: Freight Transportation y cada servicio que él gestiona.',
+  'The Dispatch Sheet shows one carrier pay total, with a note that it includes the services the carrier arranges':
+    'La Dispatch Sheet muestra un solo total de pago al transportista, con una nota de que incluye los servicios que él gestiona.',
+  "What each service costs the client. Added to carrier pay and the broker fee to make the Total Tariff. Tick a service under Freight → Additional Services and its line appears here; add anything rarer by hand. The client's SA and invoice list each service with its price; the Dispatch Sheet names them, and prices only the ones the carrier arranges, with the carrier's own price. Say who arranges each one — TTL, the client, the shipper, the consignee or the carrier. One the client, the shipper or the consignee arranges costs $0, and the SA says who arranges it in place of a price. A service used for loading or unloading is arranged by whoever Loading and Unloading says hires it":
+    'Lo que cada servicio le cuesta al cliente. Se suma al pago al transportista y a la comisión del bróker para formar la tarifa total. Marca un servicio en Carga → Servicios adicionales y su línea aparece aquí; agrega a mano cualquier otro menos común. El SA y la factura del cliente muestran cada servicio con su precio; la Dispatch Sheet los nombra y solo pone precio a los que gestiona el transportista, con el precio del transportista. Indica quién gestiona cada uno: TTL, el cliente, el shipper, el consignee o el transportista. Uno que gestiona el cliente, el shipper o el consignee cuesta $0, y el SA dice quién lo gestiona en lugar de un precio. Un servicio usado para cargar o descargar lo gestiona quien Carga y descarga diga que lo contrata.',
 };

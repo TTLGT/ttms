@@ -237,7 +237,8 @@ orders/{orderId}
   driverLicenseStoragePath : string | null  // Firebase Storage path for DL upload
   agreedRate      : number          // USD
   brokerFee       : number          // USD
-  carrierPay      : number          // USD
+  carrierPay      : number          // USD — the carrier's WHOLE pay, services it arranges included
+  carrierPayBreakdown? : boolean    // Dispatch Sheet shows pay line by line; absent = one total + all-inclusive note
   notes           : string          // INTERNAL — staff only, printed on nothing (see below)
   carrierInstructions?    : string  // dispatch sheet + BOL
   clientInstructions?     : string  // quote + client load confirmation; part of its fingerprint
@@ -1293,11 +1294,13 @@ order is part of the SA's fingerprint.
 
 Some accessorials are a service the client pays for on top of the move —
 `PAID_SERVICES`: towing, cleaning, mechanic, auto parts, scaling, forklift,
-crane, rigging, storage, lumper, pilot car, oversize permit. The Freight form
+crane, rigging, storage, lumper, pilot car, police escort, oversize permit
+(police escort split out of "Pilot car / escort" on 2026-12-11 — the `pilot_car` key kept its
+ticks and now reads "Pilot car"). The Freight form
 draws them as a second group, **Additional Services**, and ticking one opens a
 cost line in Price and Terms. Anything rarer is typed there by hand.
 
-`serviceCharges` — an array of `{ service, label?, amount, arrangedBy }`.
+`serviceCharges` — an array of `{ service, label?, amount, arrangedBy, carrierAmount? }`.
 `service` is a `PAID_SERVICES` key, or `'other'` with its own `label` (80
 characters at most). `amount` is dollars or null for "not priced yet".
 `arrangedBy` is `ttl`, `client`, `shipper`, `consignee` or `carrier` — whose
@@ -1310,12 +1313,33 @@ Unloading below. At most 30 lines;
 `serviceChargeLines()`, never the field directly: a paid service's line
 counts only while its accessorial is ticked.
 
+`carrierAmount` (2026-12-11) is what the **carrier** is paid for a line the
+carrier arranges — kept on no other line, and absent (never 0) for "not
+priced yet". It is separate from `amount`, the client's price, because the two
+need not match. It is part of `carrierPay`: the carrier's Freight
+Transportation is `carrierPay − Σ carrierAmount` (`carrierFreightPay()`), so a
+load from before the field reads as all freight, exactly as it did.
+
+- **The form types the carrier's Freight Transportation**, and saves
+  `carrierPay` as that plus the carrier prices (`carrierPayOf()`). The box is
+  labelled "Carrier Pay" until the carrier arranges a service. Everything
+  that reads `carrierPay` (payments, COD, the payment split, DAT) is unchanged.
+- **The Dispatch Sheet** prints either the breakdown (`carrierPayBreakdown`,
+  `carrierChargeLines()`, copied onto the link as `charges`) or the one total
+  with `carrierAllInclusiveNote()` under it (`payNote` on the link). The
+  breakdown is part of the sheet's pay fingerprint, by key, appended only when
+  printed. The client's SA is unchanged.
+- **Labels are fingerprinted as first written** (`fingerprintLabel()`), so
+  renaming "Pilot car / escort" held no sent SA and outdated no BOL.
+
 - **`agreedRate` is worked out, not typed**: carrier pay + broker fee + the
   additional services (`agreedRateFrom()` in `PriceAndTermsSection.tsx`).
   Before 2026-11-04 the rate was typed and carrier pay was worked out from
   it; every load saved that way already adds up. A BATS import stored all
   three separately and may not — the edit form says so before a save
-  rewrites the rate. A Freight-only save that ticks or unticks a priced
+  rewrites the rate. "Carrier pay" here is the carrier's Freight
+  Transportation: the carrier's price for a service it arranges is not added
+  again, since the client's price for it already is. A Freight-only save that ticks or unticks a priced
   service shifts the rate on file by that cost.
 - **The client sees two kinds of line**, on the SA (signing page and signed
   PDF) and the invoice: **Freight Transportation** — carrier pay and broker fee,

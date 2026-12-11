@@ -25,7 +25,7 @@
  * /api/orders/{id}/bol-request. See src/lib/bolRequests.ts.
  */
 
-import { accessorialLabels, dockConditionsOf, dockEndOf,orderCommodityItems, orderDisplayNumber, type DockHelp, type Order } from './order';
+import { dockConditionsOf, dockEndOf, fingerprintLabel, orderAccessorials, orderCommodityItems, orderDisplayNumber, type DockHelp, type Order } from './order';
 
 export const BOL_REQUESTS_COLLECTION = 'bolRequests';
 
@@ -78,7 +78,9 @@ export function bolFingerprint(order: Record<string, unknown>): string {
       'trailerUnloadedBy', 'deliveryCountedBy', 'bolShowDockBoxes', 'carrierSignerName', 'carrierSignerIp',
     ),
     items:        orderCommodityItems(o),
-    accessorials: accessorialLabels(o),
+    // As first fingerprinted, so renaming a label (Pilot car / escort, 2026-12-11)
+    // does not make every BOL that printed it read as needing regenerating.
+    accessorials: orderAccessorials(o).map(fingerprintLabel),
     carrierSignedAt: secs(o.carrierSignedAt),
     // Who the 3rd party at each dock is (2026-11-06). Undefined, and so left
     // out of the string, when there is none — a BOL drawn before this does

@@ -8,7 +8,7 @@ import { diffFields, writeChange, type ChangeActor } from './recordHistory';
 import { archiveRound, bringIntoOrderRoom, newRoundId, requestRef, reviewersWhoSeeEverything } from './saRequestsServer';
 import { confirmationStops } from './loadConfirmationServer';
 import type { AgreementHold } from './clientAgreements';
-import { dimensionsSummary, dockWorkLines, orderAccessorials, serviceArrangerKeys, orderCommodityItems, orderDisplayNumber, type Order } from '@/types/order';
+import { carrierChargeLines, carrierFreightPay, carrierServiceLines, dimensionsSummary, dockWorkLines, orderAccessorials, serviceArrangerKeys, orderCommodityItems, orderDisplayNumber, type Order } from '@/types/order';
 import { orderTermsOf } from '@/types/agreementTerms';
 import { cleanCcList } from '@/types/saRequest';
 
@@ -76,12 +76,8 @@ export function carrierSectionHashes(order: AnyOrder): Record<CarrierSection, st
   const items = orderCommodityItems(order);
   return {
     carrier: sha(String(order.carrierId ?? '')),
-    // How the carrier is paid is part of the pay (2026-12-07). Appended only
-    // when the sheet would print any of it, so a sheet sent before then — or
-    // any load with no carrier pay terms — fingerprints exactly as it did.
-    pay:     saysAnything(carrierPaymentDetails(order))
-      ? sha([Number(order.carrierPay) || 0, carrierPaymentDetails(order)])
-      : sha(Number(order.carrierPay) || 0),
+    // The total, how it is paid, and its breakdown — see payPrint().
+    pay:     sha(payPrint(order)),
     stops:   sha(confirmationStops(order)),
     // The transport type is appended only when there is one, the same trick
     // the client's freight section uses for accessorials: a sheet sent before
@@ -97,6 +93,37 @@ export function carrierSectionHashes(order: AnyOrder): Record<CarrierSection, st
     notes:   sha(String(order.carrierInstructions ?? '').trim()),
     terms:   sha(orderTermsOf(order, 'carrier') ?? ''),
   };
+}
+
+/**
+ * What the pay section fingerprints. Each part is appended only when the
+ * sheet prints it, so a sheet sent before that part existed fingerprints
+ * exactly as it did and is not held for it:
+ *
+ * - how the carrier is paid (2026-12-07);
+ * - the pay line by line, when the sheet breaks it down (2026-12-11). The
+ *   carrier agrees to each figure, so moving money between the freight and a
+ *   service holds the sheet even when the total stands still — and ticking or
+ *   unticking the breakdown does too. Keys rather than labels, so rewording a
+ *   service holds nothing.
+ */
+function payPrint(order: AnyOrder): unknown {
+  const pay = Number(order.carrierPay) || 0;
+  const terms = carrierPaymentDetails(order);
+  const extra = [
+    ...(saysAnything(terms) ? [terms] : []),
+    ...(carrierChargeLines(order).length ? [carrierBreakdownKeys(order)] : []),
+  ];
+  return extra.length ? [pay, ...extra] : pay;
+}
+
+/** "pilot_car=500" for each service the breakdown prints, and the freight. */
+function carrierBreakdownKeys(order: AnyOrder): string[] {
+  return [
+    `freight=${carrierFreightPay(order)}`,
+    ...carrierServiceLines(order).filter((l) => (l.carrierAmount ?? 0) > 0)
+      .map((l) => `${l.service === 'other' ? `other:${l.label}` : l.service}=${l.carrierAmount}`),
+  ];
 }
 
 export function carrierContentHash(sections: Record<CarrierSection, string>): string {

@@ -394,8 +394,9 @@ function AgreementDocument({ d }: { d: SignedAgreementData }) {
             </View>
             <View style={s.panelBody}>
               {/* The tariff line by line — Freight Transportation and each priced
-                  additional service. Client links with a priced service only. */}
-              {!carrier && f.charges && f.charges.length > 0 ? (
+                  additional service. Client links with a priced service only;
+                  carrier links since 2026-12-11 when the load breaks pay down. */}
+              {f.charges && f.charges.length > 0 ? (
                 <View style={s.field}>
                   <Text style={s.label}>MADE UP OF</Text>
                   {f.charges.map((l, i) => (
@@ -403,6 +404,7 @@ function AgreementDocument({ d }: { d: SignedAgreementData }) {
                   ))}
                 </View>
               ) : null}
+              {carrier && f.payNote ? <Text style={[s.sub, { marginBottom: 4 }]}>{f.payNote}</Text> : null}
               {!carrier && <Field label="Payment method" value={f.payment?.method || 'As invoiced'} />}
               {/* A carrier's method only when the link carries one — sheets
                   sent before 2026-12-07 do not, and must not claim "as invoiced". */}

@@ -341,6 +341,7 @@ async function reviewServicesFor(order: Record<string, unknown>): Promise<Review
     const provider = pick ? found.get(pick.id) ?? null : null;
     return {
       label: l.label, amount: l.amount, arrangedBy: l.arrangedBy,
+      carrierAmount: l.arrangedBy === 'carrier' ? l.carrierAmount : null,
       via: pick?.via ?? null, provider, providerGone: Boolean(pick && !provider),
     };
   });

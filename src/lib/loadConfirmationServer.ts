@@ -118,6 +118,12 @@ export interface ConfirmationContent {
    * is no priced service, which is every link sent before 2026-11-04.
    */
   charges: ClientChargeLine[];
+  /**
+   * The same lines named as first fingerprinted (fingerprintLabel()), for
+   * the rate fingerprint only — so renaming a service's label does not hold
+   * every sent SA that prices it. `charges` is what prints.
+   */
+  chargesFingerprint: ClientChargeLine[];
   /** Who arranges which service — serviceArrangerKeys(). Empty until somebody is chosen. */
   serviceArrangers: string[];
   stops: ConfirmationStop[];
@@ -147,6 +153,7 @@ export function confirmationContent(order: AnyOrder): ConfirmationContent {
     clientId:   String(order.clientId ?? ''),
     agreedRate: Number(order.agreedRate) || 0,
     charges:    clientChargeLines(order),
+    chargesFingerprint: clientChargeLines(order, { fingerprint: true }),
     serviceArrangers: serviceArrangerKeys(order),
     stops:      confirmationStops(order),
     freight:    confirmationFreight(order),
@@ -178,7 +185,7 @@ export function sectionHashes(c: ConfirmationContent): Record<AgreementSection, 
     // a service's cost holds the link even when the total does not move.
     // Appended only when there is one, so every link sent before it existed
     // fingerprints exactly as it did.
-    rate:    c.charges.length ? sha([c.agreedRate, c.charges]) : sha(c.agreedRate),
+    rate:    c.chargesFingerprint.length ? sha([c.agreedRate, c.chargesFingerprint]) : sha(c.agreedRate),
     stops:   sha(c.stops),
     // Accessorials are what the truck must bring, so they are part of the
     // freight. Appended only when there are any: every link sent before they

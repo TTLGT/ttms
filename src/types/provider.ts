@@ -36,10 +36,13 @@ export const PROVIDER_PAYMENTS_SUBCOLLECTION = 'payments';
 
 export type ProviderService =
   | 'lumper' | 'forklift' | 'crane' | 'rigging' | 'pilot_car' | 'permits'
-  | 'storage' | 'towing' | 'repair' | 'tarping' | 'other';
+  | 'storage' | 'towing' | 'repair' | 'tarping' | 'other'
+  // Split from "Pilot car / escort" on 2026-12-11, like the order's service.
+  // A provider already tagged pilot_car keeps it.
+  | 'police_escort';
 
 export const PROVIDER_SERVICES: ProviderService[] = [
-  'lumper', 'forklift', 'crane', 'rigging', 'pilot_car', 'permits', 'storage', 'towing', 'repair', 'tarping', 'other',
+  'lumper', 'forklift', 'crane', 'rigging', 'pilot_car', 'police_escort', 'permits', 'storage', 'towing', 'repair', 'tarping', 'other',
 ];
 
 export const PROVIDER_SERVICE_LABEL: Record<ProviderService, string> = {
@@ -47,7 +50,8 @@ export const PROVIDER_SERVICE_LABEL: Record<ProviderService, string> = {
   forklift:  'Forklift',
   crane:     'Crane',
   rigging:   'Rigging crew',
-  pilot_car: 'Pilot car / escort',
+  pilot_car: 'Pilot car',
+  police_escort: 'Police escort',
   permits:   'Permits',
   storage:   'Storage / warehouse',
   towing:    'Towing',
@@ -68,7 +72,7 @@ export function providerServiceFor(help: DockHelpService | null | undefined): Pr
  * a towing outfit that also sends a mechanic must still be pickable.
  */
 const SERVICE_FOR_ACCESSORIAL: Partial<Record<Accessorial, ProviderService>> = {
-  pilot_car: 'pilot_car', oversize_permit: 'permits', towing: 'towing', mechanic: 'repair',
+  pilot_car: 'pilot_car', police_escort: 'police_escort', oversize_permit: 'permits', towing: 'towing', mechanic: 'repair',
   forklift: 'forklift', crane: 'crane', rigging: 'rigging', storage: 'storage', lumper: 'lumper',
 };
 export function providerServiceForAccessorial(a: Accessorial | 'other'): ProviderService | null {

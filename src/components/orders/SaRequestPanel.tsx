@@ -720,6 +720,9 @@ function ServiceProviders({ services, formatCalendarDate, onFix }: {
             <p className="text-gray-800">
               <span className="font-medium">{s.label}</span>
               {price && <span className="text-gray-500"> · {price}</span>}
+              {s.arrangedBy === 'carrier' && s.carrierAmount !== undefined && (
+                <span className="text-gray-500"> · {s.carrierAmount == null ? 'no carrier price entered' : `carrier gets ${usd(s.carrierAmount)}`}</span>
+              )}
               <span className="text-gray-500"> · {s.arrangedBy ? `arranged by ${SERVICE_ARRANGER_LABEL[s.arrangedBy]}` : 'nobody chosen to arrange it'}</span>
             </p>
             {p ? (
