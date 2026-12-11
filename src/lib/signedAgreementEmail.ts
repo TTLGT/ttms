@@ -4,7 +4,7 @@ import { recordEvent } from './recordHistory';
 import { clientAgreementRef } from './clientAgreements';
 import { signUrl } from './appUrl';
 import { agreementFileName, agreementPdf, voidNoteFor } from './signedAgreements';
-import { signatureTime } from './signed-agreement-pdf';
+import { signatureLocalTimes, signatureTime } from './signed-agreement-pdf';
 import { cleanCcList } from '@/types/saRequest';
 
 /**
@@ -62,6 +62,8 @@ export async function emailSignedAgreement(token: string): Promise<void> {
       signerName: String(d.signerName ?? ''),
       orderNumber,
       signedAt,
+      // The same lines the attached PDF prints, so the two never disagree.
+      localTimes: signatureLocalTimes(d.usedAt.toDate(), carrier ? null : d.clientAddress),
       version: typeof d.version === 'number' ? d.version : null,
       link: signUrl(token),
     }),
@@ -84,7 +86,7 @@ function esc(v: string): string {
 }
 
 function buildHtml(p: {
-  docName: string; heading: string; signerName: string; orderNumber: string; signedAt: string; version: number | null; link: string;
+  docName: string; heading: string; signerName: string; orderNumber: string; signedAt: string; localTimes: { label: string; value: string }[]; version: number | null; link: string;
 }) {
   return `<!DOCTYPE html>
 <html>
@@ -99,6 +101,9 @@ function buildHtml(p: {
       <p style="color:#374151;font-size:15px">
         Thank you for signing the ${esc(p.docName)} for shipment <strong>${esc(p.orderNumber)}</strong>${p.version ? ` (version ${p.version})` : ''}
         on ${esc(p.signedAt)}. Your signed copy is attached to this email as a PDF.
+      </p>
+      <p style="color:#6b7280;font-size:13px;line-height:1.5;margin-top:-6px">
+        ${p.localTimes.map((t) => `${esc(t.label)} ${esc(t.value)}`).join('<br>')}
       </p>
       <p style="color:#374151;font-size:14px;line-height:1.5">
         You can also download it again at any time from the same link you signed on.

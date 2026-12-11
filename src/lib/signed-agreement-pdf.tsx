@@ -2,6 +2,8 @@ import React from 'react';
 import { Document, Page, Text, View, StyleSheet, Image as PdfImage, Link, renderToBuffer } from '@react-pdf/renderer';
 import { COMPANY, TTL, logoFull, logoFullBox } from './pdfBrand';
 import type { SignFormData } from './signFormProps';
+import type { Address } from '@/types/order';
+import { timeZoneForAddress, zoneAbbreviation, zoneName } from './timeZones';
 
 /**
  * A signing link's agreement as a PDF — signed, or a plain copy of a version
@@ -28,6 +30,11 @@ export interface AgreementSignature {
   title: string;
   /** "October 9, 2026 at 3:14 PM UTC" */
   at: string;
+  /**
+   * The same moment on other clocks — Broker's time, and Client's time when
+   * the copy knows where the client is. See signatureLocalTimes().
+   */
+  localTimes?: { label: string; value: string }[];
   ip: string;
   device: string;
   esignConsent: boolean;
@@ -63,6 +70,42 @@ export function signatureTime(d: Date): string {
   const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
   return `${date} at ${time} UTC`;
 }
+
+/** "December 11, 2026 at 3:46 PM CST (Central Time)" — the moment on `zone`'s own clock. */
+export function zonedSignatureTime(d: Date, zone: string): string {
+  const date = d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: zone });
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone });
+  return `${date} at ${time} ${zoneAbbreviation(zone, d)} (${zoneName(zone)})`;
+}
+
+/**
+ * The signing moment as the two people involved would have read it off a
+ * wall clock. UTC stays the line of record — it means the same thing to
+ * anybody, a court included — and these sit under it as a convenience.
+ *
+ * - **Broker's time** is the office's, Guatemala, which never changes its
+ *   clocks (see OFFICE_UTC_OFFSET_MINUTES).
+ * - **Client's time** comes from the client's address *as stored on the link
+ *   when it was sent*, never the live party record: like everything else on
+ *   a signed copy, it is what was true then. It is where the company is, not
+ *   necessarily where the signer sat — the IP line beside it is the evidence
+ *   of that, and we deliberately do not geolocate it (that would send the
+ *   client's IP to a third party). An address that names no zone we know
+ *   gives no line rather than a guess. Carrier links store no address, so a
+ *   Dispatch Sheet gets the broker's line only.
+ *
+ * Drawn on demand like the rest of the PDF, so copies signed before this
+ * existed show it too; the fingerprint is over the stored record, not the
+ * printed text, so it does not move.
+ */
+export function signatureLocalTimes(d: Date, clientAddress?: Partial<Address> | null): { label: string; value: string }[] {
+  const lines = [{ label: "Broker's time:", value: zonedSignatureTime(d, BROKER_ZONE) }];
+  const clientZone = timeZoneForAddress(clientAddress);
+  if (clientZone) lines.push({ label: "Client's time:", value: zonedSignatureTime(d, clientZone) });
+  return lines;
+}
+
+const BROKER_ZONE = 'America/Guatemala';
 
 /** Pale navy for small capitals on a navy ground. */
 const ON_NAVY = '#aab8f0';
@@ -508,6 +551,7 @@ function AgreementDocument({ d }: { d: SignedAgreementData }) {
                   ['Signed by:', [sig.name, sig.title].filter(Boolean).join(', ')],
                   ['On behalf of:', f.partyName],
                   ['Signed on:', sig.at],
+                  ...(sig.localTimes ?? []).map((t) => [t.label, t.value]),
                   ['IP address:', sig.ip || 'not recorded'],
                   ['Device:', sig.device || 'not recorded'],
                   ['E-sign consent:', sig.esignConsent ? 'Given' : 'Not recorded'],

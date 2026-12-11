@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "74a04f0d3455bda1a5ab732f9709d709e6c98bcb",
+      "date": "2026-12-08T21:42:47-06:00",
+      "author": "erwindank",
+      "subject": "Delete reminder chat messages after two weeks. Once a night at 3am office time, the task reminder job also removes lines older than 14 days from each person's \"Your reminders\" room, which includes the Planner's 10:00 nudge and event invitations. The tasks, events and the room itself stay. CLAUDE.md and the Schema Guide match",
+      "body": ""
+    },
+    {
       "hash": "98080b220d4785f287fa8a6a006c88b7bc71fd40",
       "date": "2026-12-08T19:33:22-06:00",
       "author": "erwindank",

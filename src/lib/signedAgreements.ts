@@ -6,7 +6,7 @@ import { qrPng } from './qrCode';
 import type { AgreementParty } from '@/types/saRequest';
 import { signFormData } from './signFormProps';
 import {
-  generateSignedAgreementBuffer, signatureTime, type SignedAgreementData,
+  generateSignedAgreementBuffer, signatureLocalTimes, signatureTime, type SignedAgreementData,
 } from './signed-agreement-pdf';
 
 /**
@@ -211,6 +211,8 @@ export async function agreementPdf(data: Data, voidNote: string, token?: string)
       name: String(data.signerName ?? ''),
       title: String(data.signerTitle ?? ''),
       at: signatureTime(signedAt),
+      // Only a client link stores an address (send-shipper-agreement).
+      localTimes: signatureLocalTimes(signedAt, data.type === 'carrier_agreement' ? null : data.clientAddress),
       ip: String(data.signerIp ?? ''),
       device: String(data.signerDevice ?? ''),
       esignConsent: data.esignConsent === true,
