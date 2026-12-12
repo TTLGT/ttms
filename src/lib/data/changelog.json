@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "bcc6a5a9bdb2ade4234d9828f7b58b280dc2ab24",
+      "date": "2026-12-11T19:11:24-06:00",
+      "author": "erwindank",
+      "subject": "Tidy the Additional Services block in Price and Terms. The long paragraph above the lines is now one sentence, with the rules folded under \"How these work\". The lines sit under Service, Arranged by and Client pays headings, each service is its own box so its provider and carrier price read as belonging to it, the provider search is labelled \"Who does the work\", and \"Carrier gets\" sits directly under the client's price, saying \"Same as client\" while the two match. Nothing about how prices are worked out or saved changed",
+      "body": ""
+    },
+    {
       "hash": "89a6e5b5579f7397741cabe3b6a6575a62bcdcdb",
       "date": "2026-12-11T16:38:42-06:00",
       "author": "erwindank",

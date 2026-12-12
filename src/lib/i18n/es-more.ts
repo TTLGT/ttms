@@ -3426,4 +3426,8 @@ export const ES_MORE: Record<string, string> = {
     'Un servicio usado para cargar o descargar lo gestiona quien Carga y descarga diga que lo contrata.',
   'Who does the work': 'Quién hace el trabajo',
   'Same as client': 'Igual que el cliente',
+  // Complex terms balance (2026-12-11).
+  'Who pays whom on this load. These replace the carrier pay terms and broker fee terms. Each box below reads Balanced once the payments add up':
+    'Quién le paga a quién en esta carga. Reemplazan los términos de pago al transportista y de la comisión del bróker. Cada casilla de abajo dice Cuadra cuando los pagos suman lo que deben.',
+  'Balanced': 'Cuadra',
 };

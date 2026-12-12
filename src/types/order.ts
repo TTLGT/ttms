@@ -964,6 +964,67 @@ export function carrierAllInclusiveNote(
   return `All inclusive: this pay covers the services arranged by the carrier (${lines.map((l) => l.label).join(', ')}).`;
 }
 
+/**
+ * The service money TTL handles beyond the broker fee, for the complex-terms
+ * balance (2026-12-11). Before this the balance expected TTL to end up with
+ * the broker fee and nothing else, so a load where TTL hires the crane read
+ * as "collected $500 too much" when that $500 is owed to the crane company.
+ *
+ * - `payOut`: the client's price for a service TTL arranges (or nobody has
+ *   been named for yet). It reaches TTL and goes on to whoever does the work.
+ * - `margin`: on a service the carrier arranges, the client's price less the
+ *   carrier's. Usually 0; negative when the carrier is paid more than the
+ *   client is charged, which TTL absorbs.
+ *
+ * A service the client, shipper or consignee arranges moves no money through
+ * TTL and counts in neither.
+ */
+export function brokerServiceShares(
+  lines: readonly Pick<ServiceChargeLine, 'amount' | 'arrangedBy' | 'carrierAmount' | 'label'>[],
+): { payOut: number; margin: number; payOutLabels: string[] } {
+  let payOut = 0;
+  let margin = 0;
+  const payOutLabels: string[] = [];
+  for (const l of lines) {
+    if (notOurCharge(l.arrangedBy)) continue;
+    const amount = l.amount ?? 0;
+    if (l.arrangedBy === 'carrier') {
+      margin += amount - (l.carrierAmount ?? 0);
+    } else if (amount > 0) {
+      payOut += amount;
+      payOutLabels.push(l.label);
+    }
+  }
+  const cents = (n: number) => Math.round(n * 100) / 100;
+  return { payOut: cents(payOut), margin: cents(margin), payOutLabels };
+}
+
+/**
+ * What TTL keeps on the services the carrier arranges — the client's price
+ * less the carrier's. **It is part of the broker fee** (the office's rule,
+ * 2026-12-11): a police escort the client pays $700 for and the carrier gets
+ * $600 for adds $100 to it.
+ *
+ * So `brokerFee` on an order is the whole fee, this included, and the Total
+ * Tariff is carrier freight + (broker fee − this) + the client's service
+ * prices: the $100 is already inside the escort's $700, and adding it again
+ * through the fee would charge the client twice. The forms keep the fee
+ * *less* this as their state (brokerFeeBase()), so raising a service's price
+ * raises the fee with it rather than leaving the fee where it was.
+ */
+export function serviceMargin(
+  o: { accessorials?: unknown; serviceCharges?: unknown } | null | undefined,
+): number {
+  return brokerServiceShares(serviceChargeLines(o)).margin;
+}
+
+/** The broker fee less serviceMargin() — the part the Total Tariff adds up. */
+export function brokerFeeBase(
+  o: { brokerFee?: unknown; accessorials?: unknown; serviceCharges?: unknown } | null | undefined,
+): number {
+  return Math.round(((Number(o?.brokerFee) || 0) - serviceMargin(o)) * 100) / 100;
+}
+
 /** One line of the client's breakdown. `note`, when set, is printed instead of the amount. */
 export interface ClientChargeLine { label: string; amount: number; note?: string }
 

@@ -154,3 +154,32 @@ export function feeLabel(f: ClientFee, partLabel?: (leg: ComplexLeg) => string):
 function usdPlain(n: number): string {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n || 0);
 }
+
+/**
+ * Fees on a complex load that the client does not pay (2026-12-11): a leg
+ * whose method's fee TTL or the carrier absorbs. They move nothing the
+ * client pays, so the SA never shows them, but they come out of what that
+ * side ends up with — a $127 PayPal fee TTL absorbs leaves a $600 fee at
+ * $473. ComplexBalance shows them under each side; they never make a side
+ * read as unbalanced, because the deal was agreed before the fee.
+ *
+ * A client leg with no method of its own uses the Client Payment Method,
+ * the same fallback clientFeesOn() uses.
+ */
+export function absorbedFees(
+  complex: ComplexTerms,
+  clientPayment: OrderPaymentTerms | null | undefined,
+): { company: ClientFee[]; carrier: ClientFee[] } {
+  const out: { company: ClientFee[]; carrier: ClientFee[] } = { company: [], carrier: [] };
+  for (const leg of COMPLEX_LEGS) {
+    const base = Number(complex[leg]) || 0;
+    if (base <= 0) continue;
+    const own = legFeeTerms(complex.legTerms?.[leg]);
+    const t = own ?? (LEG_METHOD_SIDE[leg] === 'client' ? clientPayment ?? null : null);
+    if (!t || t.feeType === 'none' || t.feePayer === 'client') continue;
+    const amount = paymentFee(t, base);
+    if (amount <= 0) continue;
+    out[t.feePayer].push({ leg, methodName: t.methodName, rateLabel: feeRateLabel(t), percent: t.feeType === 'percent', base, amount });
+  }
+  return out;
+}

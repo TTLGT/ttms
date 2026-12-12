@@ -8,16 +8,15 @@ import {
   legTermsLine,
   paymentFee,
   perMile,
-  remainingBrokerFee,
-  remainingCarrierPay,
   usd,
 } from '@/types/paymentMethod';
 import type { ComplexLeg, OrderPaymentTerms, PaymentSide } from '@/types/paymentMethod';
-import { SERVICE_ARRANGER_LABEL, arrangerNote, carrierFreightPay, carrierServicesTotal, notOurCharge, serviceChargeLines, serviceChargesTotal } from '@/types/order';
+import ComplexBalance from '@/components/orders/ComplexBalance';
+import { SERVICE_ARRANGER_LABEL, arrangerNote, brokerServiceShares, carrierFreightPay, carrierServicesTotal, notOurCharge, serviceChargeLines, serviceChargesTotal } from '@/types/order';
 import type { Order } from '@/types/order';
 import { Bi } from '@/components/spanish/Es';
 import { CLIENT_FEE_MODE_LABEL, clientFeesOf, feeLabel, feeModeOf, feesTotal, subtotalOf } from '@/types/clientFees';
-import { ArrowRight, Banknote, CircleCheck, DollarSign, FileText, Route, TriangleAlert, Wrench } from 'lucide-react';
+import { ArrowRight, Banknote, DollarSign, FileText, Route, Wrench } from 'lucide-react';
 import { SectionHeading } from './OrderSection';
 import { Hint, PartHeading } from './DetailBits';
 
@@ -122,6 +121,11 @@ export default function PriceAndTermsCard({ order, action }: {
   const rate = order.agreedRate || 0;
   const pay = order.carrierPay || 0;
   const fee = order.brokerFee || 0;
+  // The fee holds what TTL keeps on services the carrier arranges
+  // (serviceMargin()); the services hold it too, at the client's price. The
+  // bar below takes it out of the services so it is drawn once, in the fee.
+  const feeTotal = fee;
+  const feeExtra = brokerServiceShares(services).margin;
   // Carrier pay includes what the carrier is paid for the services it
   // arranges (2026-12-11), and the services already count the client's price
   // for them — so the bar takes the carrier's freight, or it would count the
@@ -129,13 +133,13 @@ export default function PriceAndTermsCard({ order, action }: {
   const carrierServices = carrierServicesTotal(order);
   const carrierFreight = carrierFreightPay(order);
   const carrierArranges = services.some((s) => s.arrangedBy === 'carrier');
-  const margin = rate > 0 && fee > 0 ? Math.round((fee / rate) * 1000) / 10 : null;
+  const margin = rate > 0 && feeTotal > 0 ? Math.round((feeTotal / rate) * 1000) / 10 : null;
   // The bar shows the parts against each other, so it is drawn only when
   // there are at least two of them to compare.
   const parts = [
     { key: 'carrier', label: carrierServices > 0 ? 'Carrier freight' : 'Carrier pay', amount: carrierServices > 0 ? carrierFreight : pay, cls: 'bg-violet-500' },
     { key: 'fee', label: 'Broker fee', amount: fee, cls: 'bg-emerald-500' },
-    { key: 'services', label: 'Services', amount: servicesTotal, cls: 'bg-amber-400' },
+    { key: 'services', label: 'Services', amount: Math.round((servicesTotal - feeExtra) * 100) / 100, cls: 'bg-amber-400' },
   ].filter((p) => p.amount > 0);
   const partsTotal = parts.reduce((s, p) => s + p.amount, 0);
 
@@ -162,7 +166,7 @@ export default function PriceAndTermsCard({ order, action }: {
       <SectionHeading icon={DollarSign} tone="emerald" title="Price and Terms" action={action}
         summary={[
           `Rate ${money(order.agreedRate)}${ppm !== null ? ` (${usd(ppm)}/mi)` : ''}`,
-          `Fee ${money(order.brokerFee)}${margin !== null ? ` (${margin}%)` : ''}`,
+          `Fee ${usd(feeTotal)}${margin !== null ? ` (${margin}%)` : ''}`,
           `Carrier ${money(order.carrierPay)}`,
           servicesTotal > 0 ? `Services ${usd(servicesTotal)}` : '',
           order.clientPayment ? `Client pays by ${order.clientPayment.methodName}` : '',
@@ -174,8 +178,11 @@ export default function PriceAndTermsCard({ order, action }: {
         <FlowNode tone="indigo" label="Total Tariff" sub="What the client pays" value={money(order.agreedRate)}
           extra={ppm !== null ? `${usd(ppm)} / mi` : null} />
         <FlowArrow />
-        <FlowNode tone="emerald" label="Broker Fee" sub="What TTL keeps" value={money(order.brokerFee)}
-          extra={margin !== null ? `${margin}% of the rate` : null} />
+        <FlowNode tone="emerald" label="Broker Fee" sub="What TTL keeps" value={usd(feeTotal)}
+          extra={[
+            feeExtra !== 0 ? `${feeExtra > 0 ? 'Includes' : 'Less'} ${usd(Math.abs(feeExtra))} on services the carrier arranges` : '',
+            margin !== null ? `${margin}% of the rate` : '',
+          ].filter(Boolean).join(' · ') || null} />
         <FlowArrow />
         <FlowNode tone="violet" label="Carrier Pay" sub="What the carrier gets" value={money(order.carrierPay)}
           extra={[
@@ -329,20 +336,10 @@ export default function PriceAndTermsCard({ order, action }: {
           ) : (
             <p data-es className="text-sm text-gray-400">No payments entered.</p>
           )}
-          <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {([
-              ['Remaining Carrier Pay', remainingCarrierPay(complex, order.carrierPay)],
-              ['Remaining Broker Fee', remainingBrokerFee(complex, order.brokerFee)],
-            ] as const).map(([label, amount]) => (
-              <div key={label}
-                className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 ${amount === 0 ? 'border-green-200 bg-green-50 text-green-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                  {amount === 0 ? <CircleCheck className="h-4 w-4" /> : <TriangleAlert className="h-4 w-4" />}
-                  <span data-es>{label}</span>
-                </span>
-                <span className="font-semibold tabular-nums">{usd(amount)}</span>
-              </div>
-            ))}
+          <div className="mt-3">
+            <ComplexBalance terms={complex} subtotal={bases.agreedRate} carrierPay={order.carrierPay || 0}
+              brokerFee={order.brokerFee || 0} clientPayment={order.clientPayment}
+              {...brokerServiceShares(services)} />
           </div>
         </div>
       )}

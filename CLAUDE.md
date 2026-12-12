@@ -2044,6 +2044,20 @@ beside the client's `amount` (they may differ). Rules in `src/types/order.ts`
 - **The Dispatch Sheet breaks pay down only when `carrierPayBreakdown`** is
   ticked; otherwise one total and a note naming the services it covers. Only
   the carrier's own figures, never the client's price.
+- **What TTL keeps on such a service is broker fee** (the office's rule,
+  2026-12-11): the client's price less the carrier's (`serviceMargin()`).
+  `brokerFee` on the order is the **whole** fee, that included, so every
+  reader of it needed no change. The Total Tariff is therefore freight +
+  (broker fee − margin) + the client's service prices — the margin is
+  already inside the service's price. The forms hold the fee *less* the
+  margin as state (`brokerFeeBase()` on load, `brokerFeeOf()` on save) and
+  the Broker Fee box shows and takes the whole fee, so raising a service's
+  price raises the fee with it. The carrier never sees any of this.
+- **The complex-terms balance** (`ComplexBalance.tsx`) checks the client's
+  parts against the price before fees, the carrier against carrier pay, and
+  TTL against the broker fee plus what it pays on for services it
+  arranges (`brokerServiceShares()`). Fees TTL or the carrier absorb
+  (`absorbedFees()`) are shown, never counted as an imbalance.
 - **Fingerprints hash labels as first written** (`fingerprintLabel()`). Renaming
   a stored accessorial's label means a line in `FINGERPRINTED_LABEL`, or every
   sent SA pricing it is held and every BOL printing it reads as outdated.

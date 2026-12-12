@@ -433,24 +433,23 @@ export function blankComplexTerms(): ComplexTerms {
 }
 
 /**
- * What the carrier is still owed once every leg has moved: what it is paid
- * directly or through us, less anything it hands on to us. Zero means the
- * legs account for the whole carrier pay; negative means they overshoot it.
+ * What the carrier ends up with once every leg has moved: what it is paid
+ * directly or through us, less anything it hands on to us. Compared with
+ * carrier pay by ComplexBalance.
  */
-export function remainingCarrierPay(t: ComplexTerms, carrierPay: number): number {
-  const net = (t.customerPaysCarrier ?? 0) + (t.brokerPaysCarrier ?? 0) - (t.carrierPaysBroker ?? 0);
-  return round2((carrierPay || 0) - net);
+export function carrierReceives(t: ComplexTerms): number {
+  return round2((t.customerPaysCarrier ?? 0) + (t.brokerPaysCarrier ?? 0) - (t.carrierPaysBroker ?? 0));
 }
 
 /**
- * The same for our fee: everything that reaches us, less what we pass on to
- * the carrier. A load paid wholly through us (client pays us the rate, we pay
- * the carrier its share) comes out at zero on both sides, as it should.
+ * The same for TTL: everything that reaches us, less what we pass on to the
+ * carrier. A load paid wholly through us (client pays us the rate, we pay the
+ * carrier its share) leaves us exactly the broker fee plus any service money
+ * we handle — brokerServiceShares() in order.ts.
  */
-export function remainingBrokerFee(t: ComplexTerms, brokerFee: number): number {
-  const net = (t.customerPaysBroker ?? 0) + (t.customerPaysBroker2 ?? 0)
-    + (t.carrierPaysBroker ?? 0) - (t.brokerPaysCarrier ?? 0);
-  return round2((brokerFee || 0) - net);
+export function brokerKeeps(t: ComplexTerms): number {
+  return round2((t.customerPaysBroker ?? 0) + (t.customerPaysBroker2 ?? 0)
+    + (t.carrierPaysBroker ?? 0) - (t.brokerPaysCarrier ?? 0));
 }
 
 function round2(n: number): number {

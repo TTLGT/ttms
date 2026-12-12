@@ -20,8 +20,6 @@ import {
   feeRateLabel,
   paymentFee,
   perMile,
-  remainingBrokerFee,
-  remainingCarrierPay,
   usd,
 } from '@/types/paymentMethod';
 import type { ComplexLeg, ComplexTerms, FeePayer, LegTerms, OrderPaymentTerms, PaymentMethod, PaymentSide, PaymentWhen } from '@/types/paymentMethod';
@@ -46,7 +44,11 @@ import {
   isPaidService,
   serviceChargesTotal,
   carrierServicesTotal,
+  brokerServiceShares,
+  serviceChargeLines,
+  serviceMargin,
 } from '@/types/order';
+import ComplexBalance, { clientPaysInParts } from '@/components/orders/ComplexBalance';
 import type { Accessorial, CommodityItem, Order, ServiceArranger, ServiceCharge } from '@/types/order';
 import { Plus, X } from 'lucide-react';
 import { Bi } from '@/components/spanish/Es';
@@ -270,6 +272,15 @@ export function carrierServicesTotalOf(t: PriceTerms, accessorials: readonly Acc
  * that reads it — payments, COD, the payment split, DAT — reads the same.
  * On a load where the carrier arranges nothing, it is the typed figure.
  */
+/**
+ * The broker fee as saved: the form's state (the part the Total Tariff adds
+ * up) plus what TTL keeps on carrier-arranged services — serviceMargin().
+ */
+export function brokerFeeOf(t: PriceTerms, accessorials: readonly Accessorial[], brokerFee: string): number {
+  const margin = serviceMargin({ accessorials, serviceCharges: priceTermsForSave(t, accessorials).serviceCharges });
+  return round2((parseFloat(brokerFee) || 0) + margin);
+}
+
 export function carrierPayOf(t: PriceTerms, accessorials: readonly Accessorial[], freight: string): number {
   return round2((parseFloat(freight) || 0) + carrierServicesTotalOf(t, accessorials));
 }
@@ -388,11 +399,25 @@ export default function PriceAndTermsSection({
   const rate = withIncludedFees(subtotal, terms);
   const mismatch = storedAgreedRate != null && storedAgreedRate > 0 && Math.abs(storedAgreedRate - rate) >= 0.005;
   // A client fee is taken of the price before fees, so it never feeds on itself.
-  const bases = { agreedRate: subtotal, carrierPay: pay, brokerFee: fee };
   const clientFees = feesFrom(terms, subtotal);
   const clientFeeSum = feesTotal(clientFees);
   const feesIn = terms.clientFeeMode === 'included';
   const complex = terms.complexTerms;
+  const serviceShares = brokerServiceShares(serviceChargeLines({ accessorials, serviceCharges: priceTermsForSave(terms, accessorials).serviceCharges }));
+  const feeExtra = serviceShares.margin;
+  /*
+   * `brokerFee` (the prop, the form's state) is the fee less what TTL keeps on
+   * carrier-arranged services — the part the Total Tariff adds up. The box
+   * shows and takes the whole fee, which is what is saved (serviceMargin() in
+   * order.ts). Keeping the state as the part means raising a service's price
+   * raises the fee shown with it.
+   */
+  const feeTotal = round2(fee + feeExtra);
+  const bases = { agreedRate: subtotal, carrierPay: pay, brokerFee: feeTotal };
+  const onFeeBox = (v: string) => {
+    if (v.trim() === '' && feeExtra === 0) { onBrokerFee(''); return; }
+    onBrokerFee(String(round2((parseFloat(v) || 0) - feeExtra)));
+  };
 
   const set = (patch: Partial<PriceTerms>) => onTerms({ ...terms, ...patch });
   const setComplex = (patch: Partial<ComplexTerms>) => set({ complexTerms: { ...complex, ...patch } });
@@ -450,8 +475,15 @@ export default function PriceAndTermsSection({
         </div>
         <div>
           <label data-es className="block text-xs font-medium text-gray-600 mb-1">Broker Fee (USD)</label>
-          <MoneyInput value={brokerFee} onChange={onBrokerFee}
+          <MoneyInput value={brokerFee === '' && feeExtra === 0 ? '' : String(feeTotal)} onChange={onFeeBox}
             placeholder="0.00" className={INPUT} />
+          {feeExtra !== 0 && (
+            <p className="text-xs text-gray-500 mt-1">
+              {feeExtra > 0
+                ? `Includes ${usd(feeExtra)} kept on services the carrier arranges.`
+                : `Less ${usd(-feeExtra)} TTL covers on services the carrier arranges.`}
+            </p>
+          )}
         </div>
         <div>
           <label data-es className="block text-xs font-medium text-gray-600 mb-1">Total Tariff (auto)</label>
@@ -459,7 +491,7 @@ export default function PriceAndTermsSection({
             {rate > 0 ? usd(rate) : '—'}
           </div>
           <p className="text-xs text-gray-500 mt-1">
-            {carrierArranges ? 'Freight transportation' : 'Carrier pay'} + broker fee{services > 0 ? ` + ${usd(services)} additional services` : ''}
+            {carrierArranges ? 'Freight transportation' : 'Carrier pay'} + broker fee{services - feeExtra > 0 ? ` + ${usd(round2(services - feeExtra))} additional services${feeExtra !== 0 ? ' at the carrier\'s price (what TTL keeps on them is in the broker fee)' : ''}` : ''}
             {feesIn && clientFeeSum > 0 ? ` + ${usd(clientFeeSum)} payment fees` : ''}. What the client pays
             {!feesIn && clientFeeSum > 0 ? `, plus ${usd(clientFeeSum)} in payment fees charged on top` : ''}.
           </p>
@@ -526,8 +558,9 @@ export default function PriceAndTermsSection({
       </div>
 
       {complex.enabled && (
-        <ComplexTermsFields terms={complex} onChange={setComplex} carrierPay={pay} brokerFee={fee} methods={methods}
-          clientPayment={terms.clientPayment} fees={clientFees} />
+        <ComplexTermsFields terms={complex} onChange={setComplex} carrierPay={pay} brokerFee={feeTotal} methods={methods}
+          shares={serviceShares}
+          clientPayment={terms.clientPayment} fees={clientFees} subtotal={subtotal} />
       )}
 
       {clientFees.length > 0 && (
@@ -538,8 +571,12 @@ export default function PriceAndTermsSection({
   );
 }
 
-function ComplexTermsFields({ terms, onChange, carrierPay, brokerFee, methods, clientPayment, fees }: {
+function ComplexTermsFields({ terms, onChange, carrierPay, brokerFee, methods, clientPayment, fees, shares, subtotal }: {
   terms: ComplexTerms;
+  /** The price before payment fees — what the client's parts should add up to. */
+  subtotal: number;
+  /** The service money TTL handles beyond its fee — brokerServiceShares(). */
+  shares: ReturnType<typeof brokerServiceShares>;
   onChange: (patch: Partial<ComplexTerms>) => void;
   carrierPay: number;
   brokerFee: number;
@@ -549,12 +586,27 @@ function ComplexTermsFields({ terms, onChange, carrierPay, brokerFee, methods, c
   /** The client's fees, one per leg that carries one — clientFeesOn(). */
   fees: ClientFee[];
 }) {
-  const leftCarrier = remainingCarrierPay(terms, carrierPay);
-  const leftBroker = remainingBrokerFee(terms, brokerFee);
   // Kept while the amount is emptied and typed again in one sitting; the
   // save drops terms on a leg with no money (cleanComplexTerms()).
   const setLeg = (leg: ComplexLeg, patch: Partial<LegTerms>) =>
     onChange({ legTerms: { ...terms.legTerms, [leg]: { ...terms.legTerms?.[leg], ...patch } } });
+
+  /*
+   * "Fill in the rest" on an empty box, so nobody works the last payment out
+   * by hand (2026-12-11). Only where the answer is unambiguous: a payment
+   * from the client to us makes up whatever the client still owes, and
+   * Broker Pays Carrier whatever the carrier is still owed. Customer Pays
+   * Carrier and Carrier Pays Broker move both sides at once, so they get none.
+   */
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const restFor = (leg: ComplexLeg): number => {
+    if ((terms[leg] ?? 0) > 0) return 0;
+    if (leg === 'customerPaysBroker' || leg === 'customerPaysBroker2') return r2(subtotal - clientPaysInParts(terms));
+    if (leg === 'brokerPaysCarrier') {
+      return r2(carrierPay - (terms.customerPaysCarrier ?? 0) + (terms.carrierPaysBroker ?? 0));
+    }
+    return 0;
+  };
 
   return (
     <div className="rounded-lg border border-gray-200 bg-gray-50/60 p-4 space-y-4">
@@ -562,13 +614,11 @@ function ComplexTermsFields({ terms, onChange, carrierPay, brokerFee, methods, c
         <p data-es className="text-sm font-semibold text-gray-800">Complex Payment Terms</p>
         <p className="text-xs text-gray-500 mt-0.5">
           <Bi>Who pays whom on this load. These replace the carrier pay terms and broker fee terms.
-          Both remaining figures reach $0.00 once every dollar is accounted for.</Bi>
+          Each box below reads Balanced once the payments add up.</Bi>
         </p>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-        <Remaining label="Remaining Carrier Pay" amount={leftCarrier} />
-        <Remaining label="Remaining Broker Fee" amount={leftBroker} />
-      </div>
+      <ComplexBalance terms={terms} subtotal={subtotal} carrierPay={carrierPay} brokerFee={brokerFee}
+        clientPayment={clientPayment} {...shares} />
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {COMPLEX_LEGS.map((leg) => (
           <div key={leg}>
@@ -579,6 +629,12 @@ function ComplexTermsFields({ terms, onChange, carrierPay, brokerFee, methods, c
               placeholder="0.00"
               className={INPUT}
             />
+            {restFor(leg) > 0 && (
+              <button type="button" onClick={() => onChange({ [leg]: restFor(leg) })}
+                className="mt-1 text-xs font-medium text-brand-600 hover:text-brand-700">
+                Fill in the rest: {usd(restFor(leg))}
+              </button>
+            )}
             {(terms[leg] ?? 0) > 0 && (
               <LegTermsFields value={terms.legTerms?.[leg] ?? {}} methods={methods[LEG_METHOD_SIDE[leg]]}
                 onChange={(patch) => setLeg(leg, patch)} amount={terms[leg] ?? 0}
@@ -1008,13 +1064,3 @@ function CarrierPayBox({ freight, services, total, breakdown, onBreakdown }: {
   );
 }
 
-/** Green at zero, amber otherwise — a load with money unaccounted for should look it. */
-function Remaining({ label, amount }: { label: string; amount: number }) {
-  const settled = amount === 0;
-  return (
-    <div className={`rounded-lg border px-3 py-2 ${settled ? 'border-green-200 bg-green-50 text-green-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
-      <span className="text-xs font-medium">{label}: </span>
-      <span className="font-semibold">{usd(amount)}</span>
-    </div>
-  );
-}
