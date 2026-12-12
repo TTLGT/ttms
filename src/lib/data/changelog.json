@@ -1,6 +1,20 @@
 {
   "changes": [
     {
+      "hash": "89a6e5b5579f7397741cabe3b6a6575a62bcdcdb",
+      "date": "2026-12-11T16:38:42-06:00",
+      "author": "erwindank",
+      "subject": "Let a service the carrier arranges carry the carrier's price, and choose whether the Dispatch Sheet breaks carrier pay down. A pilot car, police escort or permit arranged by the carrier now has a \"Carrier gets\" box beside the client's price, which copies the client's price until a different one is typed. The first box in Price and Terms becomes Freight Transportation on such a load, and Carrier Pay is worked out as that plus the carrier's service prices, so payments, COD, DAT posts and reports read the same full amount as before and the client's SA is unchanged. A new tick box, off by default, prints Freight Transportation and each service on the Dispatch Sheet, its PDF and email; unticked, the sheet shows one total with a line saying it covers the services the carrier arranges. The order page and the change log show the carrier prices, and the Dispatch Sheet review lists a carrier-arranged service with no carrier price. \"Pilot car / escort\" is split into Pilot car and Police escort, on orders and in the providers directory, each with a hover explanation; sent SAs and BOLs are not held or marked outdated by the rename. CLAUDE.md and the Schema Guide match",
+      "body": ""
+    },
+    {
+      "hash": "b048fc808fc6db7e35e26870709e8dcc9d97135c",
+      "date": "2026-12-11T15:52:54-06:00",
+      "author": "erwindank",
+      "subject": "Show the signing time on the broker's and the client's clocks as well as UTC. A signed SA's Digital Signature Certificate, and the email sent with it, now add \"Broker's time\" (Guatemala) and \"Client's time\" (from the client's address as it was when the SA was sent) under the UTC line, which stays the line of record. A client address that names no known time zone gives no client line, and a Dispatch Sheet shows the broker's time only, since carrier links keep no address. Copies already signed show the new lines too, and their fingerprint does not change",
+      "body": ""
+    },
+    {
       "hash": "74a04f0d3455bda1a5ab732f9709d709e6c98bcb",
       "date": "2026-12-08T21:42:47-06:00",
       "author": "erwindank",

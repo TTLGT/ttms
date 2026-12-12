@@ -3410,4 +3410,20 @@ export const ES_MORE: Record<string, string> = {
     'La Dispatch Sheet muestra un solo total de pago al transportista, con una nota de que incluye los servicios que él gestiona.',
   "What each service costs the client. Added to carrier pay and the broker fee to make the Total Tariff. Tick a service under Freight → Additional Services and its line appears here; add anything rarer by hand. The client's SA and invoice list each service with its price; the Dispatch Sheet names them, and prices only the ones the carrier arranges, with the carrier's own price. Say who arranges each one — TTL, the client, the shipper, the consignee or the carrier. One the client, the shipper or the consignee arranges costs $0, and the SA says who arranges it in place of a price. A service used for loading or unloading is arranged by whoever Loading and Unloading says hires it":
     'Lo que cada servicio le cuesta al cliente. Se suma al pago al transportista y a la comisión del bróker para formar la tarifa total. Marca un servicio en Carga → Servicios adicionales y su línea aparece aquí; agrega a mano cualquier otro menos común. El SA y la factura del cliente muestran cada servicio con su precio; la Dispatch Sheet los nombra y solo pone precio a los que gestiona el transportista, con el precio del transportista. Indica quién gestiona cada uno: TTL, el cliente, el shipper, el consignee o el transportista. Uno que gestiona el cliente, el shipper o el consignee cuesta $0, y el SA dice quién lo gestiona en lugar de un precio. Un servicio usado para cargar o descargar lo gestiona quien Carga y descarga diga que lo contrata.',
+  // The Additional Services block, tidied (2026-12-11).
+  'What the client pays for each service on top of the freight, and who arranges it':
+    'Lo que el cliente paga por cada servicio además de la carga, y quién lo gestiona.',
+  'How these work': 'Cómo funcionan',
+  'Tick a service under Freight → Additional Services and its line appears here. Add anything rarer by hand':
+    'Marca un servicio en Carga → Servicios adicionales y su línea aparece aquí. Agrega a mano cualquier otro menos común.',
+  'The total is added to carrier pay and the broker fee to make the Total Tariff':
+    'El total se suma al pago al transportista y a la comisión del bróker para formar la tarifa total.',
+  'If the client, the shipper or the consignee arranges it, it costs $0 and the SA says who arranges it instead of a price':
+    'Si lo gestiona el cliente, el shipper o el consignee, cuesta $0 y el SA dice quién lo gestiona en lugar de un precio.',
+  'If the carrier arranges it, say what the carrier gets. That is paid inside Carrier Pay, and is the only price the Dispatch Sheet shows':
+    'Si lo gestiona el transportista, indica cuánto recibe. Se paga dentro del pago al transportista y es el único precio que muestra la Dispatch Sheet.',
+  'A service used for loading or unloading is arranged by whoever Loading and Unloading says hires it':
+    'Un servicio usado para cargar o descargar lo gestiona quien Carga y descarga diga que lo contrata.',
+  'Who does the work': 'Quién hace el trabajo',
+  'Same as client': 'Igual que el cliente',
 };

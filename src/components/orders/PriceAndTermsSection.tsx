@@ -768,25 +768,43 @@ function ServiceChargesFields({ accessorials, terms, set, dockLinked }: {
 
   return (
     <div id="field-serviceCharges" className="rounded-lg border border-gray-200 bg-gray-50/60 p-4 space-y-3">
+      {/*
+        The intro used to be one seven-sentence paragraph above the lines
+        (2026-12-11). One line says what the block is; the rules are folded
+        under "How these work" for whoever needs them.
+      */}
       <div>
         <p data-es className="text-sm font-semibold text-gray-800">Additional Services</p>
         <p className="text-xs text-gray-500 mt-0.5">
-          <Bi>What each service costs the client. Added to carrier pay and the broker fee to make the Total Tariff. Tick
-          a service under Freight → Additional Services and its line appears here; add anything rarer by hand. The
-          client&apos;s SA and invoice list each service with its price; the Dispatch Sheet names them, and prices
-          only the ones the carrier arranges, with the carrier&apos;s own price. Say who arranges each one — TTL, the client, the shipper, the consignee or the carrier. One the
-          client, the shipper or the consignee arranges costs $0, and the SA says who arranges it in place of a
-          price. A service used for loading or unloading is arranged by whoever Loading and Unloading says hires it.</Bi>
+          <Bi>What the client pays for each service on top of the freight, and who arranges it.</Bi>
         </p>
+        <details className="mt-1 text-xs text-gray-600">
+          <summary data-es className="cursor-pointer select-none text-brand-600 hover:text-brand-700 w-fit">How these work</summary>
+          <ul className="mt-1.5 ml-4 list-disc space-y-1">
+            <li><Bi>Tick a service under Freight → Additional Services and its line appears here. Add anything rarer by hand.</Bi></li>
+            <li><Bi>The total is added to carrier pay and the broker fee to make the Total Tariff.</Bi></li>
+            <li><Bi>If the client, the shipper or the consignee arranges it, it costs $0 and the SA says who arranges it instead of a price.</Bi></li>
+            <li><Bi>If the carrier arranges it, say what the carrier gets. That is paid inside Carrier Pay, and is the only price the Dispatch Sheet shows.</Bi></li>
+            <li><Bi>A service used for loading or unloading is arranged by whoever Loading and Unloading says hires it.</Bi></li>
+          </ul>
+        </details>
       </div>
 
-      {paid.length === 0 && others.length === 0 && (
+      {paid.length === 0 && others.length === 0 ? (
         <p data-es className="text-xs text-gray-500 italic">No additional services on this load.</p>
+      ) : (
+        // Column headings, on wide screens only — a phone stacks the boxes.
+        <div className={`${ROW} hidden sm:grid px-3 -mb-1 text-[11px] font-medium uppercase tracking-wide text-gray-500`}>
+          <span data-es>Service</span>
+          <span data-es>Arranged by</span>
+          <span data-es>Client pays</span>
+          <span />
+        </div>
       )}
 
       {paid.map((a) => (
-        <div key={a} className={ROW}>
-          <span className="inline-flex items-center gap-1.5 text-sm text-gray-700">{ACCESSORIAL_LABEL[a]}<AccessorialHelp a={a} /></span>
+        <div key={a} className={`${ROW} ${CARD}`}>
+          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-800">{ACCESSORIAL_LABEL[a]}<AccessorialHelp a={a} /></span>
           {a in dockLinked && dockLinked[a] ? (
             // Decided by who hires the help at the dock — one fact, one place.
             <div className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 text-gray-700"
@@ -804,14 +822,14 @@ function ServiceChargesFields({ accessorials, terms, set, dockLinked }: {
           <ProviderRow arrangedBy={arrangers[a] ?? null} service={a}
             value={providers[a] ?? {}} onChange={(v) => onProviders({ ...providers, [a]: v })} />
           {arrangers[a] === 'carrier' && (
-            <CarrierCostRow value={carrierCosts[a] ?? null}
+            <CarrierCostRow value={carrierCosts[a] ?? null} clientPrice={costs[a] ?? null}
               onChange={(v) => set({ serviceCarrierCosts: { ...carrierCosts, [a]: v } })} />
           )}
         </div>
       ))}
 
       {others.map((o, i) => (
-        <div key={i} className={ROW}>
+        <div key={i} className={`${ROW} ${CARD}`}>
           <input
             value={o.label}
             onChange={(e) => setOther(i, { label: e.target.value })}
@@ -831,7 +849,7 @@ function ServiceChargesFields({ accessorials, terms, set, dockLinked }: {
           <ProviderRow arrangedBy={o.arrangedBy} service="other"
             value={o.provider ?? {}} onChange={(v) => setOther(i, { provider: v })} />
           {o.arrangedBy === 'carrier' && (
-            <CarrierCostRow value={o.carrierAmount ?? null} onChange={(v) => onOthers(others.map((x, j) => (j === i ? { ...x, carrierAmount: v } : x)))} />
+            <CarrierCostRow value={o.carrierAmount ?? null} clientPrice={o.amount} onChange={(v) => onOthers(others.map((x, j) => (j === i ? { ...x, carrierAmount: v } : x)))} />
           )}
         </div>
       ))}
@@ -856,7 +874,13 @@ function ServiceChargesFields({ accessorials, terms, set, dockLinked }: {
 }
 
 /** Service name · who arranges it · cost · remove, on wide screens; stacked on a phone. */
-const ROW = 'grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_9rem_9rem_2rem] gap-2 items-center';
+const ROW = 'grid grid-cols-2 sm:grid-cols-[minmax(0,1fr)_9rem_9rem_2rem] gap-x-2 gap-y-2 items-center';
+
+/** Each service line is its own box, so a line's provider and carrier price read as belonging to it. */
+const CARD = 'rounded-lg border border-gray-200 bg-white p-3';
+
+/** The small label over a second-row box (the provider, the carrier's price). */
+const SUBLABEL = 'block text-[11px] font-medium text-gray-500 mb-1';
 
 /**
  * Who does the work, under a service line, from the 3rd-party directory —
@@ -873,8 +897,11 @@ function ProviderRow({ arrangedBy, service, value, onChange }: {
   onChange: (v: ProviderChoice) => void;
 }) {
   if (notOurCharge(arrangedBy) && !value.providerId) return null;
+  // Leaves the price column free when the carrier's price sits under it.
+  const end = arrangedBy === 'carrier' ? 'sm:col-end-3' : 'sm:col-end-4';
   return (
-    <div className="col-span-2 sm:col-start-1 sm:col-end-4 -mt-1 mb-1">
+    <div className={`col-span-2 sm:col-start-1 ${end} self-start`}>
+      <span data-es className={SUBLABEL}>Who does the work</span>
       <ProviderPicker service={providerServiceForAccessorial(service)} value={value} onChange={onChange} />
     </div>
   );
@@ -925,15 +952,26 @@ function CostInput({ arrangedBy, value, onChange }: {
  * line's own price. Blank is "not priced yet", which the Dispatch Sheet's
  * review points out; 0 is "the carrier covers it out of the freight".
  */
-function CarrierCostRow({ value, onChange }: { value: number | null; onChange: (v: number | null) => void }) {
+function CarrierCostRow({ value, clientPrice, onChange }: {
+  value: number | null;
+  clientPrice: number | null;
+  onChange: (v: number | null) => void;
+}) {
+  /*
+   * Sits directly under the client's price, so the two figures read as a
+   * pair. It used to be a full-width violet band with a sentence beside the
+   * box; the sentence is now the tooltip, and a short note says when the two
+   * are still the same.
+   */
+  const same = value != null && value === clientPrice;
   return (
-    <div className="col-span-2 sm:col-start-1 sm:col-end-4 -mt-1 mb-1 flex flex-wrap items-center gap-2 rounded-lg border border-violet-200 bg-violet-50/60 px-3 py-2">
-      <span data-es className="text-xs font-medium text-violet-800">Carrier gets</span>
+    <div className="col-span-2 sm:col-start-3 sm:col-end-4 self-start"
+      title="Paid to the carrier inside Carrier Pay. Follows the client's price until you type a different one.">
+      <span data-es className={`${SUBLABEL} text-violet-700`}>Carrier gets</span>
       <MoneyInput value={value == null ? '' : String(value)} onChange={(v) => onChange(money(v))}
-        placeholder="0.00" className={`${INPUT} w-36`} />
-      <span className="text-xs text-gray-600">
-        <Bi>Paid to the carrier inside Carrier Pay. Follows the client&apos;s price until you type a different one.</Bi>
-      </span>
+        placeholder="0.00" aria-label="Carrier gets"
+        className="w-full border border-violet-300 bg-violet-50/60 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400" />
+      {same && <span data-es className="block mt-1 text-[11px] text-gray-500">Same as client</span>}
     </div>
   );
 }
