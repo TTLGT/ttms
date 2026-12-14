@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "c8e3b4c52ad607bfa2e95a9a549a5dc8d510288a",
+      "date": "2026-12-14T15:35:55-06:00",
+      "author": "erwindank",
+      "subject": "Spell out Pickup and Delivery on the stop badges in the SA, Dispatch Sheet and quote PDFs, instead of the single letters P and D, which were hard to tell apart at a glance. Several stops read Pickup 1, Pickup 2 and so on",
+      "body": ""
+    },
+    {
       "hash": "8e947ba6518bee6057a51246a3ffb7b5980aeeb3",
       "date": "2026-12-11T19:48:54-06:00",
       "author": "erwindank",

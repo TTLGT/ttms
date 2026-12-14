@@ -71,11 +71,17 @@ export function signatureTime(d: Date): string {
   return `${date} at ${time} UTC`;
 }
 
-/** "December 11, 2026 at 3:46 PM CST (Central Time)" — the moment on `zone`'s own clock. */
-export function zonedSignatureTime(d: Date, zone: string): string {
+/**
+ * "December 11, 2026 at 3:46 PM CST (Central Time)" — the moment on `zone`'s
+ * own clock. `named: false` drops the bracketed place name, for the broker's
+ * line: the office asked (2026-12-14) that the agreements not say the broker
+ * is in Guatemala.
+ */
+export function zonedSignatureTime(d: Date, zone: string, named = true): string {
   const date = d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: zone });
   const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: zone });
-  return `${date} at ${time} ${zoneAbbreviation(zone, d)} (${zoneName(zone)})`;
+  const abbr = zoneAbbreviation(zone, d);
+  return named ? `${date} at ${time} ${abbr} (${zoneName(zone)})` : `${date} at ${time} ${abbr}`;
 }
 
 /**
@@ -84,7 +90,9 @@ export function zonedSignatureTime(d: Date, zone: string): string {
  * anybody, a court included — and these sit under it as a convenience.
  *
  * - **Broker's time** is the office's, Guatemala, which never changes its
- *   clocks (see OFFICE_UTC_OFFSET_MINUTES).
+ *   clocks (see OFFICE_UTC_OFFSET_MINUTES). It prints as the time and its
+ *   abbreviation only — never the place name, which the office does not want
+ *   on paperwork that leaves the company.
  * - **Client's time** comes from the client's address *as stored on the link
  *   when it was sent*, never the live party record: like everything else on
  *   a signed copy, it is what was true then. It is where the company is, not
@@ -99,7 +107,7 @@ export function zonedSignatureTime(d: Date, zone: string): string {
  * printed text, so it does not move.
  */
 export function signatureLocalTimes(d: Date, clientAddress?: Partial<Address> | null): { label: string; value: string }[] {
-  const lines = [{ label: "Broker's time:", value: zonedSignatureTime(d, BROKER_ZONE) }];
+  const lines = [{ label: "Broker's time:", value: zonedSignatureTime(d, BROKER_ZONE, false) }];
   const clientZone = timeZoneForAddress(clientAddress);
   if (clientZone) lines.push({ label: "Client's time:", value: zonedSignatureTime(d, clientZone) });
   return lines;
