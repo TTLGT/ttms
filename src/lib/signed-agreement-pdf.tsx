@@ -275,7 +275,7 @@ function StopColumn({ title, stops, prefix, color, lane, date, stacked }: {
     <View style={stacked ? { marginBottom: 2 } : { flex: 1 }}>
       <Text style={[s.label, { marginBottom: 4 }]}>{title}</Text>
       {stops.length > 0
-        ? stops.map((st, i) => <StopBlock key={i} stop={st} tag={`${prefix}${stops.length > 1 ? i + 1 : ''}`} color={color} />)
+        ? stops.map((st, i) => <StopBlock key={i} stop={st} tag={`${prefix}${stops.length > 1 ? ` ${i + 1}` : ''}`} color={color} />)
         : <StopBlock stop={fallback} tag={prefix} color={color} />}
     </View>
   );
@@ -440,10 +440,10 @@ function AgreementDocument({ d }: { d: SignedAgreementData }) {
           <Panel title="SHIPMENT DETAILS" style={s.col}>
             {/* With a picture beside it there is no room for two columns, so the stops stack. */}
             <View style={{ flexDirection: photo ? 'column' : 'row' }}>
-              <StopColumn title={pickups.length > 1 ? 'ORIGINS' : 'ORIGIN'} stops={pickups} prefix="P" color={TTL.navy}
+              <StopColumn title={pickups.length > 1 ? 'ORIGINS' : 'ORIGIN'} stops={pickups} prefix="Pickup" color={TTL.navy}
                 lane={f.originStr} date={f.pickupDate} stacked={Boolean(photo)} />
               {photo ? null : <View style={s.gap} />}
-              <StopColumn title={deliveries.length > 1 ? 'DESTINATIONS' : 'DESTINATION'} stops={deliveries} prefix="D" color={TTL.red}
+              <StopColumn title={deliveries.length > 1 ? 'DESTINATIONS' : 'DESTINATION'} stops={deliveries} prefix="Delivery" color={TTL.red}
                 lane={f.destinationStr} date={f.deliveryDate} stacked={Boolean(photo)} />
             </View>
           </Panel>

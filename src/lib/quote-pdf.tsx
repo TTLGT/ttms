@@ -153,7 +153,7 @@ function Stops({ title, stops, prefix, color, stacked }: {
       {(stops.length ? stops : [{ place: '', date: '' }]).map((st, i) => (
         <View key={i} wrap={false}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={[s.stopTag, { backgroundColor: color }]}>{prefix}{stops.length > 1 ? i + 1 : ''}</Text>
+            <Text style={[s.stopTag, { backgroundColor: color }]}>{prefix}{stops.length > 1 ? ` ${i + 1}` : ''}</Text>
             <Text style={s.stopName}>{st.place || 'To be confirmed'}</Text>
           </View>
           <Text style={s.stopDate}>{st.date || 'Date to be confirmed'}</Text>
@@ -213,9 +213,9 @@ function QuoteDocument({ d }: { d: QuoteData }) {
           <Panel title="SHIPMENT" style={s.col}>
             {/* With a picture beside it there is no room for two columns, so the stops stack. */}
             <View style={{ flexDirection: d.photo ? 'column' : 'row' }}>
-              <Stops title={d.pickups.length > 1 ? 'PICKUPS' : 'PICKUP'} stops={d.pickups} prefix="P" color={TTL.navy} stacked={Boolean(d.photo)} />
+              <Stops title={d.pickups.length > 1 ? 'PICKUPS' : 'PICKUP'} stops={d.pickups} prefix="Pickup" color={TTL.navy} stacked={Boolean(d.photo)} />
               {d.photo ? null : <View style={s.gap} />}
-              <Stops title={d.deliveries.length > 1 ? 'DELIVERIES' : 'DELIVERY'} stops={d.deliveries} prefix="D" color={TTL.red} stacked={Boolean(d.photo)} />
+              <Stops title={d.deliveries.length > 1 ? 'DELIVERIES' : 'DELIVERY'} stops={d.deliveries} prefix="Delivery" color={TTL.red} stacked={Boolean(d.photo)} />
             </View>
           </Panel>
           {d.photo ? <View style={s.gap} /> : null}

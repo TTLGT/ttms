@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "8e947ba6518bee6057a51246a3ffb7b5980aeeb3",
+      "date": "2026-12-11T19:48:54-06:00",
+      "author": "erwindank",
+      "subject": "Make the complex payment terms balance readable, count fees and services in it, and count what TTL keeps on carrier-arranged services as broker fee. The two \"Remaining\" boxes are replaced by Client, Carrier and TTL boxes that each say what that side pays or ends up with, what it should, and Balanced, short or too much, so a correct load no longer reads as \"no broker fee left\". The client's parts are checked against the Total Tariff before payment fees, with the fees on top and what the client hands over in all. Money TTL collects for a service it arranges, such as a crane it hires, now counts as owed on to that provider rather than as collected too much, and a fee TTL or the carrier pays on a payment is shown as money that side will not see. Empty payment boxes offer \"Fill in the rest\". The difference between the client's and the carrier's price on a service the carrier arranges is now part of the broker fee: the Broker Fee box shows and saves the whole fee and moves with the service prices, while the Total Tariff and the client's SA are unchanged and the carrier still sees none of it. The order page, CLAUDE.md and the Spanish match",
+      "body": ""
+    },
+    {
       "hash": "bcc6a5a9bdb2ade4234d9828f7b58b280dc2ab24",
       "date": "2026-12-11T19:11:24-06:00",
       "author": "erwindank",
