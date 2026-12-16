@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "8e70e7760d004e807831a034aae4ccea452238e3",
+      "date": "2026-12-16T15:30:11-06:00",
+      "author": "erwindank",
+      "subject": "Put the Rate Con first in the Dispatch Sheet box. The latest copy now shows as its own card right under the status line, with Preview and Download PDF beside it, blue while waiting for a signature and green once signed. Earlier versions fold underneath, one line each, still marked VOID. The verification and vetting records move to a Records row at the foot of the box, below the carrier invoice. The client's SA in Client Confirmation gets the same latest-copy card, since both use the same list",
+      "body": ""
+    },
+    {
       "hash": "92980213b5b92c01d7009c2167b80db228a510a9",
       "date": "2026-12-14T15:49:10-06:00",
       "author": "erwindank",

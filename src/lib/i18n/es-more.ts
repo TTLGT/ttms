@@ -1510,7 +1510,7 @@ export const ES_MORE: Record<string, string> = {
   "Opened by TTMS after a change by": 'Abierto por TTMS después de un cambio de',
   "Opening": 'Abriendo',
   "Opens a WhatsApp chat with this number, with the message filled in": 'Abre un chat de WhatsApp con este número, con el mensaje ya escrito',
-  "Opens your texting app (RingCentral, if it is set as the default) with the message filled in": 'Abre tu aplicación de mensajes (RingCentral, si es la predeterminada) con el mensaje ya escrito',
+  "Opens a new text in the RingCentral app with the number and message filled in": 'Abre un mensaje nuevo en la aplicación de RingCentral con el número y el mensaje ya escritos',
   "Operable": 'Funciona',
   "Operating authority (MC) is inactive — it has been revoked or has lapsed": 'La autoridad de operación (MC) está inactiva: fue revocada o venció',
   "Operating since": 'Opera desde',

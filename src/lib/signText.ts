@@ -107,12 +107,17 @@ export function signTextMessage(opts: {
 }
 
 /**
- * Opens whichever app the computer uses for texts — RingCentral, when it is
- * set as the default for text messages, or Phone Link. `?body=` is the form
- * current iPhone, Android and Windows handlers all read.
+ * Opens a new text in the RingCentral desktop app, number and message filled
+ * in. This is RingCentral's own link, not `sms:`: the desktop app does not
+ * register itself for `sms:` on Windows, so an `sms:` link only raised the
+ * "choose an app" box with RingCentral missing from it (reported 2026-12-16).
+ * `rcapp://r/sms?type=new` is the form RingCentral's staff give as current;
+ * the older `rcmobile://` scheme in their developer guide no longer works
+ * with the unified app. The `+` is encoded so it is not read as a space.
  */
-export function smsHref(phone: string, region: PhoneRegion, body: string): string {
-  return `sms:+${internationalDigits(phone, region)}?body=${encodeURIComponent(body)}`;
+export function ringCentralHref(phone: string, region: PhoneRegion, body: string): string {
+  const number = encodeURIComponent(`+${internationalDigits(phone, region)}`);
+  return `rcapp://r/sms?type=new&number=${number}&content=${encodeURIComponent(body)}`;
 }
 
 /** WhatsApp's own click-to-chat link; it opens WhatsApp Desktop when installed, WhatsApp Web otherwise. */

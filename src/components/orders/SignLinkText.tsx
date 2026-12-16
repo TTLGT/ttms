@@ -6,7 +6,7 @@ import PhoneField from '@/components/PhoneField';
 import { copyToClipboard } from '@/lib/clipboard';
 import { DEFAULT_RECORD_REGION } from '@/lib/phone';
 import type { PhoneRegion } from '@/lib/phone';
-import { signTextMessage, smsHref, whatsappHref, type TextTarget } from '@/lib/signText';
+import { signTextMessage, ringCentralHref, whatsappHref, type TextTarget } from '@/lib/signText';
 
 const OTHER = '__other';
 
@@ -14,9 +14,9 @@ const OTHER = '__other';
  * Text a signing link from RingCentral or WhatsApp — see src/lib/signText.ts
  * for why TTMS opens the app rather than sending anything itself.
  *
- * Both app buttons also copy the message first. RingCentral is not always the
- * computer's default for text links, and some versions open a blank message,
- * so the broker can always paste what they were about to send.
+ * Both app buttons also copy the message first. Some RingCentral versions
+ * open the new text without the message, so the broker can always paste
+ * what they were about to send.
  *
  * The message is editable: it is the broker's own text from their own number,
  * and they know when "Hello" should be "Hola".
@@ -107,8 +107,8 @@ export default function SignLinkText({ party, orderNumber, url, expiresAt, targe
         <button
           type="button"
           disabled={!hasNumber}
-          onClick={() => target && open(smsHref(target.phone, target.region, message), false)}
-          title="Opens your texting app (RingCentral, if it is set as the default) with the message filled in"
+          onClick={() => target && open(ringCentralHref(target.phone, target.region, message), false)}
+          title="Opens a new text in the RingCentral app with the number and message filled in"
           className={button}
         >
           <MessageSquare className="h-3.5 w-3.5" /> Text (RingCentral)
