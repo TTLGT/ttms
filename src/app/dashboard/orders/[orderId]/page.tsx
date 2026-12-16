@@ -2500,6 +2500,14 @@ export default function OrderDetailPage() {
                   </div>
                 ))}
 
+                {/* The Rate Con itself, straight under where it stands: the
+                    newest copy as a card with Preview and PDF, earlier ones
+                    folded. This is what people open the box for, so it comes
+                    before the link and the records (2026-12-16). */}
+                {order.carrierId && (
+                  <SaAgreementVersions orderId={orderId} party="carrier" signed={Boolean(order.carrierSignedAt)} refreshKey={caRefresh} />
+                )}
+
                 {/* The carrier's link, to copy and send another way — the
                     same box as Client Confirmation's. Shows nothing until a
                     Carrier Agreement has gone to this carrier. */}
@@ -2514,15 +2522,13 @@ export default function OrderDetailPage() {
                   />
                 )}
 
-                {/* The carrier's review: asking for it, and its record. */}
-                {order.carrierId && (
+                {/* Asking for the carrier's review again. Not when the box
+                    above is already offering the request (or dispatch's
+                    review button) — one button, not two. */}
+                {order.carrierId && !order.carrierSignedAt && can('orders.create') && caStatus !== 'open' && caStatus !== 'sent'
+                  && !(awaitingCarrierSignature && clientSignatureSatisfied(order) && !agreementSentTo)
+                  && order.status !== 'quote' && order.status !== 'cancelled' && order.status !== 'completed' && (
                   <div className="flex flex-wrap items-center gap-2">
-                    {/* Not when the box above is already offering the
-                        request (or dispatch's review button) — one button,
-                        not two. */}
-                    {!order.carrierSignedAt && can('orders.create') && caStatus !== 'open' && caStatus !== 'sent'
-                      && !(awaitingCarrierSignature && clientSignatureSatisfied(order) && !agreementSentTo)
-                      && order.status !== 'quote' && order.status !== 'cancelled' && order.status !== 'completed' && (
                       <RequestSaButton
                         party="carrier"
                         orderId={orderId}
@@ -2533,15 +2539,7 @@ export default function OrderDetailPage() {
                         onBrokerChanged={() => void refreshOwners()}
                         onRequested={() => setCaRefresh((n) => n + 1)}
                       />
-                    )}
-                    <SaVerificationRecord orderId={orderId} party="carrier" />
-                    <CarrierVettingRecords orderId={orderId} />
                   </div>
-                )}
-
-                {/* The signed Carrier Agreement as a PDF, and every one sent. */}
-                {order.carrierId && (
-                  <SaAgreementVersions orderId={orderId} party="carrier" signed={Boolean(order.carrierSignedAt)} refreshKey={caRefresh} />
                 )}
 
                 {/* A carrier who cannot sign on the link: upload what they
@@ -2566,6 +2564,19 @@ export default function OrderDetailPage() {
                   <p data-es className="text-xs font-semibold text-gray-700 mb-1.5">Carrier invoice</p>
                   <OrderFileSlot orderId={orderId} kind="carrier_invoice" uploadLabel="Upload the carrier’s invoice" />
                 </div>
+
+                {/* The review's record and the vetting evidence — looked up
+                    now and then, so at the foot rather than between the
+                    status and the Rate Con. */}
+                {order.carrierId && (
+                  <div className="border-t border-gray-100 pt-3">
+                    <p data-es className="text-xs font-semibold text-gray-700 mb-1.5">Records</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SaVerificationRecord orderId={orderId} party="carrier" />
+                      <CarrierVettingRecords orderId={orderId} />
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

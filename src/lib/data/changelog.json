@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "92980213b5b92c01d7009c2167b80db228a510a9",
+      "date": "2026-12-14T15:49:10-06:00",
+      "author": "erwindank",
+      "subject": "Stop naming Guatemala on the broker's signing time. The Digital Signature Certificate and the email sent with a signed SA now show the broker's time as the time and CST only, without \"(Guatemala time)\". The client's line still names their zone, and copies already signed show the new wording too",
+      "body": ""
+    },
+    {
       "hash": "c8e3b4c52ad607bfa2e95a9a549a5dc8d510288a",
       "date": "2026-12-14T15:35:55-06:00",
       "author": "erwindank",

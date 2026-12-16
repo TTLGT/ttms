@@ -190,6 +190,12 @@ const BASE: Record<string, string> = {
   'Carrier': 'Transportista',
   'Carrier Invoice': 'Factura del transportista',
   'Carrier invoice': 'Factura del transportista',
+  // The Dispatch Sheet / SA box's current-copy card (2026-12-16).
+  'Records': 'Registros',
+  'Latest Rate Con': 'Rate Con más reciente',
+  'Latest SA': 'SA más reciente',
+  'Signed Rate Con': 'Rate Con firmado',
+  'Signed SA': 'SA firmado',
   'Carrier Pay (USD)': 'Pago al transportista (USD)',
   'Carrier vetting records': 'Registros de verificación del transportista',
   'Change order': 'Orden de cambio',
