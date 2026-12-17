@@ -10,6 +10,7 @@ import { signUrl } from '@/lib/appUrl';
 import { brokerSnapshot, paperworkBroker } from '@/lib/orderOwnersServer';
 import { termsForOrder } from '@/lib/agreementTermsServer';
 import { carrierFingerprint } from '@/lib/carrierAgreements';
+import { confirmationStops } from '@/lib/loadConfirmationServer';
 import { takeCarrierVetting } from '@/lib/carrierVetting';
 import { randomBytes } from 'crypto';
 import { commodityPhotoId } from '@/lib/loadPhotosServer';
@@ -228,6 +229,14 @@ export async function POST(req: NextRequest, { params }: RouteContext) {
     equipment:    order.transportType || '',
     originStr,
     destinationStr,
+    /*
+     * Every stop with its facility, street, city/state/ZIP and window — the
+     * same list the client's SA carries. "Dallas, TX" is a lane, not somewhere
+     * a driver can be sent. Already part of carrierFingerprint()'s `stops`
+     * hash, so adding it here holds no live sheet. Absent on sheets sent
+     * before 2026-12-17, which still show the one-line lane.
+     */
+    stops:        confirmationStops(order),
     pickupDate:   order.pickupDate   || null,
     deliveryDate: order.deliveryDate || null,
     pickupDateEnd:   order.pickupDateEnd   || null,

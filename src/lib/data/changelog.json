@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "7cf46a15d8fcdda9461da66b945caa8d2ebd625c",
+      "date": "2026-12-16T15:47:33-06:00",
+      "author": "erwindank",
+      "subject": "Make the Text (RingCentral) button open RingCentral. It used a plain text-message link, which Windows hands to the default texting app, and the RingCentral desktop app is not offered for those, so a \"choose an app\" box came up without it. It now uses RingCentral's own link, which opens a new text in the app with the number and message filled in. The message is still copied first, for versions that open the text empty",
+      "body": ""
+    },
+    {
       "hash": "8e70e7760d004e807831a034aae4ccea452238e3",
       "date": "2026-12-16T15:30:11-06:00",
       "author": "erwindank",

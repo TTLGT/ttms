@@ -193,7 +193,9 @@ export function signFormData(data: Record<string, any>): SignFormData {
     terms: typeof data.termsText === 'string' && data.termsText
       ? data.termsText
       : DEFAULT_TERMS[isClient ? 'client' : 'carrier'],
-    stops: isClient && Array.isArray(data.stops) ? data.stops : undefined,
+    // Both kinds of link: the client's since the full review, the carrier's
+    // since 2026-12-17. A link without them shows the one-line lane.
+    stops: Array.isArray(data.stops) ? data.stops : undefined,
     freight: isClient && Array.isArray(data.freight) ? data.freight : undefined,
     // Both documents. A carrier link sent before 2026-10-21 carries none and
     // shows none, rather than reading today's order.

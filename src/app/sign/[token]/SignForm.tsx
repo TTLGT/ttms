@@ -424,15 +424,30 @@ export default function SignForm({
           <DetailRow label={partyLabel} value={partyName} />
           {!isClient && driverName && <DetailRow label="Driver" value={driverName} />}
           {contact && <DetailRow label={contactLabel} value={contact} />}
-          <DetailRow label="From"      value={originStr} />
-          <DetailRow label="To"        value={destinationStr} />
+          {/* Full addresses on carrier sheets sent since 2026-12-17; older
+              links carry only the one-line lane and its dates. */}
+          {stops && stops.length > 0 ? (
+            <div className="grid gap-6 sm:grid-cols-2 py-3 border-b border-gray-100">
+              <StopList title={pickups.length > 1 ? 'Pickups' : 'Pickup'} stops={pickups} />
+              <StopList title={deliveries.length > 1 ? 'Deliveries' : 'Delivery'} stops={deliveries} />
+            </div>
+          ) : (
+            <>
+              <DetailRow label="From"      value={originStr} />
+              <DetailRow label="To"        value={destinationStr} />
+            </>
+          )}
           <DetailRow label="Commodity" value={commodity} />
           {equipment && <DetailRow label="Transport type" value={equipment} />}
           <DetailRow label="Weight"    value={weight} />
           <DetailRow label="Pieces"    value={pieces} />
           {dimensions && <DetailRow label="Dimensions" value={dimensions} />}
-          <DetailRow label="Pickup"    value={pickupDate} />
-          <DetailRow label="Delivery"  value={deliveryDate} />
+          {!(stops && stops.length > 0) && (
+            <>
+              <DetailRow label="Pickup"    value={pickupDate} />
+              <DetailRow label="Delivery"  value={deliveryDate} />
+            </>
+          )}
           {(dockWork ?? []).map((l) => <DetailRow key={l.label} label={l.label} value={l.value} />)}
           {accessorials && accessorials.length > 0 && <DetailRow label="Accessorials" value={accessorials.join(', ')} />}
           {services && services.length > 0 && <DetailRow label="Additional services" value={services.join(', ')} />}
