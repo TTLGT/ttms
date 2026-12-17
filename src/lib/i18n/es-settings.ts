@@ -227,6 +227,9 @@ export const ES_SETTINGS: Record<string, string> = {
   'Until one is added, the order form has nothing to offer here':
     'Hasta que se agregue una, el formulario de orden no tiene nada que ofrecer aquí.',
   'Add an option': 'Agregar una opción',
+  'Add another method': 'Agregar otro método',
+  'Built in': 'Incluido',
+  'Amount': 'Monto',
 
   // ── Quote rates ──────────────────────────────────────────────────────────
   'Changes reach every broker the next time they open the calculator':

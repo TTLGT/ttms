@@ -3,13 +3,14 @@
  * brokers here already think in. Three admin-kept dropdowns:
  *
  * - `client`    — how the client pays us (ACH, card). Not in BATS; added here.
+ *                 Seven of its methods are built in — see BUILT_IN_CLIENT_METHODS.
  * - `carrier`   — BATS's "Carrier Pay Terms": how and when the carrier is paid.
  * - `brokerFee` — BATS's "Broker Fee Terms": when our fee is collected.
  *
  * plus free-text special terms and, for loads where the money takes more than
  * one route, BATS's "complex terms" — see `ComplexTerms` below.
  *
- * The lists are an admin's to keep, in Settings → Operations, because the
+ * The lists are an admin's to keep, in Settings → Payment terms, because the
  * options differ by company and change over time — a new factoring partner, a
  * card processor that raises its rate. They live on `appSettings/general`
  * rather than in a collection of their own: there are a handful of them, every
@@ -39,6 +40,68 @@ export interface PaymentMethod {
   /** Dollars for `flat`, a percentage (3 = 3%) for `percent`, 0 for `none`. */
   feeAmount: number;
   feePayer: FeePayer;
+  /**
+   * Set on the client methods TTMS knows by name (2026-12-17) — see
+   * BUILT_IN_CLIENT_METHODS. Absent on everything an admin added.
+   */
+  builtIn?: BuiltInClientMethod;
+}
+
+/**
+ * The client payment methods that are part of TTMS rather than the admin's
+ * list (decided 2026-12-17). Each will get a flow of its own when it is picked
+ * on an order — card details, wire instructions — so code needs a name for it
+ * that an admin cannot rename or delete out from under it. The key is that
+ * name; never rename one, it is stored.
+ *
+ * What stays the admin's: the fee type, the amount and who pays by default.
+ * What does not: the name, and whether it is on the list. Custom methods can
+ * still be added beside them for anything new.
+ *
+ * `aliases` are the names an admin had typed before this existed, matched
+ * case-insensitively once, so an existing entry is adopted — fee and id kept,
+ * which keeps every order's `methodId` link pointing at it — rather than
+ * shadowed by a second "ACH".
+ */
+export type BuiltInClientMethod = 'ach' | 'card' | 'wire' | 'zelle' | 'paypal' | 'check' | 'otr_ach';
+
+export const BUILT_IN_CLIENT_METHODS: { key: BuiltInClientMethod; name: string; aliases: string[] }[] = [
+  { key: 'ach',     name: 'ACH',               aliases: [] },
+  { key: 'card',    name: 'Credit/debit card', aliases: ['credit card', 'debit card', 'card', 'cc', 'credit/debit'] },
+  { key: 'wire',    name: 'Wire',              aliases: ['wire transfer'] },
+  { key: 'zelle',   name: 'Zelle',             aliases: [] },
+  { key: 'paypal',  name: 'PayPal',            aliases: [] },
+  { key: 'check',   name: 'Check',             aliases: ['cheque'] },
+  { key: 'otr_ach', name: 'OTR ACH',           aliases: ['otr'] },
+];
+
+function isBuiltInClientMethod(v: unknown): v is BuiltInClientMethod {
+  return BUILT_IN_CLIENT_METHODS.some((b) => b.key === v);
+}
+
+/**
+ * The client's list with every built-in method present, first and in the
+ * fixed order, then the admin's own in their order. An entry already marked
+ * `builtIn` is that method; failing that, one whose name matches is adopted;
+ * failing that, the method is added with no fee, under an id derived from its
+ * key so it is the same id on every read until somebody saves.
+ */
+export function withBuiltInClientMethods(methods: PaymentMethod[]): PaymentMethod[] {
+  const rest = [...methods];
+  const take = (test: (m: PaymentMethod) => boolean): PaymentMethod | undefined => {
+    const i = rest.findIndex(test);
+    return i === -1 ? undefined : rest.splice(i, 1)[0];
+  };
+  const fixed = BUILT_IN_CLIENT_METHODS.map((b) => {
+    const names = [b.name, ...b.aliases].map((n) => n.toLowerCase());
+    const found = take((m) => m.builtIn === b.key)
+      ?? take((m) => !m.builtIn && names.includes(m.name.trim().toLowerCase()));
+    return found
+      ? { ...found, name: b.name, builtIn: b.key }
+      : { id: `pm_builtin_${b.key}`, name: b.name, feeType: 'none' as const, feeAmount: 0, feePayer: 'client' as const, builtIn: b.key };
+  });
+  // A custom entry cannot carry a built-in key the list already filled.
+  return [...fixed, ...rest.map(({ builtIn: _drop, ...m }) => m)];
 }
 
 /**
@@ -182,15 +245,45 @@ export function validatePaymentMethods(raw: unknown): { methods: PaymentMethod[]
     if (!Number.isFinite(amount) || amount < 0) return { error: `"${name}" has a fee that is not a number.` };
     if (e.feeType === 'percent' && amount > 100) return { error: `"${name}" has a fee over 100%.` };
 
-    methods.push({
+    const method: PaymentMethod = {
       id,
       name,
       feeType: e.feeType,
       feeAmount: Math.round(amount * 100) / 100,
       feePayer: e.feePayer,
-    });
+    };
+    // Kept only as a valid key; whether it belongs on this list, and only
+    // once, is validateClientPaymentMethods()'s question.
+    if (isBuiltInClientMethod(e.builtIn)) method.builtIn = e.builtIn;
+    methods.push(method);
   }
   return { methods };
+}
+
+/**
+ * validatePaymentMethods() for the client's list, which must still hold every
+ * built-in method under its own name. A save that dropped one is refused
+ * rather than quietly put back, so a browser that somehow sent less than the
+ * whole list learns about it. Run in the panel and in `PUT /api/app-settings`.
+ */
+export function validateClientPaymentMethods(raw: unknown): { methods: PaymentMethod[] } | { error: string } {
+  const checked = validatePaymentMethods(raw);
+  if ('error' in checked) return checked;
+  for (const b of BUILT_IN_CLIENT_METHODS) {
+    const marked = checked.methods.filter((m) => m.builtIn === b.key);
+    if (marked.length === 0) return { error: `${b.name} is built into TTMS and cannot be removed.` };
+    if (marked.length > 1) return { error: `${b.name} is listed twice.` };
+    if (marked[0].name !== b.name) return { error: `${b.name} is built into TTMS and cannot be renamed.` };
+  }
+  return { methods: withBuiltInClientMethods(checked.methods) };
+}
+
+/** The checker each side's list is saved through. */
+export function validateSideMethods(side: PaymentSide, raw: unknown) {
+  if (side === 'client') return validateClientPaymentMethods(raw);
+  const checked = validatePaymentMethods(raw);
+  // Built-in keys mean something only on the client's list.
+  return 'error' in checked ? checked : { methods: checked.methods.map(({ builtIn: _drop, ...m }) => m) };
 }
 
 /**
@@ -204,6 +297,11 @@ export function readPaymentMethods(raw: unknown): PaymentMethod[] {
     const checked = validatePaymentMethods([entry]);
     return 'methods' in checked ? checked.methods : [];
   });
+}
+
+/** The client's stored list, with the built-in methods filled in. */
+export function readClientPaymentMethods(raw: unknown): PaymentMethod[] {
+  return withBuiltInClientMethods(readPaymentMethods(raw));
 }
 
 /** What a percentage fee on each side is taken of. */

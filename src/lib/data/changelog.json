@@ -1,6 +1,13 @@
 {
   "changes": [
     {
+      "hash": "a78655ea6f450a3cdb45989faf5301f31636afaf",
+      "date": "2026-12-17T13:21:09-06:00",
+      "author": "erwindank",
+      "subject": "Print full pickup and delivery addresses on the Dispatch Sheet. A Rate Con link saved only the city and state of each stop, so the carrier's signing page and the Dispatch Sheet PDF never showed the facility, street or ZIP. It now saves every stop in full, as the SA does, and both show each pickup and delivery with its address and dates. Sheets sent before this still show the city and state; sending the Rate Con again gives the full addresses",
+      "body": ""
+    },
+    {
       "hash": "7cf46a15d8fcdda9461da66b945caa8d2ebd625c",
       "date": "2026-12-16T15:47:33-06:00",
       "author": "erwindank",

@@ -7,7 +7,7 @@ import {
   type CelebrationTemplates,
 } from '@/types/celebration';
 import type { Permission } from '@/types/permission';
-import { readPaymentMethods, validatePaymentMethods } from '@/types/paymentMethod';
+import { readClientPaymentMethods, readPaymentMethods, validateSideMethods } from '@/types/paymentMethod';
 import { isIdleMinutes, isMaxDays, readSessionPolicy } from '@/types/sessionPolicy';
 import { logSettingsChange } from '@/lib/settingsChangeServer';
 import { AREA_LABEL, type SettingsArea } from '@/types/settingsChange';
@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
       // Per template, not all-or-nothing: an entry that somehow holds a good
       // birthday line and a bad anniversary one should keep the good half.
       celebrationTemplates: readTemplates(stored?.celebrationTemplates),
-      clientPaymentMethods:  readPaymentMethods(stored?.clientPaymentMethods),
+      clientPaymentMethods:  readClientPaymentMethods(stored?.clientPaymentMethods),
       carrierPaymentMethods: readPaymentMethods(stored?.carrierPaymentMethods),
       brokerFeeTermOptions:  readPaymentMethods(stored?.brokerFeeTermOptions),
       presence: typeof stored?.presence === 'boolean'
@@ -212,9 +212,11 @@ export async function PUT(req: NextRequest) {
 
   // Each side is saved whole, as one list: the panel edits a list, and a
   // patch per entry would need ids the server trusts to address them by.
-  for (const key of ['clientPaymentMethods', 'carrierPaymentMethods', 'brokerFeeTermOptions'] as const) {
+  for (const [side, key] of [['client', 'clientPaymentMethods'], ['carrier', 'carrierPaymentMethods'], ['brokerFee', 'brokerFeeTermOptions']] as const) {
     if (!(key in body)) continue;
-    const checked = validatePaymentMethods(body[key]);
+    // The client's list must keep every built-in method — see
+    // BUILT_IN_CLIENT_METHODS.
+    const checked = validateSideMethods(side, body[key]);
     if ('error' in checked) return NextResponse.json({ error: checked.error }, { status: 400 });
     patch[key] = checked.methods;
   }

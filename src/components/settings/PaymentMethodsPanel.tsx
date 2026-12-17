@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Lock, Plus, Trash2 } from 'lucide-react';
 import MoneyInput from '@/components/MoneyInput';
 import { getAppSettings, savePaymentMethods } from '@/lib/appSettings';
 import {
@@ -14,7 +14,8 @@ import {
   feeRateLabel,
   paymentFee,
   usd,
-  validatePaymentMethods,
+  MAX_PAYMENT_METHODS,
+  validateSideMethods,
 } from '@/types/paymentMethod';
 import type { FeePayer, FeeType, PaymentMethod, PaymentSide } from '@/types/paymentMethod';
 import { Bi } from '@/components/spanish/Es';
@@ -22,7 +23,14 @@ import { useSaveBarEntry } from './kit/SaveBar';
 import { EmptyState, Loading, Notice, PreviewBox, SettingsCard } from './kit/ui';
 
 const INPUT =
-  'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 disabled:bg-gray-50 disabled:text-gray-400';
+  'w-full border border-gray-300 rounded-md px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-400 disabled:bg-gray-50 disabled:text-gray-400';
+
+/**
+ * The columns of one option's row: name, fee, amount, payer, remove. Two
+ * columns on a phone, where the name takes a line of its own.
+ */
+const ROW =
+  'grid-cols-2 items-center gap-2 px-3 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,0.8fr)_minmax(0,1fr)_2rem]';
 
 /** What each list is for, and what a percentage fee on it is taken of. */
 const LISTS: { side: PaymentSide; title: string; blurb: string; percentOf: string; placeholder: string }[] = [
@@ -151,7 +159,7 @@ function MethodList({ side, title, blurb, percentOf, placeholder, initial, onDra
 
   const current = draft.map((m) => ({ ...m, feeAmount: m.feeType === 'none' ? 0 : parseFloat(amounts[m.id] ?? '') }));
   const dirty = JSON.stringify(current) !== JSON.stringify(saved);
-  const checked = validatePaymentMethods(current);
+  const checked = validateSideMethods(side, current);
   const problem = dirty && 'error' in checked ? `${title}: ${checked.error}` : undefined;
 
   // The preview prices what is typed, so it has to hear about every keystroke.
@@ -199,62 +207,85 @@ function MethodList({ side, title, blurb, percentOf, placeholder, initial, onDra
       {draft.length === 0 ? (
         <EmptyState art="list" title="No options yet" body="Until one is added, the order form has nothing to offer here." />
       ) : (
-        <div className="space-y-3">
-          {draft.map((m) => (
-            <div key={m.id} className="rounded-lg border border-gray-200 bg-gray-50/60 p-4">
-              <div className="flex items-end gap-3">
-                <div className="min-w-0 flex-1">
-                  <label data-es className="mb-1 block text-xs font-medium text-gray-600">Name</label>
-                  <input value={m.name} onChange={(e) => patch(m.id, { name: e.target.value })}
-                    placeholder={placeholder} maxLength={60} className={INPUT} />
-                </div>
-                <button type="button" onClick={() => setDraft((d) => d.filter((x) => x.id !== m.id))}
-                  className="mb-2 text-gray-400 transition hover:text-red-600"
-                  aria-label={`Remove ${m.name || 'this payment method'}`}>
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div>
-                  <label data-es className="mb-1 block text-xs font-medium text-gray-600">Fee</label>
-                  <select value={m.feeType} onChange={(e) => patch(m.id, { feeType: e.target.value as FeeType })} className={INPUT}>
-                    {FEE_TYPES.map((t) => <option key={t} value={t}>{FEE_TYPE_LABEL[t]}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs font-medium text-gray-600">
-                    {m.feeType === 'percent' ? 'Percent' : 'Amount (USD)'}
-                  </label>
-                  {m.feeType === 'percent' ? (
-                    <input type="number" min="0" max={100} step="0.01" value={amounts[m.id] ?? ''}
-                      onChange={(e) => setAmounts((a) => ({ ...a, [m.id]: e.target.value }))}
-                      placeholder="3" className={INPUT} />
+        // One row per option, a table from sm up: seven options used to take
+        // two screens as stacked cards, and the eye could not run down a
+        // column to compare the fees.
+        <div className="overflow-hidden rounded-lg border border-gray-200">
+          <div className={`${ROW} hidden border-b border-gray-200 bg-gray-50 py-2 text-xs font-medium text-gray-500 sm:grid`}>
+            <span data-es>Name</span>
+            <span data-es>Fee</span>
+            <span data-es>Amount</span>
+            <span data-es>Paid by (default)</span>
+            <span />
+          </div>
+          <ul className="divide-y divide-gray-100">
+            {draft.map((m) => (
+              <li key={m.id} className={`${ROW} grid py-2`}>
+                <div className="col-span-2 min-w-0 sm:col-span-1">
+                  {m.builtIn ? (
+                    // A built-in method's name is what code knows it by, so
+                    // it is shown, not edited — see BUILT_IN_CLIENT_METHODS.
+                    <div className="flex items-center gap-2 py-1.5">
+                      <span className="truncate text-sm font-medium text-gray-900">{m.name}</span>
+                      <span title="Built into TTMS. The fee and who pays it can be changed; the name and the option itself cannot."
+                        className="inline-flex flex-shrink-0 items-center gap-1 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500">
+                        <Lock className="h-3 w-3" /> <span data-es>Built in</span>
+                      </span>
+                    </div>
                   ) : (
-                    <MoneyInput disabled={m.feeType === 'none'} value={m.feeType === 'none' ? '' : (amounts[m.id] ?? '')}
-                      onChange={(v) => setAmounts((a) => ({ ...a, [m.id]: v }))} placeholder="0.00" className={INPUT} />
+                    <input value={m.name} onChange={(e) => patch(m.id, { name: e.target.value })}
+                      placeholder={placeholder} maxLength={60} className={INPUT} aria-label="Name" />
                   )}
                 </div>
-                <div>
-                  <label data-es className="mb-1 block text-xs font-medium text-gray-600">Paid by (default)</label>
-                  <select value={m.feePayer} disabled={m.feeType === 'none'}
-                    onChange={(e) => patch(m.id, { feePayer: e.target.value as FeePayer })} className={INPUT}>
+                <select value={m.feeType} onChange={(e) => patch(m.id, { feeType: e.target.value as FeeType })}
+                  className={INPUT} aria-label="Fee">
+                  {FEE_TYPES.map((t) => <option key={t} value={t}>{FEE_TYPE_LABEL[t]}</option>)}
+                </select>
+                {m.feeType === 'percent' ? (
+                  <div className="relative">
+                    <input type="number" min="0" max={100} step="0.01" value={amounts[m.id] ?? ''}
+                      onChange={(e) => setAmounts((a) => ({ ...a, [m.id]: e.target.value }))}
+                      placeholder="3" className={`${INPUT} pr-7`} aria-label="Percent" />
+                    <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-sm text-gray-400">%</span>
+                  </div>
+                ) : m.feeType === 'none' ? (
+                  <span className="py-1.5 text-sm text-gray-300">—</span>
+                ) : (
+                  <MoneyInput value={amounts[m.id] ?? ''} onChange={(v) => setAmounts((a) => ({ ...a, [m.id]: v }))}
+                    placeholder="0.00" className={INPUT} aria-label="Amount (USD)" />
+                )}
+                {m.feeType === 'none' ? (
+                  <span className="py-1.5 text-sm text-gray-300">—</span>
+                ) : (
+                  <select value={m.feePayer} onChange={(e) => patch(m.id, { feePayer: e.target.value as FeePayer })}
+                    className={INPUT} aria-label="Paid by (default)">
                     {FEE_PAYERS.map((p) => <option key={p} value={p}>{FEE_PAYER_LABEL[p]}</option>)}
                   </select>
+                )}
+                <div className="flex justify-end">
+                  {!m.builtIn && (
+                    <button type="button" onClick={() => setDraft((d) => d.filter((x) => x.id !== m.id))}
+                      className="rounded p-1.5 text-gray-400 transition hover:bg-red-50 hover:text-red-600"
+                      aria-label={`Remove ${m.name || 'this payment method'}`}>
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
-              </div>
-              {m.feeType === 'percent' && (
-                <p className="mt-2 text-xs text-gray-500">A percentage of {percentOf} on each load.</p>
-              )}
-            </div>
-          ))}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button type="button" onClick={add} disabled={draft.length >= 50}
+        <button type="button" onClick={add} disabled={draft.length >= MAX_PAYMENT_METHODS}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:text-brand-700 disabled:opacity-50">
-          <Plus className="h-4 w-4" /> <span data-es>Add an option</span>
+          <Plus className="h-4 w-4" /> <span data-es>{side === 'client' ? 'Add another method' : 'Add an option'}</span>
         </button>
+        <span className="text-xs text-gray-500">
+          A percentage is taken of {percentOf}.
+          {side === 'client' && ' Built-in methods keep their name and cannot be removed; their fee and who pays it can change.'}
+        </span>
         {!active && dirty && (
           <button type="button" disabled={Boolean(problem)}
             onClick={() => { if ('methods' in checked) void savePaymentMethods(side, checked.methods).then(() => setSaved(checked.methods)); }}
